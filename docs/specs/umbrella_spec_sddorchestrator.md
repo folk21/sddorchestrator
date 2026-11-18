@@ -75,6 +75,8 @@ Only modules justified by an approved implementation stage should be created. Pl
 - **SDD-06:** Coding work cannot silently revise approved architecture, requirements, or acceptance criteria.
 - **SDD-07:** SDD progress changes occur only at agreed, verified checkpoints, not merely when a candidate diff modifies the state file.
 
+For this repository, an active sub-spec is the directory `docs/specs/active/<scope-name>/`, containing `subspec.md`, an `implementation_plan.md` integration entrypoint, task requirements in `tasks/task-<nn>-<slug>.md`, and individual task plans in `implementation_plans/task-<nn>-<slug>.md`. Keep requirement IDs, task dependencies, task-plan pairing, and the selected workstream path machine-checkable. The selected task, when present, is a pointer in `STATE.json`; it is not implicit authorization. Detailed conventions are governed by `docs/specs/AGENTS.md`.
+
 The particular task metadata schema and selection rules require a separate sub-spec.
 
 ## 7. Controlled execution
@@ -171,6 +173,10 @@ The shared lifecycle is `Task selection → Context/workspace → Executor → C
 - **DOC-07:** Maintain a separate documentation sync status; document debt is visible at scope acceptance.
 - **DOC-08:** Later support a fresh concatenated repository snapshot or compact update package so the strong model can safely resynchronize with local work.
 
+Implementation changes must be indexed for eventual document synchronization. After a sub-spec, the stronger model receives a bounded documentation-sync package based on verified Git changes and task evidence; README, installation, and general architecture docs are usually updated separately, whereas an approved public `api.py` change must be reconciled with the current `contract.md` before dependent tasks proceed.
+
+Meaningful SDD decision changes and accepted/superseded workstreams belong under the non-normative `docs/specs/archive/`; active specs and plans remain current-state guidance, not an implementation diary. The archive stores decision summaries and selected retired normative documents, not generated ZIPs, raw model conversations, complete code diffs, or runtime logs. See `docs/specs/AGENTS.md`.
+
 ## 17. Security
 
 - **SEC-01:** Treat model output, repository text, configuration, test logs, and ZIPs as untrusted inputs relative to orchestration policy.
@@ -210,6 +216,8 @@ State transitions must be explicit and persisted around external effects. Follow
 | 6 — Optional expansion | Measured improvements | Additional CLI adapters, richer context indexing, notifications, UI, parallelism |
 
 No future stage is automatically authorized by this roadmap. Stage 1 must deliver a small **working application**; scaffold-only completion does not satisfy it.
+
+The Stage 0 research must include source-level examination of relevant orchestration and coding tools (including Aider, SWE-agent, OpenHands, Continue, OpenCode, and suitable non-Python implementations). Reuse ideas and verified algorithms where appropriate; do not vendor or copy source without license, dependency, and version review. Codex CLI features and `apatch` behavior must be confirmed against installed versions before selecting an execution strategy.
 
 ## 21. Product acceptance principles
 

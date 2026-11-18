@@ -3,11 +3,24 @@
   "title": "SDD Orchestrator workstream checkpoint",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schemaVersion", "mode", "selectedWorkstreamId", "workstreams", "featureAcceptances"],
+  "required": [
+    "schemaVersion",
+    "mode",
+    "selectedWorkstreamId",
+    "workstreams",
+    "featureAcceptances"
+  ],
   "properties": {
-    "schemaVersion": {"const": 1},
-    "mode": {"const": "SINGLE"},
-    "selectedWorkstreamId": {"type": "string", "pattern": "^[a-z][a-z0-9-]{1,63}$"},
+    "schemaVersion": {
+      "const": 1
+    },
+    "mode": {
+      "const": "SINGLE"
+    },
+    "selectedWorkstreamId": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{1,63}$"
+    },
     "workstreams": {
       "type": "array",
       "minItems": 1,
@@ -15,12 +28,36 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "specPath", "stageId", "phase"],
+        "required": [
+          "id",
+          "specPath",
+          "stageId",
+          "phase"
+        ],
         "properties": {
-          "id": {"type": "string", "pattern": "^[a-z][a-z0-9-]{1,63}$"},
-          "specPath": {"type": "string", "pattern": "^docs/specs/active/subspecs/subspec-[0-9]{2}-[a-z0-9-]+\\.md$"},
-          "stageId": {"type": "string", "pattern": "^[A-Z][A-Za-z0-9.-]{0,31}$"},
-          "phase": {"enum": ["DESIGN", "READY_FOR_IMPLEMENTATION", "READY_FOR_REVIEW", "AWAITING_DEVELOPER_DECISION", "BLOCKED", "PAUSED", "ON_HOLD"]}
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{1,63}$"
+          },
+          "specPath": {
+            "type": "string",
+            "pattern": "^docs/specs/active/[a-z][a-z0-9-]{2,63}/subspec\\.md$"
+          },
+          "stageId": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Za-z0-9.-]{0,31}$"
+          },
+          "phase": {
+            "enum": [
+              "DESIGN",
+              "READY_FOR_IMPLEMENTATION",
+              "READY_FOR_REVIEW",
+              "AWAITING_DEVELOPER_DECISION",
+              "BLOCKED",
+              "PAUSED",
+              "ON_HOLD"
+            ]
+          }
         }
       }
     },
@@ -29,15 +66,45 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["featureId", "acceptanceIds", "evidenceFiles", "approvalReference"],
+        "required": [
+          "featureId",
+          "acceptanceIds",
+          "evidenceFiles",
+          "approvalReference"
+        ],
         "properties": {
-          "featureId": {"type": "string", "pattern": "^[A-Z][A-Z0-9]*(?:\\.[A-Z][A-Z0-9_]*)+$"},
-          "acceptanceIds": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "pattern": "^[A-Z][A-Z0-9-]*$"}},
-          "evidenceFiles": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[A-Za-z0-9_./-]+$"}},
-          "approvalReference": {"type": "string", "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[A-Za-z0-9_./-]+$"}
+          "featureId": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9]*(?:\\.[A-Z][A-Z0-9_]*)+$"
+          },
+          "acceptanceIds": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Z][A-Z0-9-]*$"
+            }
+          },
+          "evidenceFiles": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[A-Za-z0-9_./-]+$"
+            }
+          },
+          "approvalReference": {
+            "type": "string",
+            "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[A-Za-z0-9_./-]+$"
+          }
         }
       }
     },
-    "selectedTaskPath": {"type": "string", "pattern": "^docs/specs/active/tasks/[a-z0-9-]+/task\\.md$"}
+    "selectedTaskPath": {
+      "type": "string",
+      "pattern": "^docs/specs/active/[a-z][a-z0-9-]{2,63}/tasks/task-[0-9]{2}-[a-z0-9-]+\\.md$"
+    }
   }
 }

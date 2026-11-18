@@ -4,6 +4,7 @@
 
 - Read the active task requirements, its task implementation plan, applicable module public API/contract, and relevant tests before changing code. Read only modules actually affected; use public API and contract for dependencies.
 - Respect `docs/specs/AGENTS.md` for SDD changes. Draft requirements do not authorize implementation. Keep requirements approval, implementation authorization, observed results, and developer acceptance separate.
+- Organize the active SDD workstream under `docs/specs/active/<scope-name>/`, with `subspec.md`, `implementation_plan.md`, paired `tasks/` and `implementation_plans/` files. Keep significant decision history and superseded/accepted workstreams in non-normative `docs/specs/archive/` as directed by `docs/specs/AGENTS.md`.
 - Never change any `AGENTS.md` without an explicit developer request. Do not add or implement future work solely because it is on the roadmap.
 - Keep all repository files, code comments, docstrings, and configuration comments in English.
 

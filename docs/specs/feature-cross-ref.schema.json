@@ -3,23 +3,73 @@
   "title": "SDD Orchestrator feature cross-reference",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema_version", "features"],
+  "required": [
+    "schema_version",
+    "features"
+  ],
   "properties": {
-    "schema_version": {"const": 2},
+    "schema_version": {
+      "const": 2
+    },
     "features": {
       "type": "array",
       "uniqueItems": true,
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["feature_id", "implementation_status", "stages", "spec_paths", "owners", "test_files"],
+        "required": [
+          "feature_id",
+          "implementation_status",
+          "stages",
+          "spec_paths",
+          "owners",
+          "test_files"
+        ],
         "properties": {
-          "feature_id": {"type": "string", "pattern": "^[A-Z][A-Z0-9]*(?:\\.[A-Z][A-Z0-9_]*)+$"},
-          "implementation_status": {"enum": ["planned", "partial", "verified"]},
-          "stages": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string"}},
-          "spec_paths": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "pattern": "^docs/specs/(?:active|archive)/subspecs/subspec-[0-9]{2}-[a-z0-9-]+\\.md$"}},
-          "owners": {"type": "array", "uniqueItems": true, "items": {"type": "string", "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[A-Za-z0-9_./-]+$"}},
-          "test_files": {"type": "array", "uniqueItems": true, "items": {"type": "string", "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[A-Za-z0-9_./-]+$"}}
+          "feature_id": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9]*(?:\\.[A-Z][A-Z0-9_]*)+$"
+          },
+          "implementation_status": {
+            "enum": [
+              "planned",
+              "partial",
+              "verified"
+            ]
+          },
+          "stages": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string"
+            }
+          },
+          "spec_paths": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^docs/specs/(?:active/[a-z][a-z0-9-]{2,63}|archive/workstreams/[a-z][a-z0-9-]{2,63})/subspec\\.md$"
+            }
+          },
+          "owners": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[A-Za-z0-9_./-]+$"
+            }
+          },
+          "test_files": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[A-Za-z0-9_./-]+$"
+            }
+          }
         }
       }
     }
