@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "mode": "SINGLE",
+  "selectedWorkstreamId": "mvp-01-task-loop",
+  "workstreams": [
+    {
+      "id": "mvp-01-task-loop",
+      "specPath": "docs/specs/active/subspecs/subspec-01-task-execution-loop.md",
+      "stageId": "MVP-01",
+      "phase": "DESIGN"
+    }
+  ],
+  "featureAcceptances": []
+}
