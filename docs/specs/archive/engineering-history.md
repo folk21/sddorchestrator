@@ -19,4 +19,12 @@ This dated record captures meaningful SDD decisions and their rationale. It is n
 - **Authoritative sources:** [`../AGENTS.md`](../AGENTS.md), [`../active/task-execution-loop/subspec.md`](../active/task-execution-loop/subspec.md), [`../../FEATURES.md`](../../FEATURES.md).
 - **Authorization:** The requirements are still DRAFT and implementation remains NOT GRANTED.
 
+## 2026-11-19 — Approve MVP-01 and authorize T01 feasibility research
+
+- **Scope:** `MVP-01`, `MVP01-T01` (`MVP01-T01-A01` and `MVP01-T01-A02`).
+- **Decision:** Approve the MVP-01 requirements and integration scope, select T01 in `STATE.json`, and authorize only its bounded Codex CLI / `apatch` feasibility investigation. T02–T10 still require their own task/plan approvals before implementation.
+- **Rationale:** Validate local CLI capabilities and the installed external handoff contract before choosing an executor or making claims about strict tool isolation. A read-only filesystem permission does not prove tool-free execution.
+- **Evidence gate:** Installed-version help, sanitized local observations, and disposable isolation/recovery probes remain pending. No task or feature is accepted, and broader umbrella stages remain draft.
+- **Authoritative sources:** [`../active/task-execution-loop/subspec.md`](../active/task-execution-loop/subspec.md), [`../active/task-execution-loop/task_01_cli_feasibility.md`](../active/task-execution-loop/task_01_cli_feasibility.md), [`../STATE.json`](../STATE.json).
+
 Future entries should summarize meaningful decisions, not raw diffs, copied drafts, generated ZIP filenames, model conversations or routine operation logs.

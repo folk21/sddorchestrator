@@ -1,11 +1,11 @@
 # SDD Orchestrator — Umbrella Specification (Draft)
 
-- **Status:** DRAFT; not approved for implementation.
+- **Status:** DRAFT for the broader roadmap; MVP-01 is the separately approved implementation scope.
 - **Date:** 2026-11-18.
-- **Scope:** Product goals, architectural invariants, staged delivery, and unresolved decisions. Detailed sub-specifications and task plans will be approved separately.
-- **Requirements approval:** PENDING.
-- **Implementation authorization:** NOT GRANTED for the SDD execution loop.
-- **Acceptance:** PENDING.
+- **Scope:** Product goals, architectural invariants, staged delivery, and unresolved decisions. Detailed sub-specifications and task plans are approved separately.
+- **Requirements approval:** MVP-01 approved on 2026-11-19; later stages remain pending.
+- **Implementation authorization:** Granted only within approved MVP-01 scope, starting with selected `MVP01-T01`; no authorization for later stages or unrelated tasks.
+- **Acceptance:** PENDING; no features accepted.
 
 ## 1. Existing development process
 

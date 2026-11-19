@@ -1,10 +1,10 @@
-# MVP-01 — Current Workstream Integration Plan (Draft)
+# MVP-01 — Current Workstream Integration Plan (Approved Scope)
 
-- **Status:** DRAFT; no coding authorization.
+- **Status:** APPROVED for the MVP-01 workstream; later task plans remain subject to individual approval.
 - **Normative requirements:** [MVP-01 sub-spec](subspec.md).
 - **Umbrella:** [Product specification](../../umbrella_spec_sddorchestrator.md).
-- **Selected task:** NONE (developer selection pending; `STATE.json.selectedTaskPath` absent).
-- **Acceptance:** PENDING.
+- **Selected task:** [`MVP01-T01`](task_01_cli_feasibility.md), with its [approved feasibility plan](task_impl_plan_01_cli_feasibility.md).
+- **Acceptance:** PENDING; feasibility probes and production checks are not yet verified.
 
 ## Existing baseline and public boundaries
 
@@ -31,7 +31,7 @@ For details read **only the selected task's** `task_<nn>_<slug>.md` and `task_im
 
 ## Current design gates
 
-- The exact installed Codex CLI sandbox/tool permissions, structured response output, model access, and usage fields are unknown until T01 evidence is recorded. Never claim full Controlled Mode without demonstrating isolation.
+- The exact installed Codex CLI sandbox/tool permissions, structured response output, model access, and usage fields are unknown until T01 evidence is recorded. `MVP01-T01` is authorized for read-only investigation and explicitly isolated probes, not production coding. Never claim full Controlled Mode without demonstrating isolation.
 - `apatch` is an external operator-controlled program. Its local configuration, installed launcher and workflow history must be inspected at execution time. No generated ZIP implies application or Git publication.
 - The task document format and selected task schema must be approved before T02 enforces them for target repositories.
 - The local correction-loop budget, allowed check commands, and Git publication policy must be explicit before unattended T09 execution.

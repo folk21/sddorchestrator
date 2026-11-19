@@ -2,13 +2,13 @@
 
 ## Authority and current status
 
-- [Umbrella specification](umbrella_spec_sddorchestrator.md): **DRAFT** product requirements and staged roadmap, reconciled with the broader Russian planning draft.
-- [Checkpoint](STATE.json): `mvp-01-task-loop`, phase `DESIGN`, no selected task and no accepted features.
+- [Umbrella specification](umbrella_spec_sddorchestrator.md): **DRAFT** broader roadmap; `MVP-01` is separately approved.
+- [Checkpoint](STATE.json): `mvp-01-task-loop`, phase `READY_FOR_IMPLEMENTATION`, selected `MVP01-T01`, no accepted features.
 - [Feature catalog](../FEATURES.md): stable capability IDs and brief descriptions, following the MelliAtlas pattern.
 - [Feature cross-reference](feature-cross-ref.yaml): traceability for features in the active sub-spec (planned, partial or developer-verified), not a substitute for acceptance.
 - [SDD guidance](AGENTS.md): authoritative layout, task/plan responsibility, feature traceability, approval and archive rules.
 
-**Requirements approval:** PENDING. **Implementation authorization:** NOT GRANTED. **Acceptance:** PENDING.
+**MVP-01 requirements approval:** APPROVED on 2026-11-19. **Implementation authorization:** GRANTED for selected `MVP01-T01` feasibility research only. **Acceptance:** PENDING.
 
 ## Active workstream
 
@@ -16,7 +16,7 @@ The only active sub-spec is [`MVP-01 — Single Task Execution Loop`](active/tas
 
 Its directory contains both `task_<nn>_<slug>.md` and `task_impl_plan_<nn>_<slug>.md` **in the same folder**. The [sub-spec task index](active/task-execution-loop/subspec.md#task-decomposition) names each of the ten pairs and their dependencies. Read one selected task and its plan, not the complete set, when assembling coding context.
 
-`STATE.json.selectedTaskPath` is absent until the developer explicitly selects a task. All ten pairs are DRAFT and not authorized.
+`STATE.json.selectedTaskPath` identifies [`MVP01-T01`](active/task-execution-loop/task_01_cli_feasibility.md), whose [individual plan](active/task-execution-loop/task_impl_plan_01_cli_feasibility.md) is approved. T02–T10 remain DRAFT and unauthorized; selecting a task does not itself establish completion or acceptance.
 
 ## History and archive
 

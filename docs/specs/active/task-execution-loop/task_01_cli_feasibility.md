@@ -1,6 +1,6 @@
-# MVP01-T01 — Verify local Codex CLI and apatch contracts (Draft Task)
+# MVP01-T01 — Verify local Codex CLI and apatch contracts (Approved Task)
 
-- **Status:** DRAFT — requirements approval PENDING; implementation authorization NOT GRANTED.
+- **Status:** APPROVED on 2026-11-19; execution authorization GRANTED for bounded feasibility research; acceptance PENDING.
 - **Workstream:** [`MVP-01`](subspec.md).
 - **Task ID:** `MVP01-T01`.
 - **Normative requirements:** `MVP01-R03`, `MVP01-R05`, `MVP01-R06`.

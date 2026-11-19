@@ -1,11 +1,11 @@
-# MVP-01 — Single Task Execution Loop (Draft Sub-specification)
+# MVP-01 — Single Task Execution Loop (Approved Sub-specification)
 
 - **Stage:** `MVP-01`.
 - **Workstream:** `mvp-01-task-loop`.
-- **Status:** DRAFT — requirements not approved.
-- **Requirements approval:** PENDING.
-- **Implementation authorization:** NOT GRANTED.
-- **Acceptance:** PENDING.
+- **Status:** APPROVED on 2026-11-19 for bounded implementation.
+- **Requirements approval:** APPROVED.
+- **Implementation authorization:** GRANTED for selected `MVP01-T01` only; subsequent tasks require explicit selection and approval.
+- **Acceptance:** PENDING; no feature or task accepted.
 - **Umbrella:** [Product specification](../../umbrella_spec_sddorchestrator.md).
 - **Integration plan:** [Workstream implementation plan](impl_plan.md).
 - **Task index:** [Task decomposition](#task-decomposition).
@@ -36,7 +36,7 @@ The initial CLI route is Codex CLI using the user's existing ChatGPT login; **no
 - **MVP01-A05 — Durable reporting:** The task, attempt, baseline, run status, available usage, error type, patch identity and evidence can be inspected after a process restart.
 - **MVP01-A06 — Permission and acceptance gates:** No implicit remote push/PR/merge, no implicit Agent Mode escalation, no fabricated acceptance, and no SDD checkpoint advancement from an unverified model response.
 
-The oracles are **proposed**, not accepted outcomes. Each task plan lists narrower test evidence; only developer approval can grant requirements/implementation authorization or final acceptance.
+These are approved acceptance criteria, **not completed outcomes**. Each task plan lists narrower test evidence. Verification and final developer acceptance must be established separately.
 
 ## Task decomposition
 
@@ -53,7 +53,7 @@ The oracles are **proposed**, not accepted outcomes. Each task plan lists narrow
 | MVP01-T09 | [Task loop and CLI control](task_09_task_loop.md) | [Plan](task_impl_plan_09_task_loop.md) | T02–T08 |
 | MVP01-T10 | [Acceptance integration suite](task_10_acceptance_suite.md) | [Plan](task_impl_plan_10_acceptance_suite.md) | T09 |
 
-Dependencies identify prerequisites for implementation, not permission to begin. All ten task pairs are prepared as *draft planning artifacts*. **No task is currently selected** in `STATE.json`.
+Dependencies identify prerequisites for implementation, not permission to begin. `MVP01-T01` and its plan are approved and selected in `STATE.json` for feasibility research; `MVP01-T02`–`MVP01-T10` remain draft, unselected and unauthorized. No task is completed or accepted.
 
 ## Out of scope
 
@@ -62,5 +62,5 @@ Full Agent Mode, multiple simultaneous projects, unattended remote Git publicati
 ## Decision gates before implementation
 
 1. Verify the actual installed Codex CLI and `apatch` behavior; record findings before settling an executor command, patch response format, or registry policy.
-2. Approve this sub-spec and the relevant task implementation plan before code changes; do not interpret the task index as authorization.
+2. This sub-spec and the `MVP01-T01` task/plan are approved; separately approve each later task and its plan before implementation. The task index does not authorize unselected tasks.
 3. Agree on how local successful verification relates to the target repository's SDD state and optional local commit; no automatic remote publication by default.

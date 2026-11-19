@@ -12,26 +12,38 @@ TASK_STEM = re.compile(r"^task_([0-9]{2})_([a-z0-9_]+)\.md$")
 
 
 class SddDocumentTests(TestCase):
-    def test_checkpoint_remains_in_design_without_accepted_features(self) -> None:
+    def test_checkpoint_selects_authorized_t01_without_accepted_features(self) -> None:
         state = json.loads((SPEC / "STATE.json").read_text(encoding="utf-8"))
-        self.assertEqual("DESIGN", state["workstreams"][0]["phase"])
+        self.assertEqual("READY_FOR_IMPLEMENTATION", state["workstreams"][0]["phase"])
         self.assertEqual([], state["featureAcceptances"])
-        self.assertNotIn("selectedTaskPath", state)
+        self.assertEqual(
+            "docs/specs/active/task-execution-loop/task_01_cli_feasibility.md",
+            state["selectedTaskPath"],
+        )
         self.assertEqual(state["selectedWorkstreamId"], state["workstreams"][0]["id"])
         for workstream in state["workstreams"]:
             path = ROOT / workstream["specPath"]
             self.assertTrue(path.is_file())
             self.assertEqual("subspec.md", path.name)
             self.assertTrue((path.parent / "impl_plan.md").is_file())
+        selected_task = ROOT / state["selectedTaskPath"]
+        selected_plan = selected_task.with_name(
+            selected_task.name.replace("task_", "task_impl_plan_", 1)
+        )
+        self.assertTrue(selected_task.is_file())
+        self.assertTrue(selected_plan.is_file())
+        for path in (selected_task, selected_plan):
+            self.assertIn("APPROVED", path.read_text(encoding="utf-8"))
 
-    def test_draft_documents_do_not_claim_authorization(self) -> None:
-        for path in (
-            SPEC / "umbrella_spec_sddorchestrator.md",
-            SCOPE / "subspec.md",
-            SCOPE / "impl_plan.md",
-        ):
-            self.assertIn("DRAFT", path.read_text(encoding="utf-8").upper())
-        self.assertIn("NOT GRANTED", (SPEC / "README.md").read_text(encoding="utf-8"))
+    def test_only_mvp01_and_t01_have_implementation_authorization(self) -> None:
+        self.assertIn(
+            "DRAFT", (SPEC / "umbrella_spec_sddorchestrator.md").read_text(encoding="utf-8")
+        )
+        for path in (SCOPE / "subspec.md", SCOPE / "impl_plan.md"):
+            self.assertIn("APPROVED", path.read_text(encoding="utf-8"))
+        index = (SPEC / "README.md").read_text(encoding="utf-8")
+        self.assertIn("GRANTED", index)
+        self.assertIn("T02–T10 remain DRAFT and unauthorized", index)
 
     def test_flat_task_requirements_have_exactly_one_matching_plan(self) -> None:
         tasks = sorted(SCOPE.glob("task_[0-9][0-9]_*.md"))
@@ -52,8 +64,12 @@ class SddDocumentTests(TestCase):
             plan_body = plan.read_text(encoding="utf-8")
             self.assertIn(task_id, body)
             self.assertIn(task_id, plan_body)
-            self.assertIn("DRAFT", body)
-            self.assertIn("DRAFT", plan_body)
+            status_marker = "APPROVED" if number == "01" else "DRAFT"
+            self.assertIn(status_marker, body)
+            self.assertIn(status_marker, plan_body)
+            if number != "01":
+                self.assertIn("NOT GRANTED", body)
+                self.assertIn("NOT GRANTED", plan_body)
             self.assertIn(f"task_impl_plan_{number}_{slug}.md", body)
             self.assertIn(task.name, plan_body)
             self.assertIn("## Acceptance oracles", body)

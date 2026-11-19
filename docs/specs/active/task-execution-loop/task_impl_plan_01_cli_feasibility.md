@@ -1,6 +1,6 @@
-# MVP01-T01 — Task Implementation Plan (Draft)
+# MVP01-T01 — Task Implementation Plan (Approved)
 
-- **Status:** DRAFT — proposal only; implementation NOT GRANTED.
+- **Status:** APPROVED on 2026-11-19 for bounded, local feasibility research; probes NOT YET VERIFIED.
 - **Task requirements:** [task_01_cli_feasibility.md](task_01_cli_feasibility.md).
 - **Normative sub-spec:** [subspec.md](subspec.md).
 - **Acceptance IDs:** `MVP01-T01-A01`, `MVP01-T01-A02`.
@@ -32,3 +32,18 @@
 | Disposable `apatch` failure/follow-up exercise | `CHK` failure recovery and registry rules without blindly repeating `APL` |
 
 **Evidence:** versioned sanitized command transcript, capability matrix, unsupported features, local environment limitations and explicit developer decision points. Do not treat missing executables as a passed probe.
+
+### Operator preflight (pending local evidence)
+
+Run the following read-only inventory commands in the target developer environment. Record sanitized versions and supported flags; **do not** infer tool isolation from help text alone. `codex login status` may reveal account information and must be redacted before sharing.
+
+```sh
+command -v codex
+codex --version
+codex exec --help
+codex login status
+command -v apatch
+apatch op=STS skipApproves=true
+```
+
+A missing executable or unsupported command is an explicit finding, not a passing test. Do not run `codex exec`, change the local `apatch` configuration, start `APL`, or publish Git changes during preflight. The disposable tool-isolation and failure-recovery experiments require an explicitly prepared sandbox and separate safety review. All local probe results remain **PENDING** until observed on the developer's installation.
