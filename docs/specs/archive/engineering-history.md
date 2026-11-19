@@ -1,15 +1,22 @@
 # SDD Engineering History (Non-normative)
 
-This is an append-only chronological summary of meaningful specification decisions, accepted changes, and retired designs. It is **not** a source of active requirements, a patch registry, a run log, or a replacement for Git history. Current normative requirements are in [`../umbrella_spec_sddorchestrator.md`](../umbrella_spec_sddorchestrator.md) and the selected workstream under `../active/`.
+This dated record captures meaningful SDD decisions and their rationale. It is not an active requirement source, generated PATCH registry, implementation diary or replacement for Git. Current requirements live in [`../umbrella_spec_sddorchestrator.md`](../umbrella_spec_sddorchestrator.md) and the selected workstream in [`../active/task-execution-loop/`](../active/task-execution-loop/).
 
-## 2026-11-18 — Bootstrap design and first workstream draft
+## 2026-11-18 — Initial task decomposition proposal
 
 - **Scope:** `MVP-01`, `mvp-01-task-loop`.
-- **Previous position:** The starter scaffold contained one monolithic sub-spec draft and a high-level workstream plan at `active/subspecs/`; individual tasks were only an unapproved outline.
-- **Decision now proposed for developer approval:** Each active sub-spec has its own `active/<scope-name>/` directory, and each bounded Task has a separate requirements document and individual implementation plan. A current workstream integration plan remains for cross-task dependencies. This is a documentation reorganization, not a change in implementation authorization or task acceptance.
-- **Reason:** The orchestrator must select exactly one task and its matching plan without loading unrelated tasks, while retaining stable requirement references and an auditable SDD checkpoint.
-- **Historical source:** [`superseded/2026-11-18-task-execution-loop/`](superseded/2026-11-18-task-execution-loop/) preserves the previous DRAFT sub-spec and outline, non-normatively.
-- **Current source:** [`../active/task-execution-loop/subspec.md`](../active/task-execution-loop/subspec.md), [`../active/task-execution-loop/implementation_plan.md`](../active/task-execution-loop/implementation_plan.md), and [`../AGENTS.md`](../AGENTS.md).
-- **Authorization/acceptance:** Still PENDING / NOT GRANTED / PENDING. No feature has been accepted.
+- **Decision proposed:** Move from the original monolithic starter sub-spec to one named active workstream, with bounded task requirements and individually linked implementation plans. Task creation does not authorize implementation.
+- **Rationale:** An executor must load a single task and plan, not unrelated tasks. The earlier unapproved drafts remain recoverable through Git and the generated source archives; no duplicate snapshot is needed in `archive/`.
+- **Authoritative source:** [`../active/task-execution-loop/subspec.md`](../active/task-execution-loop/subspec.md).
 
-Future records should link stable requirement/task IDs, explain material decisions and their rationale, and point to current contracts; do not append raw diffs, ChatGPT conversations or generated PATCH ZIPs.
+## 2026-11-19 — Flat task pairs, concrete plans and feature traceability
+
+- **Scope:** `MVP-01`, all `MVP01-T01`–`MVP01-T10` draft task pairs.
+- **Previous proposal:** Sibling `tasks/` and `implementation_plans/` directories, plus historical copies of unapproved drafts under `archive/superseded/`.
+- **Decision requested by developer:** Store `subspec.md`, `impl_plan.md`, `task_<nn>_<slug>.md`, and `task_impl_plan_<nn>_<slug>.md` together in one flat active workstream directory. Keep requirements and implementation approaches nonduplicative; make each individual plan actionable with code-level boundaries and named tests. Remove prematurely archived draft copies and obsolete active compatibility paths.
+- **Feature tracking:** Use the MelliAtlas-style stable feature catalog; track concrete planned/partial/verified status and evidence separately via `feature-cross-ref.yaml` and `STATE.json`.
+- **Rationale:** Reduce navigation friction, send only a selected task and its detailed plan to a coding worker, and prevent duplicate/false history or acceptance claims.
+- **Authoritative sources:** [`../AGENTS.md`](../AGENTS.md), [`../active/task-execution-loop/subspec.md`](../active/task-execution-loop/subspec.md), [`../../FEATURES.md`](../../FEATURES.md).
+- **Authorization:** The requirements are still DRAFT and implementation remains NOT GRANTED.
+
+Future entries should summarize meaningful decisions, not raw diffs, copied drafts, generated ZIP filenames, model conversations or routine operation logs.

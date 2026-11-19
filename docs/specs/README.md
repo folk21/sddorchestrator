@@ -2,28 +2,28 @@
 
 ## Authority and current status
 
-- [Umbrella specification](umbrella_spec_sddorchestrator.md): **DRAFT** product goals, invariants, and staged roadmap; reviewed against the broader Russian planning draft.
+- [Umbrella specification](umbrella_spec_sddorchestrator.md): **DRAFT** product requirements and staged roadmap, reconciled with the broader Russian planning draft.
 - [Checkpoint](STATE.json): `mvp-01-task-loop`, phase `DESIGN`, no selected task and no accepted features.
-- [Feature cross-reference](feature-cross-ref.yaml): remains empty until concrete approved feature tracking exists.
-- [Feature catalog](../FEATURES.md): planned capabilities and actual scaffold functionality.
-- [SDD guidance](AGENTS.md): authoritative task/plan layout, approval gates, and archival rules.
+- [Feature catalog](../FEATURES.md): stable capability IDs and brief descriptions, following the MelliAtlas pattern.
+- [Feature cross-reference](feature-cross-ref.yaml): traceability for features in the active sub-spec (planned, partial or developer-verified), not a substitute for acceptance.
+- [SDD guidance](AGENTS.md): authoritative layout, task/plan responsibility, feature traceability, approval and archive rules.
 
 **Requirements approval:** PENDING. **Implementation authorization:** NOT GRANTED. **Acceptance:** PENDING.
 
 ## Active workstream
 
-The only current workstream is [`MVP-01 — Task Execution Loop`](active/task-execution-loop/subspec.md) with its [integration plan](active/task-execution-loop/implementation_plan.md).
+The only active sub-spec is [`MVP-01 — Single Task Execution Loop`](active/task-execution-loop/subspec.md) with its [workstream integration plan](active/task-execution-loop/impl_plan.md).
 
-Tasks are under [`active/task-execution-loop/tasks/`](active/task-execution-loop/tasks/), and matching individual plans under [`active/task-execution-loop/implementation_plans/`](active/task-execution-loop/implementation_plans/). All ten task pairs are **drafts for review, not selected/authorized tasks**. The sub-spec contains a complete task/plan/dependency index; inspect a task pair only when it is selected for design or implementation.
+Its directory contains both `task_<nn>_<slug>.md` and `task_impl_plan_<nn>_<slug>.md` **in the same folder**. The [sub-spec task index](active/task-execution-loop/subspec.md#task-decomposition) names each of the ten pairs and their dependencies. Read one selected task and its plan, not the complete set, when assembling coding context.
 
-`STATE.json.selectedTaskPath` is intentionally absent until developer selection. The state schema restricts the canonical `specPath` and task path to the new per-sub-spec layout.
+`STATE.json.selectedTaskPath` is absent until the developer explicitly selects a task. All ten pairs are DRAFT and not authorized.
 
 ## History and archive
 
-[`archive/engineering-history.md`](archive/engineering-history.md) holds significant dated SDD decisions, while [`archive/superseded/`](archive/superseded/) preserves the prior draft. The original `active/subspecs/` filenames are retained **only as compatibility pointers** and must not be selected as normative workstreams.
+[`archive/engineering-history.md`](archive/engineering-history.md) records important dated design decisions; Git records exact file history. No superseded draft snapshot is created by default. After explicit developer acceptance, retired workstream documentation may move together under `archive/workstreams/<scope-name>/`; the task/plan pairs remain flat.
 
-After explicit developer acceptance, a retired workstream's documents move together under `archive/workstreams/<scope-name>/`; its task IDs and plan pairings remain intact. Archived content never overrides active requirements. Full source diffs and run evidence remain in Git and the appropriate private runtime storage, not the SDD archive.
+Archived material is not normative and is not the default context for coding tasks. Old `active/subspecs/` compatibility documents and the global `active/tasks/` placeholder are obsolete and should be removed when their tracked status has been confirmed.
 
-## Checkpoint and acceptance discipline
+## Checkpoint and acceptance
 
-A generated document, passing check, ZIP, model result, or Git commit does not approve requirements, authorize implementation, or establish acceptance. Use the [state schema](state.schema.json) and [cross-reference schema](feature-cross-ref.schema.json) to validate machine-readable references before changing a checkpoint.
+A generated document, passing check, ZIP, model response or Git commit does not approve requirements, authorize implementation or establish acceptance. Validate [state schema](state.schema.json), [cross-reference schema](feature-cross-ref.schema.json), feature IDs and file links before recording a checkpoint.

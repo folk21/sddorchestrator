@@ -29,9 +29,11 @@ It does **not** yet execute coding tasks, call Codex CLI, run `apatch`, maintain
 Python 3.12+ is required. From this repository root:
 
 ```sh
-python3 -m pip install -e '.[dev]'
-python3 -m sddorchestrator --version
-python3 -m sddorchestrator doctor .
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -e '.[dev]'
+python -m sddorchestrator --version
+python -m sddorchestrator doctor .
 sh ./run-tests.sh
 ```
 

@@ -1,18 +1,33 @@
-# Feature Catalog
+# Features
 
-This is a planning catalog, not a claim of implementation or approval.
+| Feature ID | Brief description |
+| --- | --- |
+| `CLI.HEALTH` | Inspect the local scaffold and report optional external tool availability. |
+| `CLI.TASK_CONTROL` | Select, launch, inspect, pause and safely resume authorized SDD tasks. |
+| `SDD.TASK_DISCOVERY` | Resolve one authorized task, its individual plan and dependency checkpoint. |
+| `SDD.SCOPE_PROGRESS` | Keep verified task/scope progression separate from orchestration run status. |
+| `CONTEXT.RULE_BASED` | Choose bounded source, contract and test context from repository rules. |
+| `CONTEXT.ON_DEMAND` | Provide allowlisted additional file or symbol context on explicit request. |
+| `EXECUTION.CONTROLLED` | Run a tool-restricted model against prepared context and receive structured edits. |
+| `EXECUTION.AGENT` | Run a fully capable coding agent inside an explicitly isolated workspace. |
+| `EXECUTION.TASK_LOOP` | Perform bounded single-task implementation, validation and correction attempts. |
+| `EXECUTION.MULTI_PROJECT` | Manage independent projects and sequential dependent tasks. |
+| `CHANGES.VALIDATION` | Validate change sets against base contents and authorized change scope. |
+| `CHANGES.ZIP_HANDOFF` | Create verified incremental ZIP artifacts compatible with external apatch. |
+| `APATCH.LOCAL_WORKFLOW` | Coordinate verified local apatch operations and canonical checks. |
+| `APATCH.RECOVERY` | Reconcile failures and continue or correct without replaying applied operations. |
+| `APATCH.PUBLICATION` | Allow separately authorized push, pull request and merge workflow. |
+| `CHECKS.NON_LLM` | Execute independent formatting, static, architecture, unit and build checks. |
+| `OBS.DURABLE_RUNS` | Persist jobs, runs, attempts, operation state and evidence references. |
+| `OBS.STRUCTURED_LOGS` | Emit bounded correlated operational logs without revealing secrets. |
+| `OBS.USAGE` | Account for available model token, cache and runtime measurements. |
+| `REVIEW.INDEPENDENT` | Perform read-only independent model and static code review. |
+| `REVIEW.SCOPE_PACKAGE` | Prepare a verified evidence bundle for stronger-model scope review. |
+| `SCHEDULING.DEFERRED` | Run bounded deferred, overnight and recurring jobs. |
+| `TESTING.E2E` | Execute UI and end-to-end regression suites and retain traces. |
+| `DOCS.CHANGE_JOURNAL` | Record task-level implementation deltas and documentation impact. |
+| `DOCS.CONTRACT_GATE` | Check consistency of public API declarations and module contracts. |
+| `DOCS.SCOPE_SYNC` | Prepare documentation synchronization packages after a sub-spec. |
+| `DOCS.CHATGPT_SYNC` | Prepare updated repository snapshots or concise change packages for strong-model sessions. |
 
-| Capability | Stage | Status |
-| --- | --- | --- |
-| Local scaffold diagnostic CLI | Bootstrap | Implemented tooling, not accepted SDD feature |
-| One approved SDD task execution loop | MVP-01 | Draft requirements |
-| Controlled model execution and bounded context requests | MVP-01 | Planned; CLI capability spike required |
-| Unified changes and `apatch` ZIP handoff | MVP-01 | Planned |
-| SQLite run state, evidence, structured logs, usage accounting | MVP-01 | Planned; starter has stderr event logging only |
-| Sequential tasks, multi-project queue, agent execution | Stage 2 | Planned |
-| Independent model review and scheduled jobs | Stage 3 | Planned |
-| E2E/UI test runners and nightly regression | Stage 4 | Planned |
-| Documentation impact and scope sync packages | Stage 5 | Planned |
-| Additional executors, richer indexing, notifications/UI | Stage 6 | Optional future work |
-
-The normative roadmap is in `docs/specs/umbrella_spec_sddorchestrator.md`. Feature acceptance requires explicit evidence and approval, not this catalog entry.
+Feature IDs are stable product capability identifiers, **not** proof of implementation or acceptance. Active feature ownership, tests, and implementation status are tracked in [`specs/feature-cross-ref.yaml`](specs/feature-cross-ref.yaml); developer-approved acceptance is tracked in [`specs/STATE.json`](specs/STATE.json).

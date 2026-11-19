@@ -75,7 +75,7 @@ Only modules justified by an approved implementation stage should be created. Pl
 - **SDD-06:** Coding work cannot silently revise approved architecture, requirements, or acceptance criteria.
 - **SDD-07:** SDD progress changes occur only at agreed, verified checkpoints, not merely when a candidate diff modifies the state file.
 
-For this repository, an active sub-spec is the directory `docs/specs/active/<scope-name>/`, containing `subspec.md`, an `implementation_plan.md` integration entrypoint, task requirements in `tasks/task-<nn>-<slug>.md`, and individual task plans in `implementation_plans/task-<nn>-<slug>.md`. Keep requirement IDs, task dependencies, task-plan pairing, and the selected workstream path machine-checkable. The selected task, when present, is a pointer in `STATE.json`; it is not implicit authorization. Detailed conventions are governed by `docs/specs/AGENTS.md`.
+For this repository, an active sub-spec is the directory `docs/specs/active/<scope-name>/`, containing `subspec.md`, an `impl_plan.md` integration entrypoint, task requirements in `task_<nn>_<slug>.md`, and individual task plans in `task_impl_plan_<nn>_<slug>.md`. Keep requirement IDs, task dependencies, task-plan pairing, and the selected workstream path machine-checkable. The selected task, when present, is a pointer in `STATE.json`; it is not implicit authorization. Detailed conventions are governed by `docs/specs/AGENTS.md`.
 
 The particular task metadata schema and selection rules require a separate sub-spec.
 
@@ -175,7 +175,7 @@ The shared lifecycle is `Task selection → Context/workspace → Executor → C
 
 Implementation changes must be indexed for eventual document synchronization. After a sub-spec, the stronger model receives a bounded documentation-sync package based on verified Git changes and task evidence; README, installation, and general architecture docs are usually updated separately, whereas an approved public `api.py` change must be reconciled with the current `contract.md` before dependent tasks proceed.
 
-Meaningful SDD decision changes and accepted/superseded workstreams belong under the non-normative `docs/specs/archive/`; active specs and plans remain current-state guidance, not an implementation diary. The archive stores decision summaries and selected retired normative documents, not generated ZIPs, raw model conversations, complete code diffs, or runtime logs. See `docs/specs/AGENTS.md`.
+Meaningful SDD decisions belong in the non-normative `docs/specs/archive/engineering-history.md`, and developer-accepted retired workstreams may be archived under `docs/specs/archive/workstreams/`; active specs and plans remain current-state guidance, not an implementation diary. The archive stores decision summaries and selected retired normative documents, not generated ZIPs, raw model conversations, complete code diffs, or runtime logs. See `docs/specs/AGENTS.md`.
 
 ## 17. Security
 

@@ -7,7 +7,7 @@
 - **Implementation authorization:** NOT GRANTED.
 - **Acceptance:** PENDING.
 - **Umbrella:** [Product specification](../../umbrella_spec_sddorchestrator.md).
-- **Integration plan:** [Workstream implementation plan](implementation_plan.md).
+- **Integration plan:** [Workstream implementation plan](impl_plan.md).
 - **Task index:** [Task decomposition](#task-decomposition).
 
 ## Outcome and constraints
@@ -42,16 +42,16 @@ The oracles are **proposed**, not accepted outcomes. Each task plan lists narrow
 
 | ID | Task requirements | Individual implementation plan | Depends on |
 | --- | --- | --- | --- |
-| MVP01-T01 | [CLI and handoff feasibility](tasks/task-01-cli-feasibility.md) | [Plan](implementation_plans/task-01-cli-feasibility.md) | None |
-| MVP01-T02 | [SDD task discovery](tasks/task-02-sdd-discovery.md) | [Plan](implementation_plans/task-02-sdd-discovery.md) | T01 |
-| MVP01-T03 | [Bounded context assembly](tasks/task-03-context-builder.md) | [Plan](implementation_plans/task-03-context-builder.md) | T02 |
-| MVP01-T04 | [Controlled Codex execution](tasks/task-04-controlled-executor.md) | [Plan](implementation_plans/task-04-controlled-executor.md) | T01, T03 |
-| MVP01-T05 | [ChangeSet and edit validation](tasks/task-05-change-validation.md) | [Plan](implementation_plans/task-05-change-validation.md) | T01 |
-| MVP01-T06 | [`apatch` ZIP producer](tasks/task-06-zip-handoff.md) | [Plan](implementation_plans/task-06-zip-handoff.md) | T01, T05 |
-| MVP01-T07 | [Local `apatch` lifecycle](tasks/task-07-apatch-recovery.md) | [Plan](implementation_plans/task-07-apatch-recovery.md) | T01, T06 |
-| MVP01-T08 | [Durable state and evidence](tasks/task-08-durable-evidence.md) | [Plan](implementation_plans/task-08-durable-evidence.md) | T02 |
-| MVP01-T09 | [Task loop and CLI control](tasks/task-09-task-loop.md) | [Plan](implementation_plans/task-09-task-loop.md) | T02–T08 |
-| MVP01-T10 | [Acceptance integration suite](tasks/task-10-acceptance-suite.md) | [Plan](implementation_plans/task-10-acceptance-suite.md) | T09 |
+| MVP01-T01 | [CLI and handoff feasibility](task_01_cli_feasibility.md) | [Plan](task_impl_plan_01_cli_feasibility.md) | None |
+| MVP01-T02 | [SDD task discovery](task_02_sdd_discovery.md) | [Plan](task_impl_plan_02_sdd_discovery.md) | T01 |
+| MVP01-T03 | [Bounded context assembly](task_03_context_builder.md) | [Plan](task_impl_plan_03_context_builder.md) | T02 |
+| MVP01-T04 | [Controlled Codex execution](task_04_controlled_executor.md) | [Plan](task_impl_plan_04_controlled_executor.md) | T01, T03 |
+| MVP01-T05 | [ChangeSet and edit validation](task_05_change_validation.md) | [Plan](task_impl_plan_05_change_validation.md) | T01 |
+| MVP01-T06 | [`apatch` ZIP producer](task_06_zip_handoff.md) | [Plan](task_impl_plan_06_zip_handoff.md) | T01, T05 |
+| MVP01-T07 | [Local `apatch` lifecycle](task_07_apatch_recovery.md) | [Plan](task_impl_plan_07_apatch_recovery.md) | T01, T06 |
+| MVP01-T08 | [Durable state and evidence](task_08_durable_evidence.md) | [Plan](task_impl_plan_08_durable_evidence.md) | T02 |
+| MVP01-T09 | [Task loop and CLI control](task_09_task_loop.md) | [Plan](task_impl_plan_09_task_loop.md) | T02–T08 |
+| MVP01-T10 | [Acceptance integration suite](task_10_acceptance_suite.md) | [Plan](task_impl_plan_10_acceptance_suite.md) | T09 |
 
 Dependencies identify prerequisites for implementation, not permission to begin. All ten task pairs are prepared as *draft planning artifacts*. **No task is currently selected** in `STATE.json`.
 

@@ -4,9 +4,10 @@
 
 - Read the active task requirements, its task implementation plan, applicable module public API/contract, and relevant tests before changing code. Read only modules actually affected; use public API and contract for dependencies.
 - Respect `docs/specs/AGENTS.md` for SDD changes. Draft requirements do not authorize implementation. Keep requirements approval, implementation authorization, observed results, and developer acceptance separate.
-- Organize the active SDD workstream under `docs/specs/active/<scope-name>/`, with `subspec.md`, `implementation_plan.md`, paired `tasks/` and `implementation_plans/` files. Keep significant decision history and superseded/accepted workstreams in non-normative `docs/specs/archive/` as directed by `docs/specs/AGENTS.md`.
+- Organize the active SDD workstream under `docs/specs/active/<scope-name>/`, with `subspec.md`, `impl_plan.md`, and adjacent `task_<nn>_<slug>.md` / `task_impl_plan_<nn>_<slug>.md` pairs. Follow `docs/specs/AGENTS.md` for requirements, task-scoped context, feature traceability, and archive discipline.
 - Never change any `AGENTS.md` without an explicit developer request. Do not add or implement future work solely because it is on the roadmap.
 - Keep all repository files, code comments, docstrings, and configuration comments in English.
+- Maintain `docs/FEATURES.md` as a stable feature-ID catalog, not an implementation-status report. Use `docs/specs/feature-cross-ref.yaml` for actual feature-to-spec/module/test traceability and `docs/specs/STATE.json` for developer-authorized acceptance. Keep these documents aligned; never claim a feature verified from code or checks alone.
 
 ## Module naming and public boundaries
 
@@ -30,4 +31,5 @@
 - Check type safety, module imports, error paths, and boundary cases. Architectural rules must be enforced by tests, including invalid examples.
 - Keep logs bounded and structured. Never put credentials, private source contents, or raw prompts in routine logs.
 - Never weaken tests or check policies to make a task appear successful. Report the exact checks run, their results, and environment limitations.
+- Review related `README.md`, `docs/INSTALLATION.md`, `docs/TESTS.md`, `docs/APATCH.md`, `docs/FEATURES.md`, and module `contract.md` when their documented behavior changes. Keep general documentation current; preserve major historical decisions in `docs/specs/archive/engineering-history.md`, not chronological notes in active documents.
 - Do not copy application-domain code from example projects. Reuse proven engineering patterns only when applicable.

@@ -27,7 +27,7 @@ The links above are relative to this document. New module names are **proposed**
 5. **T08:** Store durable job/run/attempt history and evidence IDs for external operations; join it to T09's execution lifecycle.
 6. **T09–T10:** Connect one user-visible coding path, implement bounded corrections, and verify the complete positive and negative acceptance oracles.
 
-For details read **only the selected task's** `tasks/<stem>.md` and `implementation_plans/<stem>.md` plus its relevant dependencies' public contracts and actual source code. The task matrix in `subspec.md` is for navigation, not automatic bulk context.
+For details read **only the selected task's** `task_<nn>_<slug>.md` and `task_impl_plan_<nn>_<slug>.md` plus its relevant dependencies' public contracts and actual source code. The task matrix in `subspec.md` is for navigation, not automatic bulk context.
 
 ## Current design gates
 

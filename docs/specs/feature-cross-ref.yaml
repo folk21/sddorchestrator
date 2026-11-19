@@ -1,2 +1,122 @@
 schema_version: 2
-features: []
+features:
+  - feature_id: SDD.TASK_DISCOVERY
+    implementation_status: planned
+    stages:
+      - MVP-01
+    spec_paths:
+      - docs/specs/active/task-execution-loop/subspec.md
+    owners: []
+    test_files: []
+  - feature_id: CONTEXT.RULE_BASED
+    implementation_status: planned
+    stages:
+      - MVP-01
+    spec_paths:
+      - docs/specs/active/task-execution-loop/subspec.md
+    owners: []
+    test_files: []
+  - feature_id: CONTEXT.ON_DEMAND
+    implementation_status: planned
+    stages:
+      - MVP-01
+    spec_paths:
+      - docs/specs/active/task-execution-loop/subspec.md
+    owners: []
+    test_files: []
+  - feature_id: EXECUTION.CONTROLLED
+    implementation_status: planned
+    stages:
+      - MVP-01
+    spec_paths:
+      - docs/specs/active/task-execution-loop/subspec.md
+    owners: []
+    test_files: []
+  - feature_id: EXECUTION.TASK_LOOP
+    implementation_status: planned
+    stages:
+      - MVP-01
+    spec_paths:
+      - docs/specs/active/task-execution-loop/subspec.md
+    owners: []
+    test_files: []
+  - feature_id: CHANGES.VALIDATION
+    implementation_status: planned
+    stages:
+      - MVP-01
+    spec_paths:
+      - docs/specs/active/task-execution-loop/subspec.md
+    owners: []
+    test_files: []
+  - feature_id: CHANGES.ZIP_HANDOFF
+    implementation_status: planned
+    stages:
+      - MVP-01
+    spec_paths:
+      - docs/specs/active/task-execution-loop/subspec.md
+    owners: []
+    test_files: []
+  - feature_id: APATCH.LOCAL_WORKFLOW
+    implementation_status: planned
+    stages:
+      - MVP-01
+    spec_paths:
+      - docs/specs/active/task-execution-loop/subspec.md
+    owners: []
+    test_files: []
+  - feature_id: APATCH.RECOVERY
+    implementation_status: planned
+    stages:
+      - MVP-01
+    spec_paths:
+      - docs/specs/active/task-execution-loop/subspec.md
+    owners: []
+    test_files: []
+  - feature_id: CHECKS.NON_LLM
+    implementation_status: planned
+    stages:
+      - MVP-01
+    spec_paths:
+      - docs/specs/active/task-execution-loop/subspec.md
+    owners: []
+    test_files: []
+  - feature_id: OBS.DURABLE_RUNS
+    implementation_status: planned
+    stages:
+      - MVP-01
+    spec_paths:
+      - docs/specs/active/task-execution-loop/subspec.md
+    owners: []
+    test_files: []
+  - feature_id: OBS.STRUCTURED_LOGS
+    implementation_status: planned
+    stages:
+      - MVP-01
+    spec_paths:
+      - docs/specs/active/task-execution-loop/subspec.md
+    owners: []
+    test_files: []
+  - feature_id: OBS.USAGE
+    implementation_status: planned
+    stages:
+      - MVP-01
+    spec_paths:
+      - docs/specs/active/task-execution-loop/subspec.md
+    owners: []
+    test_files: []
+  - feature_id: CLI.TASK_CONTROL
+    implementation_status: planned
+    stages:
+      - MVP-01
+    spec_paths:
+      - docs/specs/active/task-execution-loop/subspec.md
+    owners: []
+    test_files: []
+  - feature_id: DOCS.CHANGE_JOURNAL
+    implementation_status: planned
+    stages:
+      - MVP-01
+    spec_paths:
+      - docs/specs/active/task-execution-loop/subspec.md
+    owners: []
+    test_files: []
