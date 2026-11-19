@@ -33,8 +33,11 @@ class CliRunner:
         if args.json_output:
             print(
                 json.dumps(
-                    {"root": str(report.root), "ok": report.ok,
-                     "checks": [asdict(item) for item in report.checks]},
+                    {
+                        "root": str(report.root),
+                        "ok": report.ok,
+                        "checks": [asdict(item) for item in report.checks],
+                    },
                     sort_keys=True,
                 )
             )

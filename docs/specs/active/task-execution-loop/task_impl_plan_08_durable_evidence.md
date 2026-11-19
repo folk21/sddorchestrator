@@ -1,0 +1,53 @@
+# MVP01-T08 — Task Implementation Plan (Draft)
+
+- **Status:** DRAFT — proposal only; implementation NOT GRANTED.
+- **Task requirements:** [task_08_durable_evidence.md](task_08_durable_evidence.md).
+- **Normative sub-spec:** [subspec.md](subspec.md).
+- **Acceptance IDs:** `MVP01-T08-A01`, `MVP01-T08-A02`.
+
+## Implementation design and file scope
+
+### Files and persistence boundary
+
+**Inspect:** `m_logging/{api.py,contract.md,stderr.py}`, `m_project/api.py`, `pyproject.toml`, `docs/TESTS.md`. **Propose:** `src/sddorchestrator/m_storage/{api.py,contract.md,sqlite_store.py,schema.py}` and `src/sddorchestrator/m_artifacts/{api.py,contract.md,local_store.py}` only when separate artifact ownership has real consumers. Add `tests/test_run_persistence.py` and `tests/test_artifact_store.py`.
+
+### Minimal persistence schema (provisional)
+
+```sql
+CREATE TABLE run (
+  run_id TEXT PRIMARY KEY,
+  project_id TEXT NOT NULL,
+  task_id TEXT NOT NULL,
+  base_commit TEXT NOT NULL,
+  status TEXT NOT NULL,
+  started_at TEXT NOT NULL,
+  finished_at TEXT
+);
+CREATE TABLE attempt (
+  run_id TEXT NOT NULL,
+  sequence INTEGER NOT NULL,
+  status TEXT NOT NULL,
+  external_stage TEXT,
+  evidence_id TEXT,
+  PRIMARY KEY (run_id, sequence)
+);
+```
+
+Add operation journal and artifact metadata tables only as needed for real external-effect recovery. Persist journal **before** invoking `apatch` and after observing its result; use transactional writes and explicit schema version. Do not conflate SQLite status with the SDD checkpoint in a target Git repo.
+
+### Logging, evidence and usage
+
+Store bounded JSON events with project/task/run/attempt IDs, timestamps, state and error categories. Private diff/prompt/check output artifacts must have owner-only file permissions, length limits, SHA-256 and retention policy. Avoid raw tokens or prompts in normal stderr logging. Token fields remain nullable; distinguish `measured`, `estimated`, and `unknown` when Codex provides incomplete metrics.
+
+### Test inventory
+
+| Proposed test | Oracle and comment |
+| --- | --- |
+| `tests/test_run_persistence.py::test_transactional_run_survives_reopen` | `A01`: durable identity and attempts |
+| `::test_crash_between_intent_and_result_is_unknown` | `A02`: no false successful external effects |
+| `::test_duplicate_attempt_commit_is_idempotent` | `A02`: restart does not duplicate records |
+| `tests/test_artifact_store.py::test_private_mode_and_sha256` | `A01`: stored content and digest match |
+| `::test_secrets_redacted_and_output_bounded` | `A02`: private data absent from routine logs |
+| `::test_missing_usage_remains_null` | `A02`: absent counts not reported as zero |
+
+Use temporary SQLite and artifact directories only; include migration, schema and interrupted-transaction tests. Run `sh ./run-tests.sh`.

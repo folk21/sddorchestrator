@@ -28,12 +28,12 @@ class ProjectInspector:
             ProjectCheck(name, (resolved / relative).is_file(), True, relative)
             for name, relative in required
         ]
-        findings.append(
-            ProjectCheck("git_checkout", (resolved / ".git").exists(), False, ".git")
-        )
+        findings.append(ProjectCheck("git_checkout", (resolved / ".git").exists(), False, ".git"))
         for executable in ("git", "apatch", "codex"):
             location = shutil.which(executable)
             findings.append(
-                ProjectCheck(f"tool_{executable}", location is not None, False, location or "Not found")
+                ProjectCheck(
+                    f"tool_{executable}", location is not None, False, location or "Not found"
+                )
             )
         return ProjectReport(root=resolved, checks=tuple(findings))
