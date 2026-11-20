@@ -27,4 +27,19 @@ This dated record captures meaningful SDD decisions and their rationale. It is n
 - **Evidence gate:** Installed-version help, sanitized local observations, and disposable isolation/recovery probes remain pending. No task or feature is accepted, and broader umbrella stages remain draft.
 - **Authoritative sources:** [`../active/task-execution-loop/subspec.md`](../active/task-execution-loop/subspec.md), [`../active/task-execution-loop/task_01_cli_feasibility.md`](../active/task-execution-loop/task_01_cli_feasibility.md), [`../STATE.json`](../STATE.json).
 
+## 2026-11-20 — T01 documentary feasibility gate, pending local verification
+
+- **Scope:** `MVP01-T01`, especially `MVP01-T01-A01` and `MVP01-T01-A02`.
+- **Evidence:** Public Codex CLI reference documents structured `codex exec` output,
+  JSONL events and sandbox modes; an independently supplied `apatch` source snapshot
+  establishes candidate handoff and patch-history behavior. Neither proves the
+  developer's installed versions or configuration.
+- **Decision:** Keep strict no-tools Controlled Mode **BLOCKED**: a read-only sandbox
+  does not prohibit tool use. No implicit escalation to Agent Mode is authorized.
+- **Remaining gate:** Collect sanitized local executable versions and help, then run
+  separately approved disposable canaries for tools, malformed output and recovery.
+  T01 and all feature acceptances remain pending.
+- **Authoritative decision record:**
+  [`../active/task-execution-loop/impl_plan.md`](../active/task-execution-loop/impl_plan.md).
+
 Future entries should summarize meaningful decisions, not raw diffs, copied drafts, generated ZIP filenames, model conversations or routine operation logs.
