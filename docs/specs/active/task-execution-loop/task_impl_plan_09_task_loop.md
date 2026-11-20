@@ -1,7 +1,24 @@
+---
+type: Implementation Guide
+title: MVP01-T09 — Task Implementation Plan (Draft)
+description: Advisory technical plan and test inventory for MVP01-T09.
+document_role: task_plan
+parent: subspec.md
+spec_status: draft
+plan_status: advisory
+task_id: MVP01-T09
+task_type: GEN_CODE
+area: CODE
+rtype: DEVELOP
+feature_ids:
+- EXECUTION.TASK_LOOP
+- CLI.TASK_CONTROL
+- CHECKS.NON_LLM
+---
 # MVP01-T09 — Task Implementation Plan (Draft)
 
 - **Status:** DRAFT — proposal only; implementation NOT GRANTED.
-- **Task requirements:** [task_09_task_loop.md](task_09_task_loop.md).
+- **Normative task:** [MVP01-T09](subspec.md#mvp01-t09).
 - **Normative sub-spec:** [subspec.md](subspec.md).
 - **Acceptance IDs:** `MVP01-T09-A01`, `MVP01-T09-A02`.
 
@@ -19,7 +36,7 @@ SELECTED -> CONTEXT_READY -> MODEL_RESULT -> CHANGESET_VALIDATED
 Any stage -> BLOCKED / INTERRUPTED / UNKNOWN (never implicit ACCEPTED)
 ```
 
-A successful `CHK` may permit subsequent authorized stages, but is not developer acceptance. Persist operation intent before calling external effects. Retry a model response or create a **new** correction ZIP only when its `apatch STS`/branch/base have been reconciled.
+Only the final acceptance task may run canonical `CHK`; its success is not developer acceptance. Persist operation intent before calling external effects. Retry a model response or create a **new** correction ZIP only when its `apatch STS`/branch/base have been reconciled.
 
 ### Execution sequence
 
@@ -41,4 +58,13 @@ A successful `CHK` may permit subsequent authorized stages, but is not developer
 | `::test_interrupt_and_unknown_external_result_recover` | `A02`: no blind reapplication |
 | `::test_draft_task_and_remote_ops_are_denied` | `A02`: developer and publication gates |
 
-Use fake external executors + disposable Git fixture. Run architectural, module and full canonical checks. Live smoke is opt-in; do not call unapproved model or remote Git workflows in tests.
+Prepare fake external executors and disposable Git fixtures; defer architecture, module and full canonical checks to T11. Live smoke is opt-in; never invoke unapproved model or remote Git effects.
+
+## Deferred execution rule
+
+Write the tests listed above as real deterministic assertions during this DEVELOP task,
+but do **not** execute, debug or tune them to implementation results. Do not run
+`run-tests.sh`, pytest, unittest or canonical `apatch CHK`; the final GEN_TESTS
+task MVP01-T11 owns verification. When a prerequisite cannot be established
+without an executable local feasibility probe, record it as BLOCKED and request
+explicit authorization for that bounded research probe (not a test-suite run).

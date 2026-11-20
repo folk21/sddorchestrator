@@ -1,7 +1,23 @@
+---
+type: Implementation Guide
+title: MVP01-T03 — Task Implementation Plan (Draft)
+description: Advisory technical plan and test inventory for MVP01-T03.
+document_role: task_plan
+parent: subspec.md
+spec_status: draft
+plan_status: advisory
+task_id: MVP01-T03
+task_type: GEN_CODE
+area: CODE
+rtype: DEVELOP
+feature_ids:
+- CONTEXT.RULE_BASED
+- CONTEXT.ON_DEMAND
+---
 # MVP01-T03 — Task Implementation Plan (Draft)
 
 - **Status:** DRAFT — proposal only; implementation NOT GRANTED.
-- **Task requirements:** [task_03_context_builder.md](task_03_context_builder.md).
+- **Normative task:** [MVP01-T03](subspec.md#mvp01-t03).
 - **Normative sub-spec:** [subspec.md](subspec.md).
 - **Acceptance IDs:** `MVP01-T03-A01`, `MVP01-T03-A02`.
 
@@ -9,7 +25,7 @@
 
 ### Existing and proposed paths
 
-**Inspect:** the selected task/plan, `m_project/api.py`, `m_sdd/api.py` when implemented, relevant `AGENTS.md`, module `api.py`/`contract.md`, `docs/specs/AGENTS.md`. **Propose:** `src/sddorchestrator/m_context/{api.py,contract.md,builder.py,policy.py}` and `tests/test_context_builder.py`. A target-repository `.sddorchestrator/context.yaml` is a **candidate input**, not a file to auto-create in the orchestrator repository.
+**Inspect:** the selected normative task section and advisory plan, `m_project/api.py`, `m_sdd/api.py` when implemented, relevant `AGENTS.md`, module `api.py`/`contract.md`, `docs/specs/AGENTS.md`. **Propose:** `src/sddorchestrator/m_context/{api.py,contract.md,builder.py,policy.py}` and `tests/test_context_builder.py`. A target-repository `.sddorchestrator/context.yaml` is a **candidate input**, not a file to auto-create in the orchestrator repository.
 
 ### Contract sketch
 
@@ -32,7 +48,7 @@ Apply a total byte/token budget and per-file caps. Treat model-reported tokens a
 
 ### Algorithm and boundaries
 
-1. Load selected task and plan first; select explicitly named owning files, then public `api.py`/`contract.md` of dependencies, then relevant implementations and tests.
+1. Load the one selected task section from `subspec.md` and its plan first; select explicitly named owning files, then public `api.py`/`contract.md` of dependencies, then relevant implementations and tests.
 2. Resolve and validate every path relative to a pinned repository root. Reject links, path escapes, binary/secret files and an inconsistent base Git revision before reading.
 3. Sort deterministically, deduplicate by canonical path, hash content, and log inclusion reason and size (not full code).
 4. `NEEDS_CONTEXT` is an explicit bounded request for a file, symbol or test name; validate it against the **read allowlist** and repeat without expanding the **change allowlist**. A missing required public contract is a blocker, not an invitation to guess.
@@ -48,4 +64,13 @@ Apply a total byte/token budget and per-file caps. Treat model-reported tokens a
 | `::test_budget_exhaustion_is_explicit` | `A02`: no silent truncation of critical interface/requirement text |
 | `::test_context_request_has_bounded_attempts` | `A02`: repeated probing stops at configured limits |
 
-Run selected tests, architecture imports and `sh ./run-tests.sh`.
+Record the proposed tests without executing or debugging them in this `DEVELOP` task; full verification belongs to MVP01-T11.
+
+## Deferred execution rule
+
+Write the tests listed above as real deterministic assertions during this DEVELOP task,
+but do **not** execute, debug or tune them to implementation results. Do not run
+`run-tests.sh`, pytest, unittest or canonical `apatch CHK`; the final GEN_TESTS
+task MVP01-T11 owns verification. When a prerequisite cannot be established
+without an executable local feasibility probe, record it as BLOCKED and request
+explicit authorization for that bounded research probe (not a test-suite run).

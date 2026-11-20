@@ -1,35 +1,36 @@
+---
+type: Development Guide
+title: Repository Engineering Guidance
+description: Repository ownership, module contracts, SDD boundaries, verification, and safe external-tool use.
+---
 # Repository Engineering Guidance
 
-## Authority and scope
+## Source of truth and ownership
 
-- Read the active task requirements, its task implementation plan, applicable module public API/contract, and relevant tests before changing code. Read only modules actually affected; use public API and contract for dependencies.
-- Respect `docs/specs/AGENTS.md` for SDD changes. Draft requirements do not authorize implementation. Keep requirements approval, implementation authorization, observed results, and developer acceptance separate.
-- Organize the active SDD workstream under `docs/specs/active/<scope-name>/`, with `subspec.md`, `impl_plan.md`, and adjacent `task_<nn>_<slug>.md` / `task_impl_plan_<nn>_<slug>.md` pairs. Follow `docs/specs/AGENTS.md` for requirements, task-scoped context, feature traceability, and archive discipline.
-- Never change any `AGENTS.md` without an explicit developer request. Do not add or implement future work solely because it is on the roadmap.
-- Keep all repository files, code comments, docstrings, and configuration comments in English.
-- Maintain `docs/FEATURES.md` as a stable feature-ID catalog, not an implementation-status report. Use `docs/specs/feature-cross-ref.yaml` for actual feature-to-spec/module/test traceability and `docs/specs/STATE.json` for developer-authorized acceptance. Keep these documents aligned; never claim a feature verified from code or checks alone.
+- Read `README.md`, the selected task **section** in `docs/specs/active/<scope>/subspec.md`, its `task_impl_plan_<nn>_<slug>.md`, applicable `AGENTS.md`, and owning public module contracts before changing code. Read only relevant implementations; inspect dependency interfaces through `api.py`/`contract.md` rather than deep imports. The normative sub-spec owns WHAT, its advisory plan owns HOW.
+- Follow [SDD agent guidance](docs/specs/AGENTS.md) for task metadata, file layout, lifecycle, developer approvals, checkpoint, testing and archiving. The active workstream has one normative `subspec.md`, no `task_*.md` and no global `impl_plan.md`.
+- Keep all repository Markdown files in Open Knowledge Format YAML front matter (`type`, `title`, `description`) with the first H1 equal to `title`. SDD task plans add `task_type`, `area`, `rtype`, ownership and feature metadata. Write all repository files, comments, docstrings and software documentation in English.
+- Never change any `AGENTS.md` without an explicit developer request. Do not implement roadmap ideas or cross-area changes beyond an authorized task.
 
-## Module naming and public boundaries
+## Module naming and architecture
 
-- Every immediate child directory of `src/sddorchestrator/` representing a module MUST start with `m_`. Never introduce unprefixed module directories at that level.
-- Every `m_*` module MUST contain `api.py` and `contract.md`. `api.py` owns public data types and narrow `typing.Protocol` contracts for replaceable dependencies; `contract.md` describes observable guarantees, errors, and side effects for consumers without private implementation detail.
-- Inter-module dependencies MUST go through the target module's `api.py`; do not import private implementation files or mutable state across modules. Keep dependencies acyclic.
-- Concrete adapters belong inside owning modules. The package-level composition root may import concrete implementations only to wire dependencies. Do not put implementation behavior in `api.py`.
-- Avoid speculative abstractions, generic catch-all modules, mutable service locators, and unnecessary runtime dependencies. Add modules only for a selected, implemented capability.
+- Every immediate module directory under `src/sddorchestrator/` MUST be named `m_*` and contain `api.py` and `contract.md`.
+- Each `api.py` exposes narrow typed public DTOs and appropriate `typing.Protocol` interfaces; `contract.md` states observable behaviors, errors and side effects. Keep concrete adapters inside their owning module and use the package composition root to wire them.
+- Never import another module's private implementation. Keep dependencies acyclic, reuse real existing abstractions, and avoid speculative layers, catch-all modules or mutable service locators.
+- CODE tasks own module `contract.md` and focused unit tests alongside their implementation. DOCS owns general user/developer guides, not source contracts. E2E_TESTS owns integration/acceptance test execution.
 
-## SDD, execution, and external tools
+## Execution, test deferral and feature branch
 
-- The approved task and its specific task plan are the unit of coding work. Do not pass unrelated task plans as routine context.
-- In controlled execution, file selection, file writes, validation, and application of changes belong to the orchestrator. Model output is untrusted and must be validated before application.
-- Full agent execution must have explicit policy and isolation. A Git worktree is not a sandbox.
-- Use the documented, installed external `apatch` interface for archive handoff and Git/GitHub lifecycle. Do not bypass a rejected gate with direct Git mutations.
-- A ZIP creation, successful process exit, test pass, or model review does not automatically mean task or scope acceptance.
-- Keep SDD checkpoint changes consistent with verified work, and keep orchestrator run state separate from Git and the target project's SDD state.
+- Treat the selected, approved SDD task section and its plan as the one worker job. Separate allowed reads, edits and execution privileges; validate untrusted model output and external ZIPs against verified source identity.
+- The **first** task establishes one feature branch via `apatch` `APL,BRN`; all subsequent task ZIPs are `followup=true` on **that same branch**, with local commits but no intermediate push, PR or merge. Reuse a branch that is already created; never create an extra branch just to reorganize documentation.
+- `rtype: DEVELOP` tasks **write but do not execute/debug tests**. Do not run canonical `CHK` during these stages. A locally committed unchecked patch requires the installed `apatch`'s explicit deferred-check policy; do not bypass its safety gates. Use formatting only when configured and distinguish it from verification.
+- The penultimate task updates current guides (`UPD_DOCS/DOCS`); the last task reconciles test coverage and runs the entire suite and final `CHK` (`GEN_TESTS/E2E_TESTS`). Failed final verification reopens the owning CODE task as a new follow-up ZIP, not a weakened assertion. Confirm the **final clean HEAD** is checked before any authorized merge.
+- `apatch` is separately installed and owns ZIP application, checks, Git and GitHub actions. No blind replay after failures, no implicit remote publication, no direct Git fallback, and no automated workstream/feature acceptance.
+- Strict Controlled Mode is blocked without demonstrated tool-free isolation; a read-only sandbox does not prove no-tools execution. Never silently escalate to Agent Mode or direct OpenAI API access.
 
-## Verification and evidence
+## Evidence and project documentation
 
-- Check type safety, module imports, error paths, and boundary cases. Architectural rules must be enforced by tests, including invalid examples.
-- Keep logs bounded and structured. Never put credentials, private source contents, or raw prompts in routine logs.
-- Never weaken tests or check policies to make a task appear successful. Report the exact checks run, their results, and environment limitations.
-- Review related `README.md`, `docs/INSTALLATION.md`, `docs/TESTS.md`, `docs/APATCH.md`, `docs/FEATURES.md`, and module `contract.md` when their documented behavior changes. Keep general documentation current; preserve major historical decisions in `docs/specs/archive/engineering-history.md`, not chronological notes in active documents.
-- Do not copy application-domain code from example projects. Reuse proven engineering patterns only when applicable.
+- Record model/tool versions, actual outcomes, hashes and bounded diagnostics. Missing checks or telemetry remain NOT_RUN or UNKNOWN, not PASS. Protect credentials, prompts and private source in normal logs.
+- Maintain `docs/FEATURES.md` as the stable feature-ID catalog, `docs/specs/feature-cross-ref.yaml` as traceability and `docs/specs/STATE.json` as developer-directed processing/acceptance state. They are distinct authorities.
+- Keep README and `docs/INSTALLATION.md`, `docs/TESTS.md`, `docs/APATCH.md` accurate and concise. Update module contracts in the owning CODE task; later documentation synchronization does not edit them.
+- Record meaningful decisions under `docs/specs/archive/engineering-history.md`; Git owns exact diffs. Archive complete workstreams only after explicit acceptance. Do not place generated ZIPs, raw logs, prompts or duplicate unapproved snapshots in the archive.

@@ -1,4 +1,4 @@
-"""Validate the flat task/plan format and authoritative SDD checkpoint."""
+"""Assert the one-subspec, advisory-plan, single-branch SDD document contract."""
 
 import json
 import re
@@ -8,105 +8,85 @@ from unittest import TestCase
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = ROOT / "docs/specs"
 SCOPE = SPEC / "active/task-execution-loop"
-TASK_STEM = re.compile(r"^task_([0-9]{2})_([a-z0-9_]+)\.md$")
+TASK = re.compile(r"(?m)^### (MVP01-T[0-9]{2})\s*$")
+PLAN = re.compile(r"^task_impl_plan_([0-9]{2})_([a-z0-9_]+)\.md$")
 
 
 class SddDocumentTests(TestCase):
-    def test_checkpoint_selects_authorized_t01_without_accepted_features(self) -> None:
+    def test_checkpoint_selects_one_normative_t01_without_acceptance(self) -> None:
         state = json.loads((SPEC / "STATE.json").read_text(encoding="utf-8"))
         self.assertEqual("READY_FOR_IMPLEMENTATION", state["workstreams"][0]["phase"])
+        self.assertEqual("MVP01-T01", state["selectedTaskId"])
+        self.assertNotIn("selectedTaskPath", state)
         self.assertEqual([], state["featureAcceptances"])
-        self.assertEqual(
-            "docs/specs/active/task-execution-loop/task_01_cli_feasibility.md",
-            state["selectedTaskPath"],
-        )
         self.assertEqual(state["selectedWorkstreamId"], state["workstreams"][0]["id"])
-        for workstream in state["workstreams"]:
-            path = ROOT / workstream["specPath"]
-            self.assertTrue(path.is_file())
-            self.assertEqual("subspec.md", path.name)
-            self.assertTrue((path.parent / "impl_plan.md").is_file())
-        selected_task = ROOT / state["selectedTaskPath"]
-        selected_plan = selected_task.with_name(
-            selected_task.name.replace("task_", "task_impl_plan_", 1)
+        selected_subspec = ROOT / state["workstreams"][0]["specPath"]
+        self.assertEqual("subspec.md", selected_subspec.name)
+        self.assertTrue(selected_subspec.is_file())
+        self.assertIn("### MVP01-T01\n", selected_subspec.read_text(encoding="utf-8"))
+        self.assertTrue(
+            (selected_subspec.parent / "task_impl_plan_01_cli_feasibility.md").is_file()
         )
-        self.assertTrue(selected_task.is_file())
-        self.assertTrue(selected_plan.is_file())
-        for path in (selected_task, selected_plan):
-            self.assertIn("APPROVED", path.read_text(encoding="utf-8"))
 
-    def test_only_mvp01_and_t01_have_implementation_authorization(self) -> None:
-        self.assertIn(
-            "DRAFT", (SPEC / "umbrella_spec_sddorchestrator.md").read_text(encoding="utf-8")
-        )
-        for path in (SCOPE / "subspec.md", SCOPE / "impl_plan.md"):
-            self.assertIn("APPROVED", path.read_text(encoding="utf-8"))
-        index = (SPEC / "README.md").read_text(encoding="utf-8")
-        self.assertIn("GRANTED", index)
-        self.assertIn("T02–T10 remain DRAFT and unauthorized", index)
+    def test_only_selected_t01_is_authorized(self) -> None:
+        body = (SCOPE / "subspec.md").read_text(encoding="utf-8")
+        self.assertIn("APPROVED", body)
+        self.assertIn("MVP01-T01", body)
+        self.assertIn("T02–T11", body)
+        for number in range(2, 12):
+            self.assertRegex(body, rf"(?s)### MVP01-T{number:02d}\n.*?DRAFT")
 
-    def test_flat_task_requirements_have_exactly_one_matching_plan(self) -> None:
-        tasks = sorted(SCOPE.glob("task_[0-9][0-9]_*.md"))
-        plans = sorted(SCOPE.glob("task_impl_plan_[0-9][0-9]_*.md"))
-        self.assertEqual(10, len(tasks))
-        self.assertEqual(10, len(plans))
-        task_suffixes = {task.name.removeprefix("task_") for task in tasks}
-        plan_suffixes = {plan.name.removeprefix("task_impl_plan_") for plan in plans}
-        self.assertEqual(task_suffixes, plan_suffixes)
-        for task in tasks:
-            match = TASK_STEM.fullmatch(task.name)
-            self.assertIsNotNone(match, task.name)
+    def test_single_normative_spec_has_eleven_advisory_plans(self) -> None:
+        body = (SCOPE / "subspec.md").read_text(encoding="utf-8")
+        ids = TASK.findall(body)
+        self.assertEqual([f"MVP01-T{number:02d}" for number in range(1, 12)], ids)
+        self.assertFalse(list(SCOPE.glob("task_[0-9][0-9]_*.md")))
+        self.assertFalse((SCOPE / "impl_plan.md").exists())
+        plans = sorted(SCOPE.glob("task_impl_plan_*.md"))
+        self.assertEqual(11, len(plans))
+        for plan in plans:
+            match = PLAN.fullmatch(plan.name)
+            self.assertIsNotNone(match, plan.name)
             assert match is not None
-            number, slug = match.groups()
+            number, _ = match.groups()
             task_id = f"MVP01-T{number}"
-            plan = SCOPE / f"task_impl_plan_{number}_{slug}.md"
-            body = task.read_text(encoding="utf-8")
-            plan_body = plan.read_text(encoding="utf-8")
-            self.assertIn(task_id, body)
-            self.assertIn(task_id, plan_body)
-            status_marker = "APPROVED" if number == "01" else "DRAFT"
-            self.assertIn(status_marker, body)
-            self.assertIn(status_marker, plan_body)
-            if number != "01":
-                self.assertIn("NOT GRANTED", body)
-                self.assertIn("NOT GRANTED", plan_body)
-            self.assertIn(f"task_impl_plan_{number}_{slug}.md", body)
-            self.assertIn(task.name, plan_body)
-            self.assertIn("## Acceptance oracles", body)
-            self.assertIn("## Test inventory", plan_body)
-            self.assertNotIn("## Test inventory", body)
-            self.assertNotIn("## Required outcome", plan_body)
+            plan_text = plan.read_text(encoding="utf-8")
+            self.assertIn(f"(subspec.md#{task_id.lower()})", plan_text)
+            self.assertIn(f"({plan.name})", body)
+            self.assertRegex(plan_text, r"(?mi)^#{2,3} (?:Deferred )?Test inventory")
+        self.assertIn("`UPD_DOCS` | `DOCS` | `DEVELOP`", body)
+        self.assertIn("`GEN_TESTS` | `E2E_TESTS` | `ACCEPT`", body)
 
-    def test_subspec_task_index_links_and_numbers_are_complete(self) -> None:
-        doc = (SCOPE / "subspec.md").read_text(encoding="utf-8")
-        self.assertIn("(impl_plan.md)", doc)
-        for path in sorted(SCOPE.glob("task_[0-9][0-9]_*.md")):
-            stem = path.name.removeprefix("task_")
-            self.assertIn(f"({path.name})", doc)
-            self.assertIn(f"(task_impl_plan_{stem})", doc)
+    def test_develop_tasks_defer_check_execution(self) -> None:
+        plans = sorted(SCOPE.glob("task_impl_plan_*.md"))
+        for plan in plans[:-1]:
+            self.assertIn("## Deferred execution rule", plan.read_text(encoding="utf-8"))
+        last = plans[-1].read_text(encoding="utf-8")
+        self.assertIn("sh ./run-tests.sh", last)
+        self.assertIn("apatch CHK", last)
+        spec_text = (SPEC / "AGENTS.md").read_text(encoding="utf-8")
+        self.assertIn("followup=true", spec_text)
+        self.assertIn("final clean feature HEAD", spec_text)
 
-    def test_obsolete_active_documents_and_premature_archive_files_absent(self) -> None:
-        obsolete_directories = (
+    def test_obsolete_folders_may_remain_empty(self) -> None:
+        obsolete = (
             SCOPE / "tasks",
             SCOPE / "implementation_plans",
             SPEC / "active/subspecs",
             SPEC / "active/tasks",
             SPEC / "archive/superseded",
         )
-        for directory in obsolete_directories:
+        for directory in obsolete:
             self.assertFalse(directory.is_symlink(), directory)
             if directory.exists():
                 self.assertTrue(directory.is_dir(), directory)
-                # Git does not track empty directories left after file deletion.
-                remaining = sorted(
-                    path.relative_to(SPEC).as_posix()
-                    for path in directory.rglob("*")
-                    if path.is_symlink() or not path.is_dir()
-                )
+                remaining = [
+                    path for path in directory.rglob("*") if path.is_symlink() or not path.is_dir()
+                ]
                 self.assertEqual([], remaining, f"Obsolete files remain in {directory}")
         self.assertTrue((SPEC / "archive/engineering-history.md").is_file())
 
-    def test_schemas_validate_selected_task_under_flat_layout(self) -> None:
+    def test_schema_accepts_task_id_and_rejects_obsolete_task_path(self) -> None:
         try:
             import jsonschema
         except ImportError:
@@ -114,13 +94,13 @@ class SddDocumentTests(TestCase):
         state = json.loads((SPEC / "STATE.json").read_text(encoding="utf-8"))
         schema = json.loads((SPEC / "state.schema.json").read_text(encoding="utf-8"))
         jsonschema.validate(state, schema)
-        selected = json.loads(json.dumps(state))
-        selected["selectedTaskPath"] = (
+        changed = json.loads(json.dumps(state))
+        changed["selectedTaskPath"] = (
             "docs/specs/active/task-execution-loop/task_01_cli_feasibility.md"
         )
-        jsonschema.validate(selected, schema)
-        selected["selectedTaskPath"] = (
-            "docs/specs/active/task-execution-loop/tasks/task-01-cli-feasibility.md"
-        )
         with self.assertRaises(jsonschema.ValidationError):
-            jsonschema.validate(selected, schema)
+            jsonschema.validate(changed, schema)
+        changed.pop("selectedTaskPath")
+        changed["selectedTaskId"] = "MVP01-T99"
+        # The schema accepts safe IDs; the semantic validator must reject unknown sections.
+        jsonschema.validate(changed, schema)

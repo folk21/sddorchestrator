@@ -1,53 +1,55 @@
+---
+type: Development Guide
+title: Specification Engineering Guidance
+description: Normative task ownership, metadata, branch lifecycle, deferred tests and SDD acceptance policy.
+---
 # Specification Engineering Guidance
 
-Extends `../../AGENTS.md`. These are repository SDD/feature-maintenance rules, not ChatGPT response instructions.
+These rules govern `docs/specs/` and extend the [repository guidance](../../AGENTS.md).
+The [SDD index](README.md) is navigational; `subspec.md` is the normative task source.
 
-## Authority and approvals
+## Authority and active workstream
 
-- The umbrella specification is the roadmap; only a developer-selected, explicitly approved sub-spec and task authorize implementation. Do not infer authorization from a draft, task pointer, ZIP, passing check, commit, model review, or proposed plan.
-- Separate requirements approval, implementation authorization, verification evidence, and final developer acceptance. Obtain explicit approval for material changes to requirements, public architecture, security gates, runtime dependencies, or publication policy.
-- All repository documents and comments must be in English. Use stable requirement IDs, task IDs, feature IDs, acceptance oracles, precise exclusions, and observable negative/boundary cases.
+- The [umbrella specification](umbrella_spec_sddorchestrator.md) owns cross-project requirements and roadmap. Each selected `docs/specs/active/<scope>/subspec.md` owns its entire workstream's requirements, task sequence, dependencies, stable IDs and acceptance oracles. The umbrella is not itself an implementation authorization.
+- An active workstream has one normative `subspec.md` and exactly one adjacent, **advisory** `task_impl_plan_<nn>_<slug>.md` for each task. Do **not** create `task_<nn>_*.md`, `impl_plan.md`, nested `tasks/`, nested `implementation_plans/`, or duplicated normative documents. Keep each task section in `subspec.md` and its matching advisory plan in the same directory.
+- A task section defines **WHAT** and owns the task ID, `type`, `area`, `rtype`, dependencies, required behavior, safety rules and independently verifiable acceptance oracles. Its plan defines **HOW**: verified existing paths, proposed edits, explicit typed boundaries, algorithms, focused test names with comments, failure/recovery and open decisions. The plan must link to its task heading; do not restate normative requirements in the plan.
+- Only the developer may approve requirements, authorize task execution or accept outcomes. These are separate decisions. A task pointer, ZIP, commit, model verdict, passing check or proposed plan proves none of them. Preserve approved T01 feasibility authorization; T02 onward remains draft until separately authorized.
+- Send the worker **one selected task section plus its matching plan**, applicable `AGENTS.md`, relevant module public APIs/contracts and the minimum verified implementation source. Do not routinely load all tasks, sibling plans, old archives or unrelated modules.
 
-## Flat active sub-spec layout
+## Task classification and document metadata
 
-- Give each active sub-spec one short lowercase kebab-case directory: `docs/specs/active/<scope-name>/`. Its **only SDD document layout** is a flat set of files; do not create nested `tasks/`, `implementation_plans/`, `subspecs/`, or a separate global `active/tasks/` folder.
-- In that directory keep `subspec.md` (normative workstream requirements and acceptance criteria), `impl_plan.md` (short cross-task dependency/integration map), and one pair for each task:
-  - `task_<nn>_<slug>.md` — normative bounded task requirements.
-  - `task_impl_plan_<nn>_<slug>.md` — **concrete implementation plan** for that same task.
-- The numeric ID and slug must match exactly between each pair, with one-to-one mapping and working relative links. Preserve stable task IDs when files move or are archived. File names are paths, not task IDs; task IDs such as `MVP01-T02` remain stable.
-- Do not produce a second active normative copy or compatibility stub in `active/subspecs/`. Avoid unnecessary placeholders and extra directories.
+- Every repository `*.md` begins with Open Knowledge Format YAML front matter: `type`, `title`, `description`; `title` must match the first `#` heading. The body remains authoritative. Write all repository files and code/configuration comments in English.
+- The umbrella has `type: Specification`, `document_role: umbrella`, `spec_status`, and no `parent` or implementation plan. An active `subspec.md` has `document_role: subspec`, a repository-relative `parent` pointing to the umbrella, and a conservative `spec_status`. Advisory task plans have `type: Implementation Guide`, `document_role: task_plan`, `parent: subspec.md`, `spec_status`, `plan_status: advisory`, `task_id`, `task_type`, `area`, `rtype`, and `feature_ids`.
+- Each task declares exactly one `task_type` and `area`. Valid combinations for this CLI are `GEN_CODE/CODE`, `UPD_DOCS/DOCS`, and `GEN_TESTS/E2E_TESTS`. `rtype: DEVELOP` means implementation or documentation work whose tests are deferred; `rtype: ACCEPT` identifies the final acceptance-test task. These labels are SDD metadata, **not** `apatch` runtime options or permissions.
+- `CODE` owns application/CLI modules, their `api.py` and `contract.md`, and focused unit/regression test creation. `DOCS` owns current human/developer guides, indexes and feature navigation, not module contracts or implementation. `E2E_TESTS` owns integration/E2E test code, test verification and final canonical checks. A failure cannot authorize editing a second area's files; reopen the corresponding task.
+- Every task plan's metadata must match the normative task table and section in `subspec.md`. Use only feature IDs declared in [FEATURES.md](../FEATURES.md) and tracked by [feature-cross-ref.yaml](feature-cross-ref.yaml); metadata does not imply implementation or developer acceptance.
 
-## Separation of requirements and implementation details
+## Selected checkpoint and workstream state
 
-- `subspec.md` owns cross-task requirements, acceptance oracles, scope boundaries, and decisions requiring approval. `impl_plan.md` owns only workstream integration, ordering, major interfaces, and gates, not repeated task contents.
-- Each `task_*.md` states **what** this one task must deliver: requirement IDs, acceptance IDs with independently verifiable oracles, dependencies, non-goals, and authorization status. It does **not** list detailed code edits, interface examples, test-function inventories, or implementation algorithms.
-- Each `task_impl_plan_*.md` states **how** to implement that task: exact existing files to inspect, proposed added/modified/removed files, module ownership, typed public interface sketches where needed, data/error contracts, interaction design, explicit read/change/execution boundaries, and a test inventory. Link to the task and normative IDs instead of duplicating their prose or acceptance text.
-- Write task plans detailed enough for a coding model to receive **only the selected task and its plan** (plus explicitly selected source, contract, test and rule files). Name concrete test files/functions and state what positive, failure, boundary, architecture, and integration behaviors each test must prove. Add short example API/data/code snippets for complex boundaries when they materially reduce ambiguity, but do not overdesign private implementation or inflate plans unnecessarily.
-- A plan is advisory, never a replacement for approved requirements. Public `api.py` declarations, `contract.md`, and tests become the implementation source of truth after code exists. Do not keep duplicate proposed signatures once actual contracts are established; link to them instead.
-- Record existing paths separately from **proposed** paths. Do not invent current modules, claim unrun checks, or add implementation plans for unselected future sub-specs. A selected draft task may be prepared for approval without permission to implement.
+- [`STATE.json`](STATE.json) is a Git-tracked **processing pointer**, not `.apatch` runtime state. `mode: SINGLE` selects one active workstream; its `specPath` points to canonical `active/<scope>/subspec.md`. The optional `selectedTaskId` identifies exactly one normative task section and corresponding task plan by its explicit table link and `task_id` metadata. **No `selectedTaskPath` is used.**
+- Preserve the selected `MVP01-T01` and phase `READY_FOR_IMPLEMENTATION` until the developer directs a state transition. The existing T01 tool-isolation blocker is a capability gate, not permission to mark other tasks or the whole workstream accepted.
+- Valid phases: `DESIGN`, `READY_FOR_IMPLEMENTATION`, `READY_FOR_REVIEW`, `AWAITING_DEVELOPER_DECISION`, `BLOCKED`, `PAUSED`, `ON_HOLD`. There is no implicit `DONE`. `featureAcceptances` requires explicit developer evidence; do not infer it from tests.
+- Validate state schema, actual task-heading/plan linkage, metadata, relative paths and feature references when changing SDD documents. Use `python3 tools/specs/validate_docs.py` and `python3 tools/specs/validate_state.py` for read-only structural checks; the canonical test suite remains deferred until the final task. Missing or contradictory source evidence is a blocker, not a license to invent completion.
 
-## Task selection, context, and tests
+## Branch lifecycle: one workstream, one feature branch
 
-- `STATE.json` is the developer-controlled workstream checkpoint. Its optional `selectedTaskPath` must name a `task_*.md` file in the currently selected flat sub-spec directory. Resolve the matching `task_impl_plan_*.md` deterministically. A selection pointer is not an approval.
-- Before coding, read the selected task and paired plan, applicable `AGENTS.md`, referenced umbrella/sub-spec sections, relevant README and module `api.py`/`contract.md`, and only necessary implementation/test files. Do not routinely load unrelated task plans, archived material, or the whole repository.
-- For every changed public boundary, inspect actual typed declarations, imports, error behavior, compatibility and ownership; write contract-first positive/negative tests. Use TDD for behavior rather than dummy failing tests or skipped assertions. Execute relevant task-scoped tests and project checks; record exact observed results.
-- Keep context/read scope, candidate change scope, and execution privileges separate. A task plan cannot widen model privileges or silently change approved requirements. Block when required information or approval is missing.
+1. The **first** workstream task starts from a clean synchronized base and uses the new ZIP with `APL,BRN` to create a named `feature/...` branch. If that branch already exists and the first task is committed, **reuse** it; do not issue a second `BRN`.
+2. Each later task and correction uses a **new** incremental ZIP and `followup=true` on the same verified unfinished feature branch, without `BRN` and without merging into `main`. Each successfully applied task may be locally committed; the next task's ZIP is based on the preceding committed/current virtual image. Do not infer local branch status from a proposed ZIP.
+3. For `rtype: DEVELOP`, tests are **written but neither executed nor debugged**. Do not run pytest, unittest, `run-tests.sh` or canonical `CHK` as a routine task step. `FMT` is permitted as source formatting; it is not test verification. A local unchecked commit is allowed only if the **installed** `apatch` supports an explicit deferred-check policy (for example LOOSE `disabledWithoutChk=MRG`); never disable or weaken required final merge verification and never bypass gates using raw Git commands.
+4. The **penultimate** task is `UPD_DOCS/DOCS`; it synchronizes documentation against observed code and contracts, without executing tests. The **last** is `GEN_TESTS/E2E_TESTS` with `rtype: ACCEPT`: reconcile all previously written tests, make narrowly justified test refactors, add missing E2E/integration tests, run focused and complete suites plus canonical `CHK`, and record precise result evidence.
+5. If final verification fails, preserve failures and **return to the owning GEN_CODE task** via another follow-up ZIP on the same branch; do not change correct expectations to fit bugs. Repeat affected docs and the final full checks after any correction. A failed `CHK` resumes only after verifying actual `STS` state; never blindly replay `APL`.
+6. Push, PR, merge and sync are separately developer-authorized **only after** the final task's checks pass on the exact final clean feature HEAD, including a post-commit `CHK` required for previously unchecked commits. This policy is not a remote-publishing instruction. No merge at a development-task boundary.
 
-## Feature catalog and traceability (from the MelliAtlas convention)
+## Implementation preparation and independent boundaries
 
-- Keep `docs/FEATURES.md` as a concise **stable feature ID → brief capability description** table, spanning the roadmap; do not turn it into a stage progress report, implementation diary, or an acceptance registry. IDs remain stable across rewording and implementation.
-- Keep `docs/specs/feature-cross-ref.yaml` aligned with actual planned/partial/verified features in the selected sub-spec and with its schema. Every entry must use an ID present in `docs/FEATURES.md`; refer to real stage IDs and canonical sub-spec paths. Use `owners` and `test_files` only for verified existing paths, not speculative modules or test suites. A catalog-only future feature need not have a cross-ref until an active or archived concrete sub-spec owns it.
-- `implementation_status: planned` means no implementation evidence; `partial` means observed incomplete implementation without accepted completion; `verified` requires matching `STATE.json.featureAcceptances` with concrete evidence and an explicit developer approval reference. Do not mark features verified from passing tests alone. Preserve the catalog when changing a feature implementation, and update traceability, owners, tests, documentation and accepted state independently where justified.
-- Check catalog IDs, mapping uniqueness, existence of spec/owner/test paths, current workstream, and acceptance evidence mechanically. Keep `state.schema.json`, `feature-cross-ref.schema.json`, `STATE.json`, feature mapping, sub-spec and index consistent. Never advance SDD status as a side effect of a documentation reorganization.
+- Verify `AGENTS.md` rules, owning spec and selected plan before editing. Inspect only affected implementation modules; dependencies are read via public `api.py` and `contract.md` and must remain acyclic.
+- Draft advisory plans with concrete file ownership, typed API/data sketches where relevant, named unit/boundary/security/recovery tests and comments explaining expected assertions. For uncertain Codex and `apatch` flags, keep proposals conditional until verified; distinguish a harmless feasibility probe from running the project's tests.
+- Separate task-read allowance, candidate edit allowance and tool privileges. Model output and external ZIPs are untrusted. The model must not silently escalate to Agent Mode, access secrets, create branches, or perform external Git publication.
+- Preserve accurate local failure evidence with bounded logs. Keep private credentials, source dumps and prompts out of ordinary logs. Do not claim tests passed merely because they were written.
 
-## Related documents
+## Documentation, feature traceability and archive
 
-- Read and update relevant `README.md`, `docs/INSTALLATION.md`, `docs/TESTS.md`, `docs/APATCH.md`, and public module `contract.md` when actual setup, checks, external tool behavior or public behavior changes. Keep installation instructions executable (use a virtual environment on externally managed Python installations).
-- Keep `README` and feature/catalog pages focused on current behavior and the roadmap, not chronological handoff logs. Do not claim future capabilities already work. Changes to `AGENTS.md` require explicit developer request.
-
-## History and archive
-
-- `docs/specs/archive/` is non-normative. Keep **one** `archive/engineering-history.md` with concise dated records of meaningful requirement/design decisions: affected stable IDs, old/new decision, rationale and current authoritative links. Git remains the exact file and diff history.
-- **Do not proactively copy drafts into `archive/superseded/` or manufacture historical snapshots.** An unapproved draft revised during design generally needs a brief decision log, not a second copy. Preserve a retired accepted sub-spec under `archive/workstreams/<scope-name>/` only after explicit developer acceptance, retaining its flat task/plan pairs and updating canonical references.
-- If an approved design is later superseded, record the rationale and archived contract only when actually necessary; no routine old-plan snapshots. Never store conversations, PATCH ZIP files, full diffs, private prompts/source data or runtime logs in `archive/`.
-- Do not read the archive in normal task-context assembly. Consult it only for an explicitly requested historical investigation or deep architectural review. Archived decisions never override current specs and code contracts.
+- Keep [FEATURES.md](../FEATURES.md) a concise stable ID catalog. `feature-cross-ref.yaml` owns planned/partial/verified traceability with verified code/test paths. `STATE.json` owns separately approved feature acceptance. No task metadata field automatically promotes feature status.
+- Keep root `README.md` an entry point; `docs/INSTALLATION.md`, `docs/APATCH.md` and `docs/TESTS.md` are current practical references. Do not turn them into changelogs or paste large specs. Maintain module `contract.md` in its originating `GEN_CODE` task, never as part of `UPD_DOCS`.
+- `docs/specs/archive/engineering-history.md` captures concise dated design decisions, not routine patches or duplicate drafts. Unselected new work may live in `docs/specs/planned/`; archive a full accepted workstream only after explicit developer confirmation, under `archive/workstreams/<scope>/`, with its normative spec and all plans. Do not create premature `superseded/` snapshots. Repair relative links and feature mappings on an approved move.
+- Broad umbrella scope remains draft outside explicitly approved MVP-01. Do not implement roadmap items or expand the target project's `apatch` permissions without developer approval.

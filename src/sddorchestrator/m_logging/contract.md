@@ -1,3 +1,8 @@
+---
+type: Module Contract
+title: Event Logging Contract
+description: Public module behavior, stable API and integration boundaries for m_logging.
+---
 # Event Logging Contract
 
 **Public API:** `sddorchestrator.m_logging.api`.

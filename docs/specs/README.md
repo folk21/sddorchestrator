@@ -1,3 +1,8 @@
+---
+type: Specification Index
+title: SDD Orchestrator — Specification Index
+description: Active workstream, roadmap, checkpoint and archive navigation.
+---
 # SDD Orchestrator — Specification Index
 
 ## Authority and current status
@@ -12,11 +17,13 @@
 
 ## Active workstream
 
-The only active sub-spec is [`MVP-01 — Single Task Execution Loop`](active/task-execution-loop/subspec.md) with its [workstream integration plan](active/task-execution-loop/impl_plan.md).
+The only active sub-spec is [`MVP-01 — Single Task Execution Loop`](active/task-execution-loop/subspec.md) containing the [normative task index](active/task-execution-loop/subspec.md#task-boundaries) and eleven individual advisory plans.
 
-Its directory contains both `task_<nn>_<slug>.md` and `task_impl_plan_<nn>_<slug>.md` **in the same folder**. The [sub-spec task index](active/task-execution-loop/subspec.md#task-decomposition) names each of the ten pairs and their dependencies. Read one selected task and its plan, not the complete set, when assembling coding context.
+The flat directory holds **one** normative `subspec.md` and one `task_impl_plan_<nn>_<slug>.md` per task, without separate `task_*.md` or an aggregate implementation plan. The [task table](active/task-execution-loop/subspec.md#task-boundaries) maps eleven stable task IDs to types, areas, advisory plans and dependencies. Load only the selected task section and its individual plan as worker context.
 
-`STATE.json.selectedTaskPath` identifies [`MVP01-T01`](active/task-execution-loop/task_01_cli_feasibility.md), whose [individual plan](active/task-execution-loop/task_impl_plan_01_cli_feasibility.md) is approved. T02–T10 remain DRAFT and unauthorized; selecting a task does not itself establish completion or acceptance.
+`STATE.json.selectedTaskId: MVP01-T01` selects [the T01 task section](active/task-execution-loop/subspec.md#mvp01-t01) and its [advisory plan](active/task-execution-loop/task_impl_plan_01_cli_feasibility.md). T02–T11 remain DRAFT and unauthorized; selecting a task does not itself establish completion or acceptance.
+
+**One-branch rule:** the first task creates the feature branch, all later tasks use incremental `followup=true` without merge. `DEVELOP` writes tests but does not execute or debug them. The penultimate T10 synchronizes DOCS; the final T11 reconciles tests, runs all checks and gates any later authorized publication. If checks fail, return to the owning task on the same branch, then repeat final verification.
 
 ## History and archive
 
@@ -27,3 +34,11 @@ Archived material is not normative and is not the default context for coding tas
 ## Checkpoint and acceptance
 
 A generated document, passing check, ZIP, model response or Git commit does not approve requirements, authorize implementation or establish acceptance. Validate [state schema](state.schema.json), [cross-reference schema](feature-cross-ref.schema.json), feature IDs and file links before recording a checkpoint.
+
+## Structural validation
+
+`python3 tools/specs/validate_docs.py` checks Markdown front matter, the single
+normative task list and advisory-plan metadata. `python3 tools/specs/validate_state.py`
+validates the developer checkpoint and selected task. These read-only structural
+checks do not substitute for application tests or canonical `apatch CHK`; the
+complete test suite is deferred until MVP01-T11.

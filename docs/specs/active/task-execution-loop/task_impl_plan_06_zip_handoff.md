@@ -1,7 +1,22 @@
+---
+type: Implementation Guide
+title: MVP01-T06 — Task Implementation Plan (Draft)
+description: Advisory technical plan and test inventory for MVP01-T06.
+document_role: task_plan
+parent: subspec.md
+spec_status: draft
+plan_status: advisory
+task_id: MVP01-T06
+task_type: GEN_CODE
+area: CODE
+rtype: DEVELOP
+feature_ids:
+- CHANGES.ZIP_HANDOFF
+---
 # MVP01-T06 — Task Implementation Plan (Draft)
 
 - **Status:** DRAFT — proposal only; implementation NOT GRANTED.
-- **Task requirements:** [task_06_zip_handoff.md](task_06_zip_handoff.md).
+- **Normative task:** [MVP01-T06](subspec.md#mvp01-t06).
 - **Normative sub-spec:** [subspec.md](subspec.md).
 - **Acceptance IDs:** `MVP01-T06-A01`, `MVP01-T06-A02`.
 
@@ -39,4 +54,13 @@
 | `::test_sha256_computed_after_zip_finalization` | `A01`: digest is external, not self-referential |
 | `::test_existing_registry_prefix_must_match` | `A02`: can't bypass configured creation history |
 
-Use ZIP fixtures and installed `apatch` validation when available; no remote Git effects. Run canonical checks in addition to producer-specific tests.
+Prepare ZIP fixtures for the final acceptance task; no remote Git effects. Defer canonical checks and producer-specific test execution to T11.
+
+## Deferred execution rule
+
+Write the tests listed above as real deterministic assertions during this DEVELOP task,
+but do **not** execute, debug or tune them to implementation results. Do not run
+`run-tests.sh`, pytest, unittest or canonical `apatch CHK`; the final GEN_TESTS
+task MVP01-T11 owns verification. When a prerequisite cannot be established
+without an executable local feasibility probe, record it as BLOCKED and request
+explicit authorization for that bounded research probe (not a test-suite run).

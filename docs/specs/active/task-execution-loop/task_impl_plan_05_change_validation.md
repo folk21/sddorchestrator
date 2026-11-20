@@ -1,7 +1,22 @@
+---
+type: Implementation Guide
+title: MVP01-T05 — Task Implementation Plan (Draft)
+description: Advisory technical plan and test inventory for MVP01-T05.
+document_role: task_plan
+parent: subspec.md
+spec_status: draft
+plan_status: advisory
+task_id: MVP01-T05
+task_type: GEN_CODE
+area: CODE
+rtype: DEVELOP
+feature_ids:
+- CHANGES.VALIDATION
+---
 # MVP01-T05 — Task Implementation Plan (Draft)
 
 - **Status:** DRAFT — proposal only; implementation NOT GRANTED.
-- **Task requirements:** [task_05_change_validation.md](task_05_change_validation.md).
+- **Normative task:** [MVP01-T05](subspec.md#mvp01-t05).
 - **Normative sub-spec:** [subspec.md](subspec.md).
 - **Acceptance IDs:** `MVP01-T05-A01`, `MVP01-T05-A02`.
 
@@ -49,4 +64,13 @@ This is a boundary sketch, not a wire schema. For `modify`, require an exact old
 | `::test_reserved_and_unapproved_paths_fail` | `A02`: SDD/apatch runtime data remains protected |
 | `::test_one_invalid_file_keeps_all_files_unchanged` | `A02`: atomic failure |
 
-Run tests with a disposable sandbox. No test may write to the real repository or infer Git status from a generated patch.
+Write tests using a disposable sandbox fixture; do not execute them yet. No test may write to the real repository or infer Git status from a generated patch.
+
+## Deferred execution rule
+
+Write the tests listed above as real deterministic assertions during this DEVELOP task,
+but do **not** execute, debug or tune them to implementation results. Do not run
+`run-tests.sh`, pytest, unittest or canonical `apatch CHK`; the final GEN_TESTS
+task MVP01-T11 owns verification. When a prerequisite cannot be established
+without an executable local feasibility probe, record it as BLOCKED and request
+explicit authorization for that bounded research probe (not a test-suite run).

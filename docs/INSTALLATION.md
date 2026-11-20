@@ -1,3 +1,8 @@
+---
+type: Reference Guide
+title: Local Installation
+description: 'INSTALLATION: current repository reference and usage guidance.'
+---
 # Local Installation
 
 ## Requirements

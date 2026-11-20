@@ -1,3 +1,8 @@
+---
+type: Module Contract
+title: CLI Contract
+description: Public module behavior, stable API and integration boundaries for m_cli.
+---
 # CLI Contract
 
 **Public API:** `sddorchestrator.m_cli.api`.

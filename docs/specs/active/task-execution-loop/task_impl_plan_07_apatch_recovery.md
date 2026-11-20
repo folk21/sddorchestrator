@@ -1,7 +1,23 @@
+---
+type: Implementation Guide
+title: MVP01-T07 — Task Implementation Plan (Draft)
+description: Advisory technical plan and test inventory for MVP01-T07.
+document_role: task_plan
+parent: subspec.md
+spec_status: draft
+plan_status: advisory
+task_id: MVP01-T07
+task_type: GEN_CODE
+area: CODE
+rtype: DEVELOP
+feature_ids:
+- APATCH.LOCAL_WORKFLOW
+- APATCH.RECOVERY
+---
 # MVP01-T07 — Task Implementation Plan (Draft)
 
 - **Status:** DRAFT — proposal only; implementation NOT GRANTED.
-- **Task requirements:** [task_07_apatch_recovery.md](task_07_apatch_recovery.md).
+- **Normative task:** [MVP01-T07](subspec.md#mvp01-t07).
 - **Normative sub-spec:** [subspec.md](subspec.md).
 - **Acceptance IDs:** `MVP01-T07-A01`, `MVP01-T07-A02`.
 
@@ -14,9 +30,10 @@
 ### Lifecycle outline
 
 ```text
-New branch: verified base -> APL -> BRN -> FMT (if configured) -> CHK -> STS
-Follow-up: verified unfinished branch -> APL(followup=true) -> FMT -> CHK -> STS
-Failed CHK: inspect STS -> fix existing worktree or create a NEW follow-up ZIP
+First task only: verified base -> APL -> BRN -> FMT (if configured) -> CMT (explicit deferred-check policy) -> STS
+Later DEVELOP tasks: verified same unfinished branch -> APL(followup=true) -> FMT -> CMT (deferred checks) -> STS
+Final GEN_TESTS task: new follow-up -> FMT -> CHK -> CMT -> final clean-HEAD CHK; only then developer-authorized publishing
+Failed final CHK: inspect STS -> return to owning CODE task with a NEW follow-up ZIP; do not replay APL
 ```
 
 `CMT` and remote operations are **separate policy gates**. Never use `BRN` on an unfinished branch; never run `APL` again on a ZIP already confirmed applied. The exact command syntax/ordering is determined by installed `apatch`, not illustrative text above.
@@ -37,3 +54,12 @@ Return a structured operation result with `operation`, `observed_state`, `exit_c
 | `::test_branch_mismatch_blocks_followup` | `A02`: stale metadata cannot override live checkout |
 
 Use fake apatch CLI for deterministic tests; live smoke only on disposable checkout and with explicit operator approval. Never claim actual remote state from fixture output.
+
+## Deferred execution rule
+
+Write the tests listed above as real deterministic assertions during this DEVELOP task,
+but do **not** execute, debug or tune them to implementation results. Do not run
+`run-tests.sh`, pytest, unittest or canonical `apatch CHK`; the final GEN_TESTS
+task MVP01-T11 owns verification. When a prerequisite cannot be established
+without an executable local feasibility probe, record it as BLOCKED and request
+explicit authorization for that bounded research probe (not a test-suite run).

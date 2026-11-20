@@ -1,7 +1,23 @@
+---
+type: Implementation Guide
+title: MVP01-T04 — Task Implementation Plan (Draft)
+description: Advisory technical plan and test inventory for MVP01-T04.
+document_role: task_plan
+parent: subspec.md
+spec_status: draft
+plan_status: advisory
+task_id: MVP01-T04
+task_type: GEN_CODE
+area: CODE
+rtype: DEVELOP
+feature_ids:
+- EXECUTION.CONTROLLED
+- OBS.USAGE
+---
 # MVP01-T04 — Task Implementation Plan (Draft)
 
 - **Status:** DRAFT — proposal only; implementation NOT GRANTED.
-- **Task requirements:** [task_04_controlled_executor.md](task_04_controlled_executor.md).
+- **Normative task:** [MVP01-T04](subspec.md#mvp01-t04).
 - **Normative sub-spec:** [subspec.md](subspec.md).
 - **Acceptance IDs:** `MVP01-T04-A01`, `MVP01-T04-A02`.
 
@@ -49,4 +65,13 @@ The wire schema and supported editing syntax must be selected from T01 evidence.
 | `::test_no_proven_tool_denial_blocks_execution` | `A02`: sandbox read-only is not a strict no-tools guarantee |
 | `::test_usage_unknown_is_not_zero` | `A02`: faithful subscription/usage telemetry |
 
-Run fake-CLI tests without network; optional live Codex probe requires explicit authorization and preserved T01 isolation evidence. Architecture tests must forbid executor-owned file writes.
+Record the proposed tests without executing or debugging them in this `DEVELOP` task; full verification belongs to MVP01-T11.
+
+## Deferred execution rule
+
+Write the tests listed above as real deterministic assertions during this DEVELOP task,
+but do **not** execute, debug or tune them to implementation results. Do not run
+`run-tests.sh`, pytest, unittest or canonical `apatch CHK`; the final GEN_TESTS
+task MVP01-T11 owns verification. When a prerequisite cannot be established
+without an executable local feasibility probe, record it as BLOCKED and request
+explicit authorization for that bounded research probe (not a test-suite run).

@@ -1,3 +1,8 @@
+---
+type: Feature Catalog
+title: Features
+description: Stable capability IDs and their brief intended purposes.
+---
 # Features
 
 | Feature ID | Brief description |

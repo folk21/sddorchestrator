@@ -1,3 +1,10 @@
+---
+type: Decision Log
+title: SDD Engineering History (Non-normative)
+description: Dated design decisions and their current authoritative references.
+document_role: history
+spec_status: active
+---
 # SDD Engineering History (Non-normative)
 
 This dated record captures meaningful SDD decisions and their rationale. It is not an active requirement source, generated PATCH registry, implementation diary or replacement for Git. Current requirements live in [`../umbrella_spec_sddorchestrator.md`](../umbrella_spec_sddorchestrator.md) and the selected workstream in [`../active/task-execution-loop/`](../active/task-execution-loop/).
@@ -25,7 +32,7 @@ This dated record captures meaningful SDD decisions and their rationale. It is n
 - **Decision:** Approve the MVP-01 requirements and integration scope, select T01 in `STATE.json`, and authorize only its bounded Codex CLI / `apatch` feasibility investigation. T02–T10 still require their own task/plan approvals before implementation.
 - **Rationale:** Validate local CLI capabilities and the installed external handoff contract before choosing an executor or making claims about strict tool isolation. A read-only filesystem permission does not prove tool-free execution.
 - **Evidence gate:** Installed-version help, sanitized local observations, and disposable isolation/recovery probes remain pending. No task or feature is accepted, and broader umbrella stages remain draft.
-- **Authoritative sources:** [`../active/task-execution-loop/subspec.md`](../active/task-execution-loop/subspec.md), [`../active/task-execution-loop/task_01_cli_feasibility.md`](../active/task-execution-loop/task_01_cli_feasibility.md), [`../STATE.json`](../STATE.json).
+- **Authoritative sources:** [`../active/task-execution-loop/subspec.md`](../active/task-execution-loop/subspec.md), [`MVP01-T01`](../active/task-execution-loop/subspec.md#mvp01-t01), [`../STATE.json`](../STATE.json).
 
 ## 2026-11-20 — T01 documentary feasibility gate, pending local verification
 
@@ -40,6 +47,16 @@ This dated record captures meaningful SDD decisions and their rationale. It is n
   separately approved disposable canaries for tools, malformed output and recovery.
   T01 and all feature acceptances remain pending.
 - **Authoritative decision record:**
-  [`../active/task-execution-loop/impl_plan.md`](../active/task-execution-loop/impl_plan.md).
+  [`../active/task-execution-loop/task_impl_plan_01_cli_feasibility.md`](../active/task-execution-loop/task_impl_plan_01_cli_feasibility.md).
+
+## 2026-11-20 — Normative task consolidation and deferred final verification
+
+- **Scope:** `MVP-01`, tasks `MVP01-T01`–`MVP01-T11`, `STATE.json`, repository Markdown metadata and branch lifecycle.
+- **Previous design:** Separate `task_*.md` requirement files, one `impl_plan.md`, `selectedTaskPath`, and individual task-level test execution.
+- **Developer decision:** Consolidate normative task requirements and acceptance oracles in the approved `subspec.md`; retain eleven separate advisory task plans with `task_type`, `area`, `rtype` and feature IDs. Require Open Knowledge Format YAML headers for all repository Markdown. `STATE.json.selectedTaskId` identifies the normative selected task.
+- **Test and Git gates:** Keep one feature branch from first task through final acceptance; later ZIPs use follow-up local commits without merging. DEVELOP tasks write tests but do not run/debug them; the penultimate task synchronizes documentation, and the final task reconciles and runs all tests and canonical `CHK` before any separately authorized publication. Source-code defects found in the final stage return to the owning CODE task on the same branch.
+- **Task ID migration:** Previous draft `MVP01-T10` acceptance-suite work moved to `MVP01-T11`, with its draft acceptance IDs renamed; new `MVP01-T10` is the DOCS synchronization task. T01 remains the only currently approved, selected task; no task or feature is accepted by this reorganization.
+- **Reason:** Reduce task-context duplication, prevent test-fitting during development and defer expensive verification to one evidence-based final gate, while preserving the installed `apatch` safety rules.
+- **Authoritative source:** [`MVP-01 normative sub-spec`](../active/task-execution-loop/subspec.md), [`SDD guidance`](../AGENTS.md), and [`STATE.json`](../STATE.json).
 
 Future entries should summarize meaningful decisions, not raw diffs, copied drafts, generated ZIP filenames, model conversations or routine operation logs.
