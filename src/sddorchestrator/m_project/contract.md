@@ -1,3 +1,8 @@
+---
+type: Module Contract
+title: Project Inspection Contract
+description: Public module behavior, stable API and integration boundaries for m_project.
+---
 # Project Inspection Contract
 
 **Public API:** `sddorchestrator.m_project.api`.

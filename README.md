@@ -1,8 +1,13 @@
+---
+type: Module Overview
+title: SDD Orchestrator
+description: Project introduction, quick start and documentation index.
+---
 # SDD Orchestrator
 
 SDD Orchestrator is a planned local controller for implementing approved SDD tasks with smaller coding models, validating changes, coordinating `apatch`, and preserving evidence for later review by a stronger model and the developer.
 
-**Current status: foundation scaffold, not an implementation of the SDD task execution loop.** The umbrella specification and first sub-spec are drafts. Requirements, implementation, and acceptance are separate decisions.
+**Current status: foundation scaffold, not an implementation of the SDD task execution loop.** MVP-01 is approved for implementation and `MVP01-T01` (local CLI and `apatch` feasibility) is selected and authorized. The broader umbrella roadmap and tasks T02–T11 remain draft proposals; no feature has been accepted. Tasks are normative sections of the selected `subspec.md`, with separate advisory plans. Requirements, implementation, and acceptance are separate decisions.
 
 ## Intended workflow
 

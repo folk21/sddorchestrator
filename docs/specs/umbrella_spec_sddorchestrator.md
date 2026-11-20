@@ -1,11 +1,18 @@
+---
+type: Specification
+title: SDD Orchestrator — Umbrella Specification (Draft)
+description: Long-term architecture, operating constraints and staged capabilities.
+document_role: umbrella
+spec_status: draft
+---
 # SDD Orchestrator — Umbrella Specification (Draft)
 
-- **Status:** DRAFT; not approved for implementation.
+- **Status:** DRAFT for the broader roadmap; MVP-01 is the separately approved implementation scope.
 - **Date:** 2026-11-18.
-- **Scope:** Product goals, architectural invariants, staged delivery, and unresolved decisions. Detailed sub-specifications and task plans will be approved separately.
-- **Requirements approval:** PENDING.
-- **Implementation authorization:** NOT GRANTED for the SDD execution loop.
-- **Acceptance:** PENDING.
+- **Scope:** Product goals, architectural invariants, staged delivery, and unresolved decisions. Detailed sub-specifications and task plans are approved separately.
+- **Requirements approval:** MVP-01 approved on 2026-11-19; later stages remain pending.
+- **Implementation authorization:** Granted only within approved MVP-01 scope, starting with selected `MVP01-T01`; no authorization for later stages or unrelated tasks.
+- **Acceptance:** PENDING; no features accepted.
 
 ## 1. Existing development process
 
@@ -75,7 +82,7 @@ Only modules justified by an approved implementation stage should be created. Pl
 - **SDD-06:** Coding work cannot silently revise approved architecture, requirements, or acceptance criteria.
 - **SDD-07:** SDD progress changes occur only at agreed, verified checkpoints, not merely when a candidate diff modifies the state file.
 
-For this repository, an active sub-spec is the directory `docs/specs/active/<scope-name>/`, containing `subspec.md`, an `impl_plan.md` integration entrypoint, task requirements in `task_<nn>_<slug>.md`, and individual task plans in `task_impl_plan_<nn>_<slug>.md`. Keep requirement IDs, task dependencies, task-plan pairing, and the selected workstream path machine-checkable. The selected task, when present, is a pointer in `STATE.json`; it is not implicit authorization. Detailed conventions are governed by `docs/specs/AGENTS.md`.
+For this repository, each active sub-specification is one `docs/specs/active/<scope-name>/` directory with **one normative `subspec.md` containing all tasks**, and separate linked `task_impl_plan_<nn>_<slug>.md` advisory plans. No duplicate `task_*.md` documents or global `impl_plan.md` exist. Each task declares `task_type` (`GEN_CODE`, `UPD_DOCS`, `GEN_TESTS`), `area` (`CODE`, `DOCS`, `E2E_TESTS`) and `rtype` (`DEVELOP` or final `ACCEPT`). `STATE.json.selectedTaskId` identifies one task section; that pointer does not itself authorize implementation. All Markdown documents begin with YAML front matter. See `docs/specs/AGENTS.md`.
 
 The particular task metadata schema and selection rules require a separate sub-spec.
 
@@ -92,10 +99,10 @@ The particular task metadata schema and selection rules require a separate sub-s
 - **EX-06:** Complex tasks may run through a real coding agent, with Codex CLI the initial candidate. The agent can inspect files, edit code, and run explicitly allowed commands inside a separately isolated workspace.
 - **EX-07:** Limit workspace visibility, secrets, command access, network, wall time, token use, and resources. A Git worktree is a separation mechanism, not a security sandbox.
 - **EX-08:** Collect actual post-run changes as a `ChangeSet`; agent-controlled commit, push, merge, PR, and SDD acceptance are prohibited.
-- **EX-09:** Run required independent verification after the agent session even when the agent already ran local tests.
+- **EX-09:** Independent verification must occur at the authorized acceptance boundary, never inferred from an agent's self-report. For MVP-01 this is the final GEN_TESTS task, not each DEVELOP iteration.
 - **EX-10:** Allow controlled-to-agent escalation only under explicit project policy and authorization.
 
-The shared lifecycle is `Task selection → Context/workspace → Executor → ChangeSet → Policy checks → apatch handoff → Checks/review → Verified checkpoint → Next task`. Failures lead to bounded correction or `BLOCKED`, not an unbounded agent conversation.
+The shared lifecycle is `Task selection → Context/workspace → Executor → ChangeSet → Policy guards → apatch handoff → Follow-up task ZIPs on one branch → Final tests/CHK → Authorized publication`. Intermediate DEVELOP tasks do not run checks/test suites. A verified checkpoint requires actual final evidence; no check is inferred from a successful unverified commit. Failures lead to bounded correction or `BLOCKED`, not an unbounded agent conversation.
 
 ## 9. Context policy and minimization
 
@@ -128,7 +135,7 @@ The shared lifecycle is `Task selection → Context/workspace → Executor → C
 
 ## 12. Checks, independent review, and approval
 
-- **REV-01:** Execute configured non-LLM format checks, lint, static typing, unit/contract/architecture tests, and build checks as independent controlled operations.
+- **REV-01:** For MVP-01 `DEVELOP` tasks, write focused tests without executing or debugging them. The penultimate `UPD_DOCS` task synchronizes guides, and the final `GEN_TESTS` / `ACCEPT` task reconciles tests, runs the entire lint/type/unit/integration/architecture suite and canonical `apatch CHK`. Preserve final clean-HEAD verification and explicit publication authorization. Later stages may define different approved check boundaries.
 - **REV-02:** Preserve exact commands, exit codes, bounded stdout/stderr, timeouts, environment identity, and results. Do not weaken tests or allow a model to change verification policy to obtain a pass.
 - **REV-03:** Offer read-only LLM review of task changes and violations with file/line and rule evidence; retain `PASS`, `WARN`, `BLOCK`, and `INCONCLUSIVE` as distinct outcomes.
 - **REV-04:** Use existing `apatch REV` and evidence mechanisms where compatible, without duplicate review or Git implementations.

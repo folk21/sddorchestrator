@@ -1,9 +1,38 @@
-# MVP01-T10 — Task Implementation Plan (Draft)
+---
+type: Implementation Guide
+title: MVP01-T11 — Final Acceptance Test Plan (Advisory)
+description: Advisory technical plan and test inventory for MVP01-T11.
+document_role: task_plan
+parent: subspec.md
+spec_status: draft
+plan_status: advisory
+task_id: MVP01-T11
+task_type: GEN_TESTS
+area: E2E_TESTS
+rtype: ACCEPT
+feature_ids:
+- SDD.TASK_DISCOVERY
+- CONTEXT.RULE_BASED
+- CONTEXT.ON_DEMAND
+- EXECUTION.CONTROLLED
+- EXECUTION.TASK_LOOP
+- CHANGES.VALIDATION
+- CHANGES.ZIP_HANDOFF
+- APATCH.LOCAL_WORKFLOW
+- APATCH.RECOVERY
+- CHECKS.NON_LLM
+- OBS.DURABLE_RUNS
+- OBS.STRUCTURED_LOGS
+- OBS.USAGE
+- CLI.TASK_CONTROL
+- DOCS.CHANGE_JOURNAL
+---
+# MVP01-T11 — Final Acceptance Test Plan (Advisory)
 
 - **Status:** DRAFT — proposal only; implementation NOT GRANTED.
-- **Task requirements:** [task_10_acceptance_suite.md](task_10_acceptance_suite.md).
+- **Normative task:** [MVP01-T11](subspec.md#mvp01-t11).
 - **Normative sub-spec:** [subspec.md](subspec.md).
-- **Acceptance IDs:** `MVP01-T10-A01`, `MVP01-T10-A02`.
+- **Acceptance IDs:** `MVP01-T11-A01`, `MVP01-T11-A02`.
 
 ## Implementation design and file scope
 
@@ -32,3 +61,11 @@
 ### Completion gate
 
 Run `sh ./run-tests.sh`, targeted integration tests and independent schema/ZIP checks. A green suite provides evidence, not scope acceptance. The developer controls final state/feature acceptance records; this task must not write false `verified` statuses.
+
+## Final verification and merge gate
+
+1. Inventory tests written during T02–T09 without executing them earlier. Review assertions against normative acceptance oracles, remove only objectively obsolete/redundant cases and fill integration gaps. Keep unit tests in CODE ownership: reopen an owning GEN_CODE task if they need changes for application bugs.
+2. Execute focused tests, `sh ./run-tests.sh`, architecture/type checks and the project's canonical `apatch CHK` on the final intended source revision. Record exact versions, commands, exit codes, test names and failures; a missing tool is NOT_RUN, not PASS.
+3. For any failed test, record a precise diagnostic and route required implementation changes back to a new follow-up ZIP in the appropriate CODE area on the same branch. Repeat T10 docs reconciliation if interfaces change and then rerun the complete final test gate.
+4. Once the final changes are committed, execute the required clean-HEAD `CHK` before an explicitly authorized `PSH,PR,MRG,SYN` workflow. `disabledWithoutChk=MRG` cannot waive the final merge gate. Do not imply successful publication or acceptance until externally verified and explicitly approved.
+5. Provide the requirement-to-test matrix covering `MVP01-A01`–`MVP01-A06`, including local probe gaps, safety-blocked capabilities and the developer acceptance decision still required.

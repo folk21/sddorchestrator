@@ -1,7 +1,25 @@
+---
+type: Implementation Guide
+title: MVP01-T08 — Task Implementation Plan (Draft)
+description: Advisory technical plan and test inventory for MVP01-T08.
+document_role: task_plan
+parent: subspec.md
+spec_status: draft
+plan_status: advisory
+task_id: MVP01-T08
+task_type: GEN_CODE
+area: CODE
+rtype: DEVELOP
+feature_ids:
+- OBS.DURABLE_RUNS
+- OBS.STRUCTURED_LOGS
+- OBS.USAGE
+- DOCS.CHANGE_JOURNAL
+---
 # MVP01-T08 — Task Implementation Plan (Draft)
 
 - **Status:** DRAFT — proposal only; implementation NOT GRANTED.
-- **Task requirements:** [task_08_durable_evidence.md](task_08_durable_evidence.md).
+- **Normative task:** [MVP01-T08](subspec.md#mvp01-t08).
 - **Normative sub-spec:** [subspec.md](subspec.md).
 - **Acceptance IDs:** `MVP01-T08-A01`, `MVP01-T08-A02`.
 
@@ -50,4 +68,13 @@ Store bounded JSON events with project/task/run/attempt IDs, timestamps, state a
 | `::test_secrets_redacted_and_output_bounded` | `A02`: private data absent from routine logs |
 | `::test_missing_usage_remains_null` | `A02`: absent counts not reported as zero |
 
-Use temporary SQLite and artifact directories only; include migration, schema and interrupted-transaction tests. Run `sh ./run-tests.sh`.
+Do not invoke `run-tests.sh` or canonical `CHK` in this DEVELOP task; T11 owns execution.
+
+## Deferred execution rule
+
+Write the tests listed above as real deterministic assertions during this DEVELOP task,
+but do **not** execute, debug or tune them to implementation results. Do not run
+`run-tests.sh`, pytest, unittest or canonical `apatch CHK`; the final GEN_TESTS
+task MVP01-T11 owns verification. When a prerequisite cannot be established
+without an executable local feasibility probe, record it as BLOCKED and request
+explicit authorization for that bounded research probe (not a test-suite run).

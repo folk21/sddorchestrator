@@ -7,8 +7,9 @@
       "id": "mvp-01-task-loop",
       "specPath": "docs/specs/active/task-execution-loop/subspec.md",
       "stageId": "MVP-01",
-      "phase": "DESIGN"
+      "phase": "READY_FOR_IMPLEMENTATION"
     }
   ],
-  "featureAcceptances": []
+  "featureAcceptances": [],
+  "selectedTaskId": "MVP01-T01"
 }
