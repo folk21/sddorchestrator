@@ -2,9 +2,6 @@
 type: Specification
 title: MVP-01 — Single Task Execution Loop
 description: Approved MVP-01 requirements and authoritative task acceptance oracles.
-document_role: subspec
-parent: ../../umbrella_spec_sddorchestrator.md
-spec_status: approved
 ---
 # MVP-01 — Single Task Execution Loop
 
@@ -111,6 +108,8 @@ workflow decision; do not claim that a successful earlier `CHK` covers new edits
 
 **Dependencies:** None. · **Requirements:** `MVP01-R03`, `MVP01-R05`, `MVP01-R06`. · **Advisory plan:** [task_impl_plan_01_cli_feasibility.md](task_impl_plan_01_cli_feasibility.md)
 
+**Feature IDs:** `EXECUTION.CONTROLLED`, `APATCH.LOCAL_WORKFLOW`, `APATCH.RECOVERY`.
+
 #### Required outcome
 
 Produce a version-scoped decision record for invoking the installed Codex CLI and `apatch` safely. Determine whether a **tool-free** controlled invocation is actually enforceable, how structured replies/usage are exposed, and which `apatch` commands, follow-up rules and registry constraints the installed tool accepts.
@@ -137,6 +136,8 @@ Produce a version-scoped decision record for invoking the installed Codex CLI an
 
 **Dependencies:** `MVP01-T01`. · **Requirements:** `MVP01-R01`, `MVP01-R08`. · **Advisory plan:** [task_impl_plan_02_sdd_discovery.md](task_impl_plan_02_sdd_discovery.md)
 
+**Feature IDs:** `SDD.TASK_DISCOVERY`.
+
 #### Required outcome
 
 Resolve the active `STATE.json` workstream and a single selected task to a stable, read-only task identity, exact task/plan pair, requirement links, dependency status and verified source Git identity.
@@ -161,6 +162,8 @@ Resolve the active `STATE.json` workstream and a single selected task to a stabl
 **Task:** Bounded context assembly · **type:** `GEN_CODE` · **area:** `CODE` · **rtype:** `DEVELOP` · **Status:** DRAFT: implementation NOT GRANTED.
 
 **Dependencies:** `MVP01-T02`. · **Requirements:** `MVP01-R02`. · **Advisory plan:** [task_impl_plan_03_context_builder.md](task_impl_plan_03_context_builder.md)
+
+**Feature IDs:** `CONTEXT.RULE_BASED`, `CONTEXT.ON_DEMAND`.
 
 #### Required outcome
 
@@ -187,6 +190,8 @@ Build reproducible, budgeted context from exactly the selected task/plan, applic
 
 **Dependencies:** `MVP01-T01`, `MVP01-T03`. · **Requirements:** `MVP01-R03`. · **Advisory plan:** [task_impl_plan_04_controlled_executor.md](task_impl_plan_04_controlled_executor.md)
 
+**Feature IDs:** `EXECUTION.CONTROLLED`, `OBS.USAGE`.
+
 #### Required outcome
 
 Execute one bounded coding request with the installed Codex CLI only if Stage-0 evidence confirms tool-free isolation. Return an explicit `PATCH`, `NEEDS_CONTEXT` or `BLOCKED` result without writing repository files.
@@ -211,6 +216,8 @@ Execute one bounded coding request with the installed Codex CLI only if Stage-0 
 **Task:** ChangeSet and edit validation · **type:** `GEN_CODE` · **area:** `CODE` · **rtype:** `DEVELOP` · **Status:** DRAFT: implementation NOT GRANTED.
 
 **Dependencies:** `MVP01-T01`. · **Requirements:** `MVP01-R04`. · **Advisory plan:** [task_impl_plan_05_change_validation.md](task_impl_plan_05_change_validation.md)
+
+**Feature IDs:** `CHANGES.VALIDATION`.
 
 #### Required outcome
 
@@ -237,6 +244,8 @@ Normalize proposed additions, edits and deletions against a verified baseline, w
 
 **Dependencies:** `MVP01-T01`, `MVP01-T05`. · **Requirements:** `MVP01-R05`. · **Advisory plan:** [task_impl_plan_06_zip_handoff.md](task_impl_plan_06_zip_handoff.md)
 
+**Feature IDs:** `CHANGES.ZIP_HANDOFF`.
+
 #### Required outcome
 
 Turn a validated `ChangeSet` into exactly one safe incremental archive accepted by the installed external `apatch` contract, with full files, reserved metadata and separately declared tracked deletions.
@@ -261,6 +270,8 @@ Turn a validated `ChangeSet` into exactly one safe incremental archive accepted 
 **Task:** Local apatch workflow and recovery · **type:** `GEN_CODE` · **area:** `CODE` · **rtype:** `DEVELOP` · **Status:** DRAFT: implementation NOT GRANTED.
 
 **Dependencies:** `MVP01-T01`, `MVP01-T06`. · **Requirements:** `MVP01-R06`. · **Advisory plan:** [task_impl_plan_07_apatch_recovery.md](task_impl_plan_07_apatch_recovery.md)
+
+**Feature IDs:** `APATCH.LOCAL_WORKFLOW`, `APATCH.RECOVERY`.
 
 #### Required outcome
 
@@ -287,6 +298,8 @@ Drive only approved local `apatch` operations, record observed stage results and
 
 **Dependencies:** `MVP01-T02`. · **Requirements:** `MVP01-R07`. · **Advisory plan:** [task_impl_plan_08_durable_evidence.md](task_impl_plan_08_durable_evidence.md)
 
+**Feature IDs:** `OBS.DURABLE_RUNS`, `OBS.STRUCTURED_LOGS`, `OBS.USAGE`, `DOCS.CHANGE_JOURNAL`.
+
 #### Required outcome
 
 Persist a minimal lifecycle of task attempts, external operations, bounded structured logs and evidence references so an interrupted process can be inspected after restart and documentation change history can later be reconstructed.
@@ -311,6 +324,8 @@ Persist a minimal lifecycle of task attempts, external operations, bounded struc
 **Task:** Single-task CLI loop · **type:** `GEN_CODE` · **area:** `CODE` · **rtype:** `DEVELOP` · **Status:** DRAFT: implementation NOT GRANTED.
 
 **Dependencies:** `MVP01-T02`, `MVP01-T03`, `MVP01-T04`, `MVP01-T05`, `MVP01-T06`, `MVP01-T07`, `MVP01-T08`. · **Requirements:** `MVP01-R01`, `MVP01-R02`, `MVP01-R03`, `MVP01-R04`, `MVP01-R05`, `MVP01-R06`, `MVP01-R07`, `MVP01-R08`. · **Advisory plan:** [task_impl_plan_09_task_loop.md](task_impl_plan_09_task_loop.md)
+
+**Feature IDs:** `EXECUTION.TASK_LOOP`, `CLI.TASK_CONTROL`, `CHECKS.NON_LLM`.
 
 #### Required outcome
 
@@ -337,6 +352,8 @@ Integrate the approved selection, context, executor, ChangeSet validation, apatc
 
 **Dependencies:** MVP01-T01–T09 implementation evidence · **Requirements:** `MVP01-R07`, `MVP01-R08` · **Advisory plan:** [task_impl_plan_10_documentation_sync.md](task_impl_plan_10_documentation_sync.md)
 
+**Feature IDs:** `DOCS.CHANGE_JOURNAL`, `CLI.TASK_CONTROL`, `EXECUTION.TASK_LOOP`.
+
 #### Required outcome
 
 Synchronize the concise README, installation, external-tool integration, architecture/usage and testing guides with verified MVP-01 behavior, public interfaces and current feature IDs. Preserve source-owned module contracts as part of their original CODE tasks.
@@ -361,6 +378,8 @@ Synchronize the concise README, installation, external-tool integration, archite
 **Task:** MVP-01 acceptance tests · **type:** `GEN_TESTS` · **area:** `E2E_TESTS` · **rtype:** `ACCEPT` · **Status:** DRAFT; implementation NOT GRANTED.
 
 **Dependencies:** MVP01-T10 and all applicable preceding tasks · **Requirements:** `MVP01-R01`–`MVP01-R08` · **Advisory plan:** [task_impl_plan_11_acceptance_tests.md](task_impl_plan_11_acceptance_tests.md)
+
+**Feature IDs:** `SDD.TASK_DISCOVERY`, `CONTEXT.RULE_BASED`, `CONTEXT.ON_DEMAND`, `EXECUTION.CONTROLLED`, `EXECUTION.TASK_LOOP`, `CHANGES.VALIDATION`, `CHANGES.ZIP_HANDOFF`, `APATCH.LOCAL_WORKFLOW`, `APATCH.RECOVERY`, `CHECKS.NON_LLM`, `OBS.DURABLE_RUNS`, `OBS.STRUCTURED_LOGS`, `OBS.USAGE`, `CLI.TASK_CONTROL`, `DOCS.CHANGE_JOURNAL`.
 
 #### Required outcome
 

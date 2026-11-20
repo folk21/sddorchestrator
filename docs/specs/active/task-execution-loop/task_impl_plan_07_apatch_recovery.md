@@ -2,17 +2,6 @@
 type: Implementation Guide
 title: MVP01-T07 — Task Implementation Plan (Draft)
 description: Advisory technical plan and test inventory for MVP01-T07.
-document_role: task_plan
-parent: subspec.md
-spec_status: draft
-plan_status: advisory
-task_id: MVP01-T07
-task_type: GEN_CODE
-area: CODE
-rtype: DEVELOP
-feature_ids:
-- APATCH.LOCAL_WORKFLOW
-- APATCH.RECOVERY
 ---
 # MVP01-T07 — Task Implementation Plan (Draft)
 

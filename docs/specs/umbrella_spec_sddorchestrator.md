@@ -2,8 +2,6 @@
 type: Specification
 title: SDD Orchestrator — Umbrella Specification (Draft)
 description: Long-term architecture, operating constraints and staged capabilities.
-document_role: umbrella
-spec_status: draft
 ---
 # SDD Orchestrator — Umbrella Specification (Draft)
 

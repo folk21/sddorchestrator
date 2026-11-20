@@ -2,18 +2,6 @@
 type: Implementation Guide
 title: MVP01-T01 — Task Implementation Plan (Approved)
 description: Advisory technical plan and test inventory for MVP01-T01.
-document_role: task_plan
-parent: subspec.md
-spec_status: approved
-plan_status: advisory
-task_id: MVP01-T01
-task_type: GEN_CODE
-area: CODE
-rtype: DEVELOP
-feature_ids:
-- EXECUTION.CONTROLLED
-- APATCH.LOCAL_WORKFLOW
-- APATCH.RECOVERY
 ---
 # MVP01-T01 — Task Implementation Plan (Approved)
 

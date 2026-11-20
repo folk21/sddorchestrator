@@ -2,18 +2,6 @@
 type: Implementation Guide
 title: MVP01-T09 — Task Implementation Plan (Draft)
 description: Advisory technical plan and test inventory for MVP01-T09.
-document_role: task_plan
-parent: subspec.md
-spec_status: draft
-plan_status: advisory
-task_id: MVP01-T09
-task_type: GEN_CODE
-area: CODE
-rtype: DEVELOP
-feature_ids:
-- EXECUTION.TASK_LOOP
-- CLI.TASK_CONTROL
-- CHECKS.NON_LLM
 ---
 # MVP01-T09 — Task Implementation Plan (Draft)
 

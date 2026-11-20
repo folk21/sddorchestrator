@@ -2,30 +2,6 @@
 type: Implementation Guide
 title: MVP01-T11 — Final Acceptance Test Plan (Advisory)
 description: Advisory technical plan and test inventory for MVP01-T11.
-document_role: task_plan
-parent: subspec.md
-spec_status: draft
-plan_status: advisory
-task_id: MVP01-T11
-task_type: GEN_TESTS
-area: E2E_TESTS
-rtype: ACCEPT
-feature_ids:
-- SDD.TASK_DISCOVERY
-- CONTEXT.RULE_BASED
-- CONTEXT.ON_DEMAND
-- EXECUTION.CONTROLLED
-- EXECUTION.TASK_LOOP
-- CHANGES.VALIDATION
-- CHANGES.ZIP_HANDOFF
-- APATCH.LOCAL_WORKFLOW
-- APATCH.RECOVERY
-- CHECKS.NON_LLM
-- OBS.DURABLE_RUNS
-- OBS.STRUCTURED_LOGS
-- OBS.USAGE
-- CLI.TASK_CONTROL
-- DOCS.CHANGE_JOURNAL
 ---
 # MVP01-T11 — Final Acceptance Test Plan (Advisory)
 

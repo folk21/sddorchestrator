@@ -2,8 +2,6 @@
 type: Decision Log
 title: SDD Engineering History (Non-normative)
 description: Dated design decisions and their current authoritative references.
-document_role: history
-spec_status: active
 ---
 # SDD Engineering History (Non-normative)
 
@@ -60,3 +58,9 @@ This dated record captures meaningful SDD decisions and their rationale. It is n
 - **Authoritative source:** [`MVP-01 normative sub-spec`](../active/task-execution-loop/subspec.md), [`SDD guidance`](../AGENTS.md), and [`STATE.json`](../STATE.json).
 
 Future entries should summarize meaningful decisions, not raw diffs, copied drafts, generated ZIP filenames, model conversations or routine operation logs.
+
+## 2026-11-20 — Minimal Markdown front matter
+
+- **Developer decision:** Limit all repository Markdown YAML headers to `type`, `title` and `description`. Keep task ID, type, area, run type and feature IDs only in the normative `subspec.md`; identify an advisory plan by its filename and task link rather than duplicate YAML fields.
+- **Reason:** Avoid contradictory status and ownership copies while preserving task-to-plan validation and developer-owned checkpoint state. `STATE.json` remains unchanged.
+- **Authoritative source:** [`../active/task-execution-loop/subspec.md`](../active/task-execution-loop/subspec.md) and [`../AGENTS.md`](../AGENTS.md).

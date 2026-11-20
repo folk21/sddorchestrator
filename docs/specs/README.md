@@ -38,7 +38,7 @@ A generated document, passing check, ZIP, model response or Git commit does not 
 ## Structural validation
 
 `python3 tools/specs/validate_docs.py` checks Markdown front matter, the single
-normative task list and advisory-plan metadata. `python3 tools/specs/validate_state.py`
+normative task list and normative task-to-plan links. `python3 tools/specs/validate_state.py`
 validates the developer checkpoint and selected task. These read-only structural
 checks do not substitute for application tests or canonical `apatch CHK`; the
 complete test suite is deferred until MVP01-T11.

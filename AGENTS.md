@@ -9,7 +9,7 @@ description: Repository ownership, module contracts, SDD boundaries, verificatio
 
 - Read `README.md`, the selected task **section** in `docs/specs/active/<scope>/subspec.md`, its `task_impl_plan_<nn>_<slug>.md`, applicable `AGENTS.md`, and owning public module contracts before changing code. Read only relevant implementations; inspect dependency interfaces through `api.py`/`contract.md` rather than deep imports. The normative sub-spec owns WHAT, its advisory plan owns HOW.
 - Follow [SDD agent guidance](docs/specs/AGENTS.md) for task metadata, file layout, lifecycle, developer approvals, checkpoint, testing and archiving. The active workstream has one normative `subspec.md`, no `task_*.md` and no global `impl_plan.md`.
-- Keep all repository Markdown files in Open Knowledge Format YAML front matter (`type`, `title`, `description`) with the first H1 equal to `title`. SDD task plans add `task_type`, `area`, `rtype`, ownership and feature metadata. Write all repository files, comments, docstrings and software documentation in English.
+- Every repository Markdown file has exactly three YAML front-matter keys: `type`, `title`, `description`. The first H1 matches `title`; task IDs, classification, feature IDs, approval and task-plan links live in the body of the normative `subspec.md`, not in task-plan headers. Write all repository files, comments, docstrings and software documentation in English.
 - Never change any `AGENTS.md` without an explicit developer request. Do not implement roadmap ideas or cross-area changes beyond an authorized task.
 
 ## Module naming and architecture

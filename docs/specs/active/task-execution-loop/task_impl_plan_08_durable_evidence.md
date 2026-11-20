@@ -2,19 +2,6 @@
 type: Implementation Guide
 title: MVP01-T08 — Task Implementation Plan (Draft)
 description: Advisory technical plan and test inventory for MVP01-T08.
-document_role: task_plan
-parent: subspec.md
-spec_status: draft
-plan_status: advisory
-task_id: MVP01-T08
-task_type: GEN_CODE
-area: CODE
-rtype: DEVELOP
-feature_ids:
-- OBS.DURABLE_RUNS
-- OBS.STRUCTURED_LOGS
-- OBS.USAGE
-- DOCS.CHANGE_JOURNAL
 ---
 # MVP01-T08 — Task Implementation Plan (Draft)
 
