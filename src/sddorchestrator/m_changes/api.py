@@ -1,0 +1,71 @@
+"""Public, immutable contracts for verified proposed edits and change sets."""
+
+from dataclasses import dataclass
+from enum import Enum
+from pathlib import Path
+from typing import Protocol
+
+from sddorchestrator.m_context.api import ContextBundle
+from sddorchestrator.m_models.api import ModelReply
+
+
+class ChangeValidationError(ValueError):
+    """Reject an entire candidate with a stable code, never raw source details."""
+
+    def __init__(self, code: str) -> None:
+        self.code = code
+        super().__init__(code)
+
+
+class ChangeAction(str, Enum):
+    """Normalized final-file actions; renames become one deletion and one addition."""
+
+    ADD = "add"
+    MODIFY = "modify"
+    DELETE = "delete"
+
+
+@dataclass(frozen=True)
+class ChangeLimits:
+    """Hard limits for a single proposed JSON payload and its resulting files."""
+
+    max_operations: int = 32
+    max_payload_bytes: int = 131072
+    max_file_bytes: int = 131072
+    max_total_bytes: int = 524288
+
+
+@dataclass(frozen=True)
+class FileChange:
+    """One complete, normalized file operation, not a checkout mutation."""
+
+    path: str
+    action: ChangeAction
+    old_sha256: str | None
+    new_content: bytes | None
+    new_sha256: str | None
+
+
+@dataclass(frozen=True)
+class ChangeSet:
+    """Candidate changes verified against a clean observed base revision."""
+
+    base_commit: str
+    files: tuple[FileChange, ...]
+
+    @property
+    def delete_paths(self) -> tuple[str, ...]:
+        """Paths to omit from a later ZIP and declare as tracked removals."""
+        return tuple(item.path for item in self.files if item.action == ChangeAction.DELETE)
+
+
+class GitIndexReaderProtocol(Protocol):
+    """Supply Git stage-zero modes without modifying the index or working tree."""
+
+    def file_mode(self, repository: Path, path: str) -> str | None: ...
+
+
+class ChangeSetValidatorProtocol(Protocol):
+    """Validate a proposed PATCH against pinned context and explicit change scope."""
+
+    def validate(self, context: ContextBundle, reply: ModelReply) -> ChangeSet: ...
