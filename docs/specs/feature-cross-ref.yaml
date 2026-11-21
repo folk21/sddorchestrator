@@ -1,29 +1,39 @@
 schema_version: 2
 features:
   - feature_id: SDD.TASK_DISCOVERY
-    implementation_status: planned
+    implementation_status: partial
     stages:
       - MVP-01
     spec_paths:
       - docs/specs/active/task-execution-loop/subspec.md
-    owners: []
-    test_files: []
+    owners:
+      - src/sddorchestrator/m_sdd/api.py
+      - src/sddorchestrator/m_sdd/selection.py
+    test_files:
+      - tests/test_sdd_selection.py
   - feature_id: CONTEXT.RULE_BASED
-    implementation_status: planned
+    implementation_status: partial
     stages:
       - MVP-01
     spec_paths:
       - docs/specs/active/task-execution-loop/subspec.md
-    owners: []
-    test_files: []
+    owners:
+      - src/sddorchestrator/m_context/api.py
+      - src/sddorchestrator/m_context/builder.py
+      - src/sddorchestrator/m_context/exporter.py
+    test_files:
+      - tests/test_context_builder.py
   - feature_id: CONTEXT.ON_DEMAND
-    implementation_status: planned
+    implementation_status: partial
     stages:
       - MVP-01
     spec_paths:
       - docs/specs/active/task-execution-loop/subspec.md
-    owners: []
-    test_files: []
+    owners:
+      - src/sddorchestrator/m_context/api.py
+      - src/sddorchestrator/m_context/builder.py
+    test_files:
+      - tests/test_context_builder.py
   - feature_id: EXECUTION.CONTROLLED
     implementation_status: planned
     stages:

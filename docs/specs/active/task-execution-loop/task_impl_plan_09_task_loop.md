@@ -35,7 +35,8 @@ Only the final acceptance task may run canonical `CHK`; its success is not devel
 3. Validate edits via `m_changes` and stage/verify ZIP via `m_handoff`.
 4. Invoke permitted local `apatch` operations, persist observed checks and status, and inspect failures before proceeding.
 5. For a fixable check failure, send only classified error, changed file context and task/plan to the executor. Limit total attempts and maintain baseline/branch provenance; otherwise stop for developer review.
-6. Export report containing run ID, status, remaining gates and evidence paths; no automatic SDD acceptance or remote publication.
+6. Expose an independent `context export` operator CLI action using `m_context` to write an inspectable compact concatenated snapshot **without** invoking Codex CLI or any other provider, modifying the source, or claiming approval. Preserve the same pinned task, area and read-scope validations.
+7. Export report containing run ID, status, remaining gates and evidence paths; no automatic SDD acceptance or remote publication.
 
 ### Test inventory
 
@@ -47,6 +48,7 @@ Only the final acceptance task may run canonical `CHK`; its success is not devel
 | `::test_attempt_budget_exhaustion_blocks` | `A02`: no infinite LLM loops |
 | `::test_interrupt_and_unknown_external_result_recover` | `A02`: no blind reapplication |
 | `::test_draft_task_and_remote_ops_are_denied` | `A02`: developer and publication gates |
+| `::test_manual_context_export_does_not_invoke_model` | `A02`: offline preview uses the same restricted snapshot |
 
 Prepare fake external executors and disposable Git fixtures; defer architecture, module and full canonical checks to T11. Live smoke is opt-in; never invoke unapproved model or remote Git effects.
 

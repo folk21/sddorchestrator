@@ -23,7 +23,7 @@ The initial CLI route is Codex CLI using the user's existing ChatGPT login; **no
 ## Normative requirements
 
 - **MVP01-R01 — Source and authorization:** Parse the selected canonical workstream, task section, matching plan, dependencies, read/change scope, and state. Reject absent or unapproved selections; never send unrelated task plans to the worker.
-- **MVP01-R02 — Context:** Build a minimal, bounded prompt from allowed task plan references, `AGENTS.md`, relevant `api.py`/`contract.md`, implementation and tests; support a policy-checked, bounded `NEEDS_CONTEXT` path when the chosen CLI route permits it.
+- **MVP01-R02 — Context:** Build a minimal, bounded prompt from the selected task section and plan, `AGENTS.md`, the full owning module only, other modules' `api.py`/`contract.md`, and focused tests; support a policy-checked, bounded `NEEDS_CONTEXT` path. Produce a provider-independent, compact concatenated UTF-8 snapshot for manual ChatGPT review **before** integrating any model transport, with source paths, inclusion reasons, content hashes and an exact Git revision. Model context and write permission remain separate.
 - **MVP01-R03 — Model boundary:** Establish exactly what the installed Codex CLI can do with structured output, filesystem/tool isolation, usage reports, and subscription access. Mark strict controlled mode unsupported if it cannot be enforced; do not substitute a privileged agent unnoticed.
 - **MVP01-R04 — Change integrity:** Normalize additions/changes/deletions with verified base identity. Reject stale hunks, unsafe files, traversal, symlinks, wrong scope, protected metadata, and ambiguous edits without silent fuzzy application.
 - **MVP01-R05 — `apatch` handoff:** Generate the installed tool's actual accepted incremental ZIP layout including full changed-file bytes and reserved `params.json`; use verified metadata and deletion semantics, never invent patch history, branch, or Git SHA.
@@ -65,13 +65,15 @@ blocks task selection; these fields never grant execution or publication authori
 
 ## Existing baseline and implementation boundaries
 
-The repository currently exposes only the scaffolded `m_cli` (`doctor` entrypoint),
-`m_project` (read-only inspection) and `m_logging` (structured stderr events). Their
-[API contracts](../../../../src/sddorchestrator/m_cli/contract.md),
+The initial scaffold exposes `m_cli` (`doctor` entrypoint), `m_project`
+(read-only inspection) and `m_logging` (structured stderr events). Subsequent
+partial T02 work adds `m_sdd` task selection, and T03 introduces a provider-neutral
+`m_context` builder/manual exporter. Their existence is not proof of task
+acceptance or end-to-end verification. The original [CLI contract](../../../../src/sddorchestrator/m_cli/contract.md),
 [project contract](../../../../src/sddorchestrator/m_project/contract.md) and
-[logging contract](../../../../src/sddorchestrator/m_logging/contract.md) are the verified
-starting point. Modules proposed by task plans are not yet implemented. Every immediate
-`src/sddorchestrator/m_*` module must have `api.py` and `contract.md`.
+[logging contract](../../../../src/sddorchestrator/m_logging/contract.md) remain
+public dependencies. Every immediate `src/sddorchestrator/m_*` module must have
+`api.py` and `contract.md`.
 
 The only approved executor candidate is Codex CLI through the existing ChatGPT login.
 A read-only Codex sandbox does **not** establish tool-free isolation; strict Controlled
@@ -172,13 +174,14 @@ Resolve the active `STATE.json` workstream and a single selected task to a stabl
 
 #### Required outcome
 
-Build reproducible, budgeted context from exactly the selected task/plan, applicable repository rules and minimal necessary public contracts, source code and tests. Support a bounded request for additional context through the orchestrator.
+Build reproducible, budgeted context from exactly the selected task section and plan, applicable repository rules, complete explicitly scoped owning modules, and only public APIs/contracts of dependency modules plus focused tests. Provide a portable concatenated UTF-8 file for **manual ChatGPT context upload**, independent of Codex CLI, direct APIs or any other model provider. Support bounded additional context requests.
 
 #### Normative constraints
 
 - Enforce separate read, change and execution scopes; never equate a readable path with an editable one.
-- Provide stable ordering, content hashes and reasons for each included file.
-- Refuse secret/protected/symlink paths, stale source revisions and oversized critical context without silent truncation.
+- Resolve scope from the task `area`, selected feature IDs, verified cross-references and explicit owning/dependency module paths. `CODE` may target a `src/`, `backend/` or `frontend/` module without adding new area values; `DOCS` and `E2E_TESTS` use their own permitted roots. Never recursively include unrelated modules.
+- Provide stable ordering, content hashes, reasons and a manifest bound to the observed Git revision. The manual export must preserve the one-task boundary and avoid hidden source or log side effects.
+- Refuse secret/protected/symlink paths, stale source revisions and oversized critical context without silent truncation. Manual output must be explicitly chosen outside the repository and never silently overwrite another file.
 
 #### Non-goals
 
@@ -188,6 +191,7 @@ Build reproducible, budgeted context from exactly the selected task/plan, applic
 
 - **MVP01-T03-A01:** Identical task revision and rules produce a stable, auditable ordered context manifest within the configured budget.
 - **MVP01-T03-A02:** Denied, stale, cyclic/symlinked and over-budget requests fail closed with actionable diagnostics.
+- **MVP01-T03-A03:** A source-identical, reproducible concatenated text snapshot contains one selected task section/plan, just the authorized owning code/module and public dependency contracts, with explicit path, reason, content hashes and Git HEAD; it can be prepared and inspected without invoking a model.
 
 ### MVP01-T04
 
@@ -334,7 +338,7 @@ Persist a minimal lifecycle of task attempts, external operations, bounded struc
 
 #### Required outcome
 
-Integrate the approved selection, context, executor, ChangeSet validation, apatch workflow and durable evidence behind a single CLI-facing task run with limited corrective attempts.
+Integrate the approved selection, context, executor, ChangeSet validation, apatch workflow and durable evidence behind a single CLI-facing task run with limited corrective attempts. Expose a separate **manual context export** CLI path that builds the same bounded snapshot without calling any model or granting execution privileges.
 
 #### Normative constraints
 

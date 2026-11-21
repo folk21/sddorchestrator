@@ -24,6 +24,7 @@ runType: ACCEPT
 | --- | --- | --- |
 | `MVP01-A01` | `test_successful_approved_task_produces_zip` | Real final file bytes + validated apatch metadata in a disposable fixture |
 | `MVP01-A02` | `test_only_selected_pair_and_allowlisted_files` | Unrelated task files and protected paths absent from context |
+| `MVP01-A02` | `test_offline_manual_snapshot_matches_provider_context` | Compact concatenated export is deterministic, source-hashed, private, and invokes no model |
 | `MVP01-A03` | `test_stale_symlink_and_scope_edits_rejected` | Complete fail-closed edit validation |
 | `MVP01-A04` | `test_failed_chk_not_reapplied_after_restart` | External operation reconciliation before correction |
 | `MVP01-A05` | `test_evidence_and_usage_survive_restart` | Durable run statuses and hashes, unknown usage if absent |
