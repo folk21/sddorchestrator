@@ -2,16 +2,6 @@
 type: Implementation Guide
 title: MVP01-T06 — Task Implementation Plan (Draft)
 description: Advisory technical plan and test inventory for MVP01-T06.
-document_role: task_plan
-parent: subspec.md
-spec_status: draft
-plan_status: advisory
-task_id: MVP01-T06
-task_type: GEN_CODE
-area: CODE
-rtype: DEVELOP
-feature_ids:
-- CHANGES.ZIP_HANDOFF
 ---
 # MVP01-T06 — Task Implementation Plan (Draft)
 

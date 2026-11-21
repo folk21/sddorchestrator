@@ -2,18 +2,6 @@
 type: Implementation Guide
 title: MVP01-T10 — Documentation Synchronization Plan (Advisory)
 description: Advisory technical plan and test inventory for MVP01-T10.
-document_role: task_plan
-parent: subspec.md
-spec_status: draft
-plan_status: advisory
-task_id: MVP01-T10
-task_type: UPD_DOCS
-area: DOCS
-rtype: DEVELOP
-feature_ids:
-- DOCS.CHANGE_JOURNAL
-- CLI.TASK_CONTROL
-- EXECUTION.TASK_LOOP
 ---
 # MVP01-T10 — Documentation Synchronization Plan (Advisory)
 

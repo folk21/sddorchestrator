@@ -1,4 +1,4 @@
-"""Validate Markdown front matter and active task-plan linkage without running tests."""
+"""Validate minimal Markdown front matter and normative task-plan linkage."""
 
 from __future__ import annotations
 
@@ -12,17 +12,29 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 SPEC = ROOT / "docs/specs"
 ACTIVE = SPEC / "active/task-execution-loop"
+HEADER_KEYS = {"type", "title", "description"}
 PLAN_NAME = re.compile(r"task_impl_plan_([0-9]{2})_([a-z0-9_]+)\.md")
-SECTION = re.compile(r"(?m)^### (MVP01-T[0-9]{2})\s*$")
+TASK_SECTION = re.compile(
+    r"(?ms)^### (MVP01-T[0-9]{2})[ \t]*\n(.*?)(?=^### |^## |\Z)"
+)
+TASK_ROW = re.compile(
+    r"(?m)^\| \[(MVP01-T[0-9]{2})\]\(#mvp01-t[0-9]{2}\)"
+    r" \| `(GEN_CODE|UPD_DOCS|GEN_TESTS)`"
+    r" \| `(CODE|DOCS|E2E_TESTS)`"
+    r" \| `(DEVELOP|ACCEPT)`"
+    r" \| \[Plan\]\((task_impl_plan_[0-9]{2}_[a-z0-9_]+\.md)\)"
+    r" \|"
+)
 ALLOWED = {
     ("GEN_CODE", "CODE", "DEVELOP"),
     ("UPD_DOCS", "DOCS", "DEVELOP"),
     ("GEN_TESTS", "E2E_TESTS", "ACCEPT"),
 }
+FEATURE_ID = re.compile(r"[A-Z][A-Z0-9_]*(?:\.[A-Z][A-Z0-9_]*)+")
 
 
 def document(path: Path) -> tuple[dict[str, Any], str]:
-    """Read one YAML header; fail on malformed or duplicated metadata."""
+    """Read exactly three YAML fields and validate the title against the first H1."""
     text = path.read_text(encoding="utf-8")
     if not text.startswith("---\n"):
         raise ValueError(f"{path.relative_to(ROOT)}: missing front matter")
@@ -30,72 +42,117 @@ def document(path: Path) -> tuple[dict[str, Any], str]:
     if len(parts) != 2:
         raise ValueError(f"{path.relative_to(ROOT)}: unterminated front matter")
     header = yaml.safe_load(parts[0][4:])
-    if not isinstance(header, dict) or not all(
-        isinstance(header.get(key), str) and header[key].strip()
-        for key in ("type", "title", "description")
+    if (
+        not isinstance(header, dict)
+        or set(header) != HEADER_KEYS
+        or not all(isinstance(header[key], str) and header[key].strip() for key in HEADER_KEYS)
     ):
-        raise ValueError(f"{path.relative_to(ROOT)}: invalid required metadata")
-    heading = next((line[2:].strip() for line in parts[1].splitlines() if line.startswith("# ")), None)
+        raise ValueError(
+            f"{path.relative_to(ROOT)}: front matter must contain only {sorted(HEADER_KEYS)}"
+        )
+    heading = next(
+        (line[2:].strip() for line in parts[1].splitlines() if line.startswith("# ")),
+        None,
+    )
     if heading != header["title"]:
         raise ValueError(f"{path.relative_to(ROOT)}: title differs from H1")
     return header, parts[1]
 
 
+def validate_task_links(body: str) -> tuple[int, int]:
+    """Resolve task identity, classification and features solely from the sub-spec."""
+    sections = TASK_SECTION.findall(body)
+    rows = TASK_ROW.findall(body)
+    expected_ids = [f"MVP01-T{number:02d}" for number in range(1, 12)]
+    if [task_id for task_id, _ in sections] != expected_ids:
+        raise ValueError("MVP-01 must define eleven ordered, unique task sections")
+    if [row[0] for row in rows] != expected_ids:
+        raise ValueError("MVP-01 task table must match all normative sections")
+    if any(ACTIVE.glob("task_[0-9][0-9]_*.md")) or (ACTIVE / "impl_plan.md").exists():
+        raise ValueError("Duplicate normative tasks or aggregate implementation plan")
+
+    plans = sorted(ACTIVE.glob("task_impl_plan_*.md"))
+    if len(plans) != 11:
+        raise ValueError("Exactly one advisory plan per normative task is required")
+    known_features = set(
+        re.findall(
+            r"(?m)^\| `([A-Z][A-Z0-9]*(?:\.[A-Z][A-Z0-9_]*)+)` \|",
+            (ROOT / "docs/FEATURES.md").read_text(encoding="utf-8"),
+        )
+    )
+    mapping = yaml.safe_load((SPEC / "feature-cross-ref.yaml").read_text(encoding="utf-8"))
+    tracked_features = {feature["feature_id"] for feature in mapping["features"]}
+    for index, (row, section, plan) in enumerate(zip(rows, sections, plans, strict=True), 1):
+        task_id, task_type, area, run_type, plan_name = row
+        section_id, task_body = section
+        match = PLAN_NAME.fullmatch(plan.name)
+        if (
+            match is None
+            or task_id != section_id
+            or task_id != f"MVP01-T{index:02d}"
+            or plan_name != plan.name
+            or (task_type, area, run_type) not in ALLOWED
+        ):
+            raise ValueError(f"Mismatched task table, section or plan: {plan.name}")
+        if index < 10:
+            expected_type = "GEN_CODE"
+        elif index == 10:
+            expected_type = "UPD_DOCS"
+        else:
+            expected_type = "GEN_TESTS"
+        if task_type != expected_type:
+            raise ValueError(f"Invalid task order or ownership: {task_id}")
+        if not all(
+            f"**{field}:** `{value}`" in task_body
+            for field, value in (("type", task_type), ("area", area), ("rtype", run_type))
+        ):
+            raise ValueError(f"Task section classification disagrees with table: {task_id}")
+        links = re.findall(r"task_impl_plan_[0-9]{2}_[a-z0-9_]+\.md", task_body)
+        if set(links) != {plan.name}:
+            raise ValueError(f"Task section must link to its only plan: {task_id}")
+        feature_lines = re.findall(r"(?m)^\*\*Feature IDs:\*\* (.+)$", task_body)
+        if len(feature_lines) != 1:
+            raise ValueError(f"Missing unique feature list in task section: {task_id}")
+        identifiers = re.findall(r"`([^`]+)`", feature_lines[0])
+        if (
+            not identifiers
+            or len(set(identifiers)) != len(identifiers)
+            or any(FEATURE_ID.fullmatch(value) is None for value in identifiers)
+            or not set(identifiers) <= known_features & tracked_features
+        ):
+            raise ValueError(f"Invalid task feature IDs: {task_id}")
+        metadata, plan_body = document(plan)
+        if (
+            metadata["type"] != "Implementation Guide"
+            or f"(subspec.md#{task_id.lower()})" not in plan_body
+        ):
+            raise ValueError(f"Advisory plan does not link back to task: {task_id}")
+    return len(sections), len(plans)
+
+
 def main() -> int:
     try:
         for path in ROOT.rglob("*.md"):
-            if any(part in {".git", ".venv", "build", "dist"} for part in path.relative_to(ROOT).parts):
+            if any(
+                part in {".git", ".venv", "build", "dist"}
+                for part in path.relative_to(ROOT).parts
+            ):
                 continue
             document(path)
-        meta, body = document(ACTIVE / "subspec.md")
-        if meta.get("document_role") != "subspec" or meta.get("spec_status") != "approved":
-            raise ValueError("Active sub-spec metadata must identify the approved normative specification")
-        sections = SECTION.findall(body)
-        if len(sections) != 11 or len(set(sections)) != 11:
-            raise ValueError("MVP-01 must define exactly eleven unique normative tasks")
-        if any(ACTIVE.glob("task_[0-9][0-9]_*.md")) or (ACTIVE / "impl_plan.md").exists():
-            raise ValueError("Duplicate normative task files or aggregate implementation plan detected")
-        plans = sorted(ACTIVE.glob("task_impl_plan_*.md"))
-        known_features = set(re.findall(
-            r"(?m)^\| `([A-Z][A-Z0-9]*(?:\.[A-Z][A-Z0-9_]*)+)` \|",
-            (ROOT / "docs/FEATURES.md").read_text(encoding="utf-8"),
-        ))
-        if len(plans) != 11:
-            raise ValueError("Exactly one plan per normative task is required")
-        for i, plan in enumerate(plans, 1):
-            match = PLAN_NAME.fullmatch(plan.name)
-            if match is None:
-                raise ValueError(f"Invalid advisory plan name: {plan.name}")
-            task_id = f"MVP01-T{match.group(1)}"
-            plan_meta, plan_body = document(plan)
-            if (
-                task_id not in sections
-                or plan_meta.get("task_id") != task_id
-                or plan_meta.get("document_role") != "task_plan"
-                or plan_meta.get("plan_status") != "advisory"
-                or plan_meta.get("parent") != "subspec.md"
-                or (plan_meta.get("task_type"), plan_meta.get("area"), plan_meta.get("rtype")) not in ALLOWED
-                or not isinstance(plan_meta.get("feature_ids"), list)
-                or not plan_meta["feature_ids"]
-                or not set(plan_meta["feature_ids"]) <= known_features
-                or f"| [{task_id}](#{task_id.lower()}) | `{plan_meta.get('task_type')}` | `{plan_meta.get('area')}` | `{plan_meta.get('rtype')}` | [Plan]({plan.name})" not in body
-                or f"(subspec.md#{task_id.lower()})" not in plan_body
-                or f"({plan.name})" not in body
-            ):
-                raise ValueError(f"Mismatched normative task and plan: {plan.name}")
-            if i < 10 and plan_meta["task_type"] != "GEN_CODE":
-                raise ValueError(f"Expected GEN_CODE stage: {task_id}")
-            if i == 10 and plan_meta["task_type"] != "UPD_DOCS":
-                raise ValueError("Penultimate task must be UPD_DOCS")
-            if i == 11 and plan_meta["task_type"] != "GEN_TESTS":
-                raise ValueError("Final task must be GEN_TESTS")
-        for path in (SPEC / "umbrella_spec_sddorchestrator.md", ACTIVE / "subspec.md"):
-            metadata, _ = document(path)
-            if metadata.get("type") != "Specification":
-                raise ValueError(f"Invalid specification type: {path.name}")
-        print(f"Markdown metadata: PASS; active tasks: {len(sections)}; advisory plans: {len(plans)}")
+        subspec_meta, body = document(ACTIVE / "subspec.md")
+        if (
+            subspec_meta["type"] != "Specification"
+            or "- **Status:** APPROVED" not in body
+            or "- **Requirements approval:** APPROVED" not in body
+        ):
+            raise ValueError("Active sub-spec approval must be explicit in its normative body")
+        task_count, plan_count = validate_task_links(body)
+        umbrella_meta, _ = document(SPEC / "umbrella_spec_sddorchestrator.md")
+        if umbrella_meta["type"] != "Specification":
+            raise ValueError("Invalid umbrella specification document type")
+        print(f"Markdown metadata: PASS; active tasks: {task_count}; advisory plans: {plan_count}")
         return 0
-    except (ValueError, OSError, yaml.YAMLError) as exc:
+    except (ValueError, KeyError, TypeError, OSError, yaml.YAMLError) as exc:
         print(f"Documentation validation FAILED: {exc}", file=sys.stderr)
         return 1
 
