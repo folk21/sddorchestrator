@@ -38,6 +38,17 @@ class ModelReply:
 
 The wire schema and supported editing syntax must be selected from T01 evidence. The executor transports and validates response data only; `m_changes` owns patch application and path authorization. JSON parse failure is not an empty successful patch.
 
+### Current partial implementation and unresolved capability gate
+
+`m_models/api.py` now defines a provider-neutral request, result and usage
+boundary. `m_models/codec.py` validates bounded replies and classifies an
+already-captured process result without executing it; `m_models/codex_cli.py`
+refuses execution with `TOOL_FREE_ISOLATION_UNVERIFIED`. No model process is
+spawned or claimed as verified. The actual Codex transport, CLI flags,
+installed-version compatibility and proof of strict tool denial remain
+**BLOCKED pending T01 local evidence and separate authorization**. Existing
+`tests/test_codex_executor.py` cases are deferred and have not been executed.
+
 ### Execution sequence
 
 1. Confirm discovered executable/version and an enforceable tool-denial mechanism. If unavailable, report `BLOCKED` and do not spawn an unrestricted agent.
