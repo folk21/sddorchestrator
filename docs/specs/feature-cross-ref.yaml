@@ -68,13 +68,18 @@ features:
     test_files:
       - tests/test_change_validation.py
   - feature_id: CHANGES.ZIP_HANDOFF
-    implementation_status: planned
+    implementation_status: partial
     stages:
       - MVP-01
     spec_paths:
       - docs/specs/active/task-execution-loop/subspec.md
-    owners: []
-    test_files: []
+    owners:
+      - src/sddorchestrator/m_handoff/api.py
+      - src/sddorchestrator/m_handoff/zip_producer.py
+      - src/sddorchestrator/m_handoff/verify.py
+      - src/sddorchestrator/m_handoff/registry.py
+    test_files:
+      - tests/test_zip_handoff.py
   - feature_id: APATCH.LOCAL_WORKFLOW
     implementation_status: planned
     stages:
