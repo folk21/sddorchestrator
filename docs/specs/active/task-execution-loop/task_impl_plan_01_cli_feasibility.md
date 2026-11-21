@@ -1,7 +1,9 @@
 ---
-type: Implementation Guide
+type: GEN_CODE
 title: MVP01-T01 — Task Implementation Plan (Approved)
 description: Advisory technical plan and test inventory for MVP01-T01.
+area: CODE
+runType: DEVELOP
 ---
 # MVP01-T01 — Task Implementation Plan (Approved)
 

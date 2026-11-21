@@ -1,4 +1,4 @@
-"""Validate minimal Markdown front matter and normative task-plan linkage."""
+"""Validate Markdown front matter and normative task-plan classification."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SPEC = ROOT / "docs/specs"
 ACTIVE = SPEC / "active/task-execution-loop"
 HEADER_KEYS = {"type", "title", "description"}
+PLAN_KEYS = HEADER_KEYS | {"area", "runType"}
 PLAN_NAME = re.compile(r"task_impl_plan_([0-9]{2})_([a-z0-9_]+)\.md")
 TASK_SECTION = re.compile(
     r"(?ms)^### (MVP01-T[0-9]{2})[ \t]*\n(.*?)(?=^### |^## |\Z)"
@@ -34,7 +35,7 @@ FEATURE_ID = re.compile(r"[A-Z][A-Z0-9_]*(?:\.[A-Z][A-Z0-9_]*)+")
 
 
 def document(path: Path) -> tuple[dict[str, Any], str]:
-    """Read exactly three YAML fields and validate the title against the first H1."""
+    """Validate basic metadata and task-plan execution fields by file role."""
     text = path.read_text(encoding="utf-8")
     if not text.startswith("---\n"):
         raise ValueError(f"{path.relative_to(ROOT)}: missing front matter")
@@ -42,14 +43,18 @@ def document(path: Path) -> tuple[dict[str, Any], str]:
     if len(parts) != 2:
         raise ValueError(f"{path.relative_to(ROOT)}: unterminated front matter")
     header = yaml.safe_load(parts[0][4:])
+    is_plan = PLAN_NAME.fullmatch(path.name) is not None and path.parent == ACTIVE
+    required = PLAN_KEYS if is_plan else HEADER_KEYS
     if (
         not isinstance(header, dict)
-        or set(header) != HEADER_KEYS
-        or not all(isinstance(header[key], str) and header[key].strip() for key in HEADER_KEYS)
+        or set(header) != required
+        or not all(isinstance(header[key], str) and header[key].strip() for key in required)
     ):
         raise ValueError(
-            f"{path.relative_to(ROOT)}: front matter must contain only {sorted(HEADER_KEYS)}"
+            f"{path.relative_to(ROOT)}: front matter must contain exactly {sorted(required)}"
         )
+    if is_plan and (header["type"], header["area"], header["runType"]) not in ALLOWED:
+        raise ValueError(f"{path.relative_to(ROOT)}: unsupported task classification")
     heading = next(
         (line[2:].strip() for line in parts[1].splitlines() if line.startswith("# ")),
         None,
@@ -60,7 +65,7 @@ def document(path: Path) -> tuple[dict[str, Any], str]:
 
 
 def validate_task_links(body: str) -> tuple[int, int]:
-    """Resolve task identity, classification and features solely from the sub-spec."""
+    """Cross-check plan classification against normative task and feature links."""
     sections = TASK_SECTION.findall(body)
     rows = TASK_ROW.findall(body)
     expected_ids = [f"MVP01-T{number:02d}" for number in range(1, 12)]
@@ -123,10 +128,13 @@ def validate_task_links(body: str) -> tuple[int, int]:
             raise ValueError(f"Invalid task feature IDs: {task_id}")
         metadata, plan_body = document(plan)
         if (
-            metadata["type"] != "Implementation Guide"
+            (metadata["type"], metadata["area"], metadata["runType"])
+            != (task_type, area, run_type)
             or f"(subspec.md#{task_id.lower()})" not in plan_body
         ):
-            raise ValueError(f"Advisory plan does not link back to task: {task_id}")
+            raise ValueError(
+                f"Advisory plan classification or link disagrees with task: {task_id}"
+            )
     return len(sections), len(plans)
 
 

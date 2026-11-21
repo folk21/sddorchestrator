@@ -58,6 +58,11 @@ These are approved acceptance criteria, **not completed outcomes**. Each task pl
 | [MVP01-T10](#mvp01-t10) | `UPD_DOCS` | `DOCS` | `DEVELOP` | [Plan](task_impl_plan_10_documentation_sync.md) | T01–T09 | DRAFT — not authorized |
 | [MVP01-T11](#mvp01-t11) | `GEN_TESTS` | `E2E_TESTS` | `ACCEPT` | [Plan](task_impl_plan_11_acceptance_tests.md) | T10 and prior tasks | DRAFT — not authorized |
 
+Task-plan YAML headers repeat only `type`, `area`, and `runType` for deterministic
+context and execution routing. The adjacent plan filename identifies the task,
+and the normative task table above remains authoritative. A mismatched plan header
+blocks task selection; these fields never grant execution or publication authority.
+
 ## Existing baseline and implementation boundaries
 
 The repository currently exposes only the scaffolded `m_cli` (`doctor` entrypoint),

@@ -64,3 +64,10 @@ Future entries should summarize meaningful decisions, not raw diffs, copied draf
 - **Developer decision:** Limit all repository Markdown YAML headers to `type`, `title` and `description`. Keep task ID, type, area, run type and feature IDs only in the normative `subspec.md`; identify an advisory plan by its filename and task link rather than duplicate YAML fields.
 - **Reason:** Avoid contradictory status and ownership copies while preserving task-to-plan validation and developer-owned checkpoint state. `STATE.json` remains unchanged.
 - **Authoritative source:** [`../active/task-execution-loop/subspec.md`](../active/task-execution-loop/subspec.md) and [`../AGENTS.md`](../AGENTS.md).
+
+## 2026-11-21 — Machine-readable task-plan execution classification
+
+- **Developer decision:** Keep the common Markdown header minimal, but require `type`, `area` and `runType` in each task implementation plan. In task plans `type` denotes the task kind, not the general Markdown document role; the filename identifies the plan.
+- **Reason:** Allow a context builder and apatch workflow planner to read task classification directly from the selected plan without parsing the normative task table for every routing decision.
+- **Consistency rule:** `subspec.md` remains normative for classification and authorization. Reject mismatches rather than silently trusting one of two conflicting copies. Do not restore redundant IDs, feature lists or lifecycle-status fields in YAML.
+- **Authoritative source:** [`../active/task-execution-loop/subspec.md`](../active/task-execution-loop/subspec.md) and [`../AGENTS.md`](../AGENTS.md).

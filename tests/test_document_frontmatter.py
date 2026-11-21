@@ -1,4 +1,4 @@
-"""Check minimal Markdown headers and sub-spec-owned task metadata."""
+"""Check minimal document headers and plan execution metadata."""
 
 import re
 from pathlib import Path
@@ -9,10 +9,11 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 SCOPE = ROOT / "docs/specs/active/task-execution-loop"
 FIELDS = {"type", "title", "description"}
+PLAN_FIELDS = FIELDS | {"area", "runType"}
 
 
 class DocumentFrontmatterTests(TestCase):
-    def test_all_markdown_has_only_three_metadata_fields(self) -> None:
+    def test_documents_have_minimal_headers_and_plans_have_execution_fields(self) -> None:
         for path in ROOT.rglob("*.md"):
             if any(part in {".venv", ".git", "build", "dist"} for part in path.parts):
                 continue
@@ -22,8 +23,14 @@ class DocumentFrontmatterTests(TestCase):
                 header, body = text[4:].split("\n---\n", 1)
                 metadata = yaml.safe_load(header)
                 self.assertIsInstance(metadata, dict)
-                self.assertEqual(FIELDS, set(metadata))
-                for field in FIELDS:
+                is_plan = (
+                    path.parent == SCOPE
+                    and re.fullmatch(r"task_impl_plan_[0-9]{2}_[a-z0-9_]+\.md", path.name)
+                    is not None
+                )
+                expected = PLAN_FIELDS if is_plan else FIELDS
+                self.assertEqual(expected, set(metadata))
+                for field in expected:
                     self.assertIsInstance(metadata[field], str)
                     self.assertTrue(metadata[field].strip())
                 heading = next(
@@ -31,7 +38,7 @@ class DocumentFrontmatterTests(TestCase):
                 )
                 self.assertEqual(heading, metadata["title"])
 
-    def test_task_identity_and_classification_live_in_subspec(self) -> None:
+    def test_task_plan_classification_matches_subspec(self) -> None:
         subspec = (SCOPE / "subspec.md").read_text(encoding="utf-8")
         plans = sorted(SCOPE.glob("task_impl_plan_*.md"))
         self.assertEqual(11, len(plans))
@@ -39,6 +46,7 @@ class DocumentFrontmatterTests(TestCase):
             with self.subTest(path=plan.name):
                 task_id = f"MVP01-T{index:02d}"
                 plan_text = plan.read_text(encoding="utf-8")
+                metadata = yaml.safe_load(plan_text[4:].split("\n---\n", 1)[0])
                 self.assertIn(f"(subspec.md#{task_id.lower()})", plan_text)
                 self.assertIn(f"[Plan]({plan.name})", subspec)
                 match = re.search(rf"(?ms)^### {task_id}\s*\n(.*?)(?=^### |^## |\Z)", subspec)
@@ -55,3 +63,7 @@ class DocumentFrontmatterTests(TestCase):
                 self.assertIn(f"**type:** `{task_type}`", task_section)
                 self.assertIn(f"**area:** `{area}`", task_section)
                 self.assertIn(f"**rtype:** `{run_type}`", task_section)
+                self.assertEqual(
+                    (task_type, area, run_type),
+                    (metadata["type"], metadata["area"], metadata["runType"]),
+                )

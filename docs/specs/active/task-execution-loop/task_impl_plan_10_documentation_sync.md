@@ -1,7 +1,9 @@
 ---
-type: Implementation Guide
+type: UPD_DOCS
 title: MVP01-T10 — Documentation Synchronization Plan (Advisory)
 description: Advisory technical plan and test inventory for MVP01-T10.
+area: DOCS
+runType: DEVELOP
 ---
 # MVP01-T10 — Documentation Synchronization Plan (Advisory)
 

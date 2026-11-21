@@ -1,7 +1,9 @@
 ---
-type: Implementation Guide
+type: GEN_TESTS
 title: MVP01-T11 — Final Acceptance Test Plan (Advisory)
 description: Advisory technical plan and test inventory for MVP01-T11.
+area: E2E_TESTS
+runType: ACCEPT
 ---
 # MVP01-T11 — Final Acceptance Test Plan (Advisory)
 

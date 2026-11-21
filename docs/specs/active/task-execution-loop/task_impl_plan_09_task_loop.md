@@ -1,7 +1,9 @@
 ---
-type: Implementation Guide
+type: GEN_CODE
 title: MVP01-T09 — Task Implementation Plan (Draft)
 description: Advisory technical plan and test inventory for MVP01-T09.
+area: CODE
+runType: DEVELOP
 ---
 # MVP01-T09 — Task Implementation Plan (Draft)
 
