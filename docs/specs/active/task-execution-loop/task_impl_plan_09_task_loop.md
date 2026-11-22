@@ -49,7 +49,6 @@ In the runner, persist operation intent before each external call and compare a 
 
 Implement fake executor and `apatch` ports in disposable local Git fixtures; assert which external operations were observed, attempted or omitted.
 
-**Recorded implementation evidence:** [T09 task loop evidence](implementation_evidence.md#t09-task-loop-evidence).
 
 ## Proposed v2 cost-aware routing and bounded repair (inactive)
 

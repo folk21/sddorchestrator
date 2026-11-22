@@ -48,8 +48,6 @@ Return a structured operation result with `operation`, `observed_state`, `exit_c
 | `::test_branch_mismatch_blocks_followup` | `A02`: stale metadata cannot override live checkout |
 
 
-**Recorded implementation evidence:** [T07 apatch integration evidence](implementation_evidence.md#t07-apatch-integration-evidence).
-
 ## Proposed v2 verification and external-effect boundary (inactive)
 
 Once guidance is explicitly revised, the controller can run developer-approved

@@ -36,11 +36,12 @@ runType: ACCEPT
 
 ### Evidence output procedure
 
-Execute the focused fixture tests, `sh ./run-tests.sh`, and any separately
-approved installed-tool smoke check. Record command, source revision, tool
-version, exit code, observed coverage and missing evidence in
-[acceptance_evidence.md](acceptance_evidence.md); use the sub-spec's
-[MVP01-T11](subspec.md#mvp01-t11) gates to interpret results.
+Execute focused fixture tests, `sh ./run-tests.sh` and any separately
+approved installed-tool smoke check. Deliver a concise acceptance summary to
+the developer containing command, source revision, tool version, exit code,
+covered oracle and missing evidence. Use the sub-spec's
+[MVP01-T11](subspec.md#mvp01-t11) gates to interpret results; retain logs in
+the existing check tooling and do not create an evidence file by default.
 
 ## Proposed v2 acceptance matrix (inactive)
 
@@ -59,5 +60,5 @@ current MVP-01 acceptance outcomes.
 1. Inventory the earlier focused tests against the sub-spec's `MVP01-A01`–`MVP01-A06` oracles; add disposable fixtures for uncovered behavior.
 2. Capture targeted and complete check commands, exit status, source Git revision, and the installed tool versions; preserve failures rather than collapsing them to a boolean.
 3. For any code defect, identify the implementing owner and prepare a scoped follow-up task; re-collect affected documentation and full-suite evidence after the correction.
-4. Capture the exact clean-HEAD `apatch CHK` result after the last commit and record any live Codex/apatch capability gaps as `NOT_RUN` or `BLOCKED` in the evidence report.
+4. Capture the exact clean-HEAD `apatch CHK` result after the last commit and include any live Codex/apatch capability gaps as `NOT_RUN` or `BLOCKED` in the developer-facing summary.
 5. Deliver the final evidence matrix for independent developer review. Authorization and acceptance decisions remain in the normative [task section](subspec.md#mvp01-t11).

@@ -35,6 +35,13 @@ class ModelReply:
 
 The wire schema and supported editing syntax must be selected from T01 evidence. The executor transports and validates response data only; `mo_changes` owns patch application and path authorization. JSON parse failure is not an empty successful patch.
 
+### Executor sequence (conditional)
+
+1. Confirm the executable/version and enforceable tool-denial capability; if unverified, return a blocked result without spawning Codex.
+2. When eligible, use a fixed argument vector, constrained working directory and environment, deadline, and bounded output capture rather than interpolating model text into a shell command.
+3. Decode one terminal reply, classify cancellation/timeouts/nonzero exit status separately, and report measured usage only when available.
+4. Keep any full prompt or response in separately protected optional artifacts rather than general logs.
+
 ### Test inventory
 
 | Test | Behavior checked |
@@ -46,7 +53,6 @@ The wire schema and supported editing syntax must be selected from T01 evidence.
 | `::test_no_proven_tool_denial_blocks_execution` | Refuse execution when strict tool denial has not been verified |
 | `::test_usage_unknown_is_not_zero` | Distinguish unavailable usage metrics from measured zero |
 
-**Recorded implementation evidence:** [T04 model boundary evidence](implementation_evidence.md#t04-model-boundary-evidence).
 
 ## Proposed v2 executor plugin contract (inactive)
 

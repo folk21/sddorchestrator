@@ -78,3 +78,96 @@ Future entries should summarize meaningful decisions, not raw diffs, copied draf
 - **Proposal:** Keep a deterministic SDD/controller core; add a trusted Codex CLI executor plugin, architect-assigned task complexity with Luna/Sol logical profiles, reproducible module-context reuse, adaptive candidate verification and bounded repair. Preserve the existing ChangeSet and external `apatch` authority.
 - **Governance:** Existing T01-T11 approval and DEVELOP test deferral remain operative. The proposal cannot become effective without explicit requirements approval and separately authorized changes to protected `AGENTS.md` rules, validators and acceptance coverage. No existing model, sandbox, cache hit or checks are asserted to be verified.
 - **Sources:** [Umbrella design](../umbrella_spec_sddorchestrator.md#10a-proposed-cost-aware-plugin-oriented-execution-design-draft) and [v2 amendment](../active/task-execution-loop/subspec.md#proposed-v2-amendment-cost-aware-execution-draft-not-operative).
+
+## 2026-11-20–22 — MVP-01 feasibility and implementation observations (historical)
+
+**Provenance and limits:** These are dated findings from the T01, T04, T07,
+T08 and T09 development handoffs, not a current source audit, approved design
+change or evidence of developer acceptance. Consult the current code and the
+selected [normative task](../active/task-execution-loop/subspec.md) for actual
+behavior and authority. The old feasibility material was based on published
+Codex documentation and separately supplied `apatch` sources, **not** a live
+installed-tool or authenticated-model probe.
+
+- **T01 / Codex (2026-11-20):** Published CLI documentation described
+  `codex exec`, `--output-schema`, `--output-last-message`, JSONL events with
+  `turn.completed.usage`, `--model` and `--sandbox read-only`. Model availability,
+  login, structured-output and usage behavior were not verified locally.
+  Read-only filesystem permissions did not establish tool-free execution;
+  strict Controlled Mode was therefore **BLOCKED**, not accepted.
+- **T01 / apatch source inspection:** A supplied reference archive had SHA-256
+  `72429170aaa6fa1ad4b9fd33e5913ddd02fcc552321d3b10e358dbf7a482d049`.
+  A separate `apatch_files.txt` snapshot identified a clean `main` at
+  `962cd631cedc1add8e9ef6ea09bad7e5d9ab8d34`, generated on
+  2026-11-20 17:19:53 UTC. Source inspection supported schema-v1 ZIP metadata
+  without embedded `patch_sha256`, tracked `delete_paths`, registry ordering,
+  `APL,BRN` sequencing, matching-branch follow-ups, and the inspected-version
+  deferred-check option `disabledWithoutChk=MRG`. The STS output was human-readable,
+  not a versioned machine protocol. **None** of those observations established
+  compatibility with the operator's installed `apatch` or local registry.
+- **T04:** At recording time, `mo_models/api.py` defined the provider-neutral
+  model boundary; `codec.py` classified captured results; `codex_cli.py` refused
+  to launch without proven tool-free isolation (`TOOL_FREE_ISOLATION_UNVERIFIED`).
+  Live process execution and subscription-based model access remained unverified.
+- **T07:** `mo_apatch` contained status parsing, guarded local follow-up and
+  continuation paths plus bounded subprocess transport, but not automated
+  first-branch creation or independently verified installed-tool compatibility.
+  An in-memory attempt guard did not by itself survive restart; unknown external
+  effects required live status reconciliation. The then-missing public
+  `mo_sdd/api.py` had been restored from the T02 handoff bytes after an omitted
+  snapshot section; that repair was not T02 acceptance.
+- **T08:** `mo_storage` recorded SQLite run/attempt/operation state with nullable
+  usage and change-path indices; `mo_artifacts` handled restricted private
+  artifacts and hashes. External-operation intent started as `UNKNOWN` until
+  independently confirmed. The stores were not one atomic transaction.
+- **T09:** The dependency-injected `mo_orchestration` task loop and guarded
+  `context export` had a recorded limit of three model calls and two additional
+  context rounds. Local operations required pre-effect intent recording. No live
+  Codex-backed `task run` CLI, verified initial `BRN`, completed repair/restart
+  reconciliation or automatic publication was established. T09 oracles remained
+  unverified in that record.
+
+The T04 executor's **implementation sequence and test inventory** belong to
+[`task_impl_plan_04_controlled_executor.md`](../active/task-execution-loop/task_impl_plan_04_controlled_executor.md),
+not this history. Earlier feasibility descriptions and implementation status
+must not be loaded as routine worker context or substituted for current code.
+
+## 2026-11-22 — MVP-01 T11 local acceptance snapshot (historical)
+
+**Source identity:** The recorded check used an earlier virtual MVP-01 source
+chain beginning at `c058fba88e2b2435980315532631111f77ef0b39`, after T10
+and the original T11 integration fixtures. Its 84-file `src/` plus `tests/`
+content manifest had SHA-256
+`f9789b1ee2d73f68890e70d179746777640a3a709eac6c46018901e0ed29f819`.
+This was **not** an observed final developer-checkout HEAD; it predates later
+T11 fixes, `mo_*` renaming and SDD documentation changes.
+
+| Historical check | Recorded outcome and boundary |
+| --- | --- |
+| `PYTHONPATH=src python3 -B -m unittest discover -s tests -p 'test_*.py' -q` | PASS: 113 tests on disposable fixtures |
+| `PYTHONPATH=src python3 -B -m pytest -p no:cacheprovider tests -q` | PASS: 113 tests, 60 subtests on the same fixtures |
+| `python3 -B tools/specs/validate_docs.py` | PASS: 11 task sections and 11 plans |
+| `python3 -B tools/specs/validate_state.py` | PASS: selected checkpoint remained T01 |
+| `sh ./run-tests.sh` | FAIL: `No module named ruff` after the unittest and pytest phases |
+| Ruff, Pyright, installed `apatch CHK`, live Codex, post-commit clean-HEAD `CHK` | NOT_RUN to completion or unavailable; not evidence of acceptance |
+
+The recorded environment was CPython 3.13.5 / Git 2.47.3. No remote
+operations were run. The oracle-to-fixture matrix reported:
+
+| MVP-01 oracle | Historical fixture coverage and important missing evidence |
+| --- | --- |
+| `MVP01-A01` | Real selector/context/ChangeSet/ZIP/SQLite in `test_successful_approved_task_produces_zip`; executor was fake and no live `task run` was tested |
+| `MVP01-A02` | Task/plan and allowlist isolation fixtures; actual no-tools isolation remained unproved |
+| `MVP01-A03` | Rejected scope, stale base and symlinked-source fixtures; installed `apatch` ZIP parser untested |
+| `MVP01-A04` | Unconfirmed APL restart/replay fixtures and local client tests; installed-tool failed-CHK recovery untested |
+| `MVP01-A05` | SQLite reopen and unknown-usage fixtures; live token telemetry and process recovery untested |
+| `MVP01-A06` | No remote/SDD acceptance fixtures; developer acceptance was separate and `STATE.json` unchanged |
+
+The report treated `MVP01-T11-A01` as partially evidenced by fixtures,
+`MVP01-T11-A02` as documented, and `MVP01-T11-A03` as **BLOCKED** pending a
+full canonical check on the final committed feature HEAD. Those statuses
+refer **only to this historical snapshot**, not to later operator-reported
+successful checks. Feature acceptance, authorization and publication still
+require explicit current evidence and developer decisions; the inactive v2
+proposal was not part of this test snapshot. No new routine evidence file is
+required to preserve a future check result.

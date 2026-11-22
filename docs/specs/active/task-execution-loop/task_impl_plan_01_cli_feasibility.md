@@ -15,7 +15,7 @@ runType: DEVELOP
 
 **Inspect:** `docs/APATCH.md`, `docs/specs/umbrella_spec_sddorchestrator.md`, local `codex --help`, `codex exec --help`, `codex --version`, installed `apatch` help/`STS`, and the real `apatch` validation/producer code where available. Do not include tokens, account details or local secrets in evidence.
 
-**Modify:** only its own advisory evidence/decision record and `docs/specs/archive/engineering-history.md` when findings alter a meaningful design choice. No runtime module is proposed here.
+**Output:** deliver a sanitized, versioned operator-facing capability summary. Record a durable decision in `docs/specs/archive/engineering-history.md` only when justified; do not create an automatic standalone evidence file. No runtime module is proposed here.
 
 ### Probe sequence
 
@@ -52,9 +52,6 @@ apatch op=STS skipApproves=true
 
 A missing executable or unsupported command is an explicit finding, not a passing test. Do not run `codex exec`, change the local `apatch` configuration, start `APL`, or publish Git changes during preflight. The disposable tool-isolation and failure-recovery experiments require an explicitly prepared sandbox and separate safety review. All local probe results remain **PENDING** until observed on the developer's installation.
 
-**Recorded implementation evidence:** [T01 feasibility observations](implementation_evidence.md#t01-feasibility-observations).
-
-**Recorded implementation evidence:** [T01 apatch source observations](implementation_evidence.md#t01-apatch-source-observations).
 
 ## Proposed v2 feasibility addendum (inactive)
 

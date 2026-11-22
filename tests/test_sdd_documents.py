@@ -76,6 +76,20 @@ class SddDocumentTests(TestCase):
         self.assertIn("followup=true", guidance)
         self.assertIn("final clean feature HEAD", guidance)
 
+    def test_historical_evidence_does_not_become_task_specification(self) -> None:
+        guidance = (SPEC / "AGENTS.md").read_text(encoding="utf-8")
+        history = (SPEC / "archive/engineering-history.md").read_text(encoding="utf-8")
+        self.assertIn("Do **not** create standalone", guidance)
+        self.assertIn("not part of routine worker context", guidance)
+        self.assertIn("MVP-01 T11 local acceptance snapshot", history)
+        self.assertIn("f9789b1ee2d73f68890e70d179746777640a3a709eac6c46018901e0ed29f819", history)
+        documents = [SPEC / "README.md", *sorted(SCOPE.glob("task_impl_plan_*.md"))]
+        for document in documents:
+            with self.subTest(document=document.name):
+                text = document.read_text(encoding="utf-8")
+                self.assertNotIn("implementation_evidence.md", text)
+                self.assertNotIn("acceptance_evidence.md", text)
+
     def test_obsolete_folders_may_remain_empty(self) -> None:
         obsolete = (
             SCOPE / "tasks",

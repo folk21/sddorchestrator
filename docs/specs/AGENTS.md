@@ -44,10 +44,23 @@ If two documents conflict, preserve the normative source, flag the discrepancy
 and obtain explicit developer approval for any semantic change; editorial
 refactoring must not silently change approved scope, statuses or acceptance.
 
-Keep dated capability probes, implementation status, local check outputs and
-historical decisions in separate **non-normative evidence reports** or the
-decision archive, linked from the applicable plan. Evidence documents may
-report observation, but cannot authorize implementation or establish acceptance.
+Do **not** create standalone implementation, acceptance or per-task evidence
+files by default. A task plan specifies **how to collect** verification evidence;
+its normal output is a concise operator-facing result with actual commands,
+versions, Git/source identity, outcomes and unresolved gates. Preserve raw logs,
+patch histories and routine status in their existing tooling or Git records,
+not duplicated Markdown. Do not convert task plans into progress journals.
+
+Use the existing [engineering history](archive/engineering-history.md) only
+for durable decisions, exceptional capability findings or historical acceptance
+snapshots that would otherwise be lost. Summarize them with source identity,
+date and limitations, without copying requirements, schemas, algorithms,
+test inventories or ordinary check logs. Create a separate evidence document
+**only when explicitly requested by the developer or required as a named
+artifact by an approved specification**, explaining its unique purpose;
+otherwise an acceptance summary need not be another repository file.
+Archived evidence is not part of routine worker context and cannot authorize
+implementation or establish acceptance.
 
 ## Task classification and document metadata
 

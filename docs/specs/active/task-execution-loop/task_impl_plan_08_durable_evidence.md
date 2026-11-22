@@ -55,8 +55,6 @@ Store bounded JSON events with project/task/run/attempt IDs, timestamps, state a
 | `::test_missing_usage_remains_null` | `A02`: absent counts not reported as zero |
 
 
-**Recorded implementation evidence:** [T08 persistence evidence](implementation_evidence.md#t08-persistence-evidence).
-
 ## Proposed v2 durable execution economics (inactive)
 
 Extend the approved persistence contract only after the target runtime exists:
