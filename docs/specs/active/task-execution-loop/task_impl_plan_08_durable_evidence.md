@@ -59,6 +59,25 @@ Store bounded JSON events with project/task/run/attempt IDs, timestamps, state a
 
 Do not invoke `run-tests.sh` or canonical `CHK` in this DEVELOP task; T11 owns execution.
 
+## T08 implementation evidence (partial, verification deferred)
+
+The local T08 increment adds `m_storage` (`api.py`, `schema.py`,
+`sqlite_store.py`, `contract.md`) and `m_artifacts` (`api.py`,
+`local_store.py`, `contract.md`) plus deferred regression tests
+`tests/test_run_persistence.py` and `tests/test_artifact_store.py`.
+The SQLite adapter stores versioned run/attempt/operation records, typed
+nullable usage, bounded identifier-only events, a change-path index and
+private artifact references. An external operation is `UNKNOWN` from the
+moment its intent is persisted, and an explicit separately verified result
+is required before it is `CONFIRMED`.
+
+The artifact adapter creates owner-only files, verifies bytes and digests,
+and supports explicit expiration cleanup. The two stores are not a single
+transaction; T09 must coordinate artifact registration, runtime locks, intent
+persistence, live `apatch STS` reconciliation and external execution.
+No CLI wiring, local model invocation, automatic recovery, or SDD acceptance is
+claimed. Tests and canonical CHK remain deferred by the effective policy.
+
 ## Proposed v2 durable execution economics (inactive)
 
 Extend the approved persistence contract only after the target runtime exists:
