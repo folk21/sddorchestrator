@@ -16,7 +16,7 @@ runType: DEVELOP
 
 ### Integration files
 
-**Inspect:** `m_cli/{api.py,contract.md,runner.py}`, `bootstrap.py`, actual public contracts of `m_sdd`, `m_context`, `m_models`, `m_changes`, `m_handoff`, `m_apatch`, `m_storage`. **Propose:** `src/sddorchestrator/m_orchestration/{api.py,contract.md,runner.py,states.py}` and CLI wiring in the existing `m_cli` implementation, plus `tests/test_task_loop.py`. Do not put worker logic in `bootstrap.py`.
+**Inspect:** `mo_cli/{api.py,contract.md,runner.py}`, `bootstrap.py`, actual public contracts of `mo_sdd`, `mo_context`, `mo_models`, `mo_changes`, `mo_handoff`, `mo_apatch`, `mo_storage`. **Propose:** `src/sddorchestrator/mo_orchestration/{api.py,contract.md,runner.py,states.py}` and CLI wiring in the existing `mo_cli` implementation, plus `tests/test_task_loop.py`. Do not put worker logic in `bootstrap.py`.
 
 ### Deterministic state sketch
 
@@ -30,12 +30,12 @@ Only the final acceptance task may run canonical `CHK`; its success is not devel
 
 ### Execution sequence
 
-1. Load one selected and authorized task/plan from `m_sdd`; bind source SHA, project lock, deadline and per-task budgets.
+1. Load one selected and authorized task/plan from `mo_sdd`; bind source SHA, project lock, deadline and per-task budgets.
 2. Resolve bounded context and call approved tool-free executor. `NEEDS_CONTEXT` loops through allowlisted bounded Context Resolver; `BLOCKED` exits without patching.
-3. Validate edits via `m_changes` and stage/verify ZIP via `m_handoff`.
+3. Validate edits via `mo_changes` and stage/verify ZIP via `mo_handoff`.
 4. Invoke permitted local `apatch` operations, persist observed checks and status, and inspect failures before proceeding.
 5. For a fixable check failure, send only classified error, changed file context and task/plan to the executor. Limit total attempts and maintain baseline/branch provenance; otherwise stop for developer review.
-6. Expose an independent `context export` operator CLI action using `m_context` to write an inspectable compact concatenated snapshot **without** invoking Codex CLI or any other provider, modifying the source, or claiming approval. Preserve the same pinned task, area and read-scope validations.
+6. Expose an independent `context export` operator CLI action using `mo_context` to write an inspectable compact concatenated snapshot **without** invoking Codex CLI or any other provider, modifying the source, or claiming approval. Preserve the same pinned task, area and read-scope validations.
 7. Export report containing run ID, status, remaining gates and evidence paths; no automatic SDD acceptance or remote publication.
 
 ### Test inventory
@@ -54,9 +54,9 @@ Prepare fake external executors and disposable Git fixtures; defer architecture,
 
 ## T09 partial source implementation (2026-11-22; tests deferred)
 
-The implementation now provides `m_orchestration/{api.py,runner.py,states.py,lock.py,approval.py}`
+The implementation now provides `mo_orchestration/{api.py,runner.py,states.py,lock.py,approval.py}`
 and its public `contract.md`, with focused `tests/test_task_loop.py`. The
-`m_cli.runner` and `bootstrap.py` composition root expose `context export`
+`mo_cli.runner` and `bootstrap.py` composition root expose `context export`
 using private, Git-pinned operator approval evidence. Existing `doctor` behavior
 is preserved and SDD dependencies are imported lazily by the context command.
 

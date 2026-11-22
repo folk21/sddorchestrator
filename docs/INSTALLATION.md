@@ -39,9 +39,9 @@ The supported command is:
 ```sh
 sddorchestrator context export /path/to/checkout /private/task-context.txt \
   --authorization-file /private/task-approval.json \
-  --owner src/sddorchestrator/m_context \
-  --dependency src/sddorchestrator/m_sdd \
-  --change-path src/sddorchestrator/m_context/builder.py
+  --owner src/sddorchestrator/mo_context \
+  --dependency src/sddorchestrator/mo_sdd \
+  --change-path src/sddorchestrator/mo_context/builder.py
 ```
 
 This is **syntax illustration only**, not authorization for the current task.
@@ -85,7 +85,7 @@ export.
 
 ## Other interfaces and limitations
 
-`m_orchestration.TaskLoop` is a **library** composition point for trusted,
+`mo_orchestration.TaskLoop` is a **library** composition point for trusted,
 injected model/validator/handoff/store adapters. It is not exposed as a live
 CLI task runner; the concrete Codex adapter is currently blocked by an
 unverified tool-free isolation capability. Luna/Sol routing and other v2

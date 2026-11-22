@@ -4,7 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from sddorchestrator.m_project.inspector import ProjectInspector
+from sddorchestrator.mo_project.inspector import ProjectInspector
 
 
 class ProjectInspectionTests(TestCase):

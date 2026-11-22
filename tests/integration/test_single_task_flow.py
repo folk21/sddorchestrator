@@ -10,28 +10,28 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from sddorchestrator.m_changes.source import LocalGitIndexReader
-from sddorchestrator.m_changes.validate import ChangeSetValidator
-from sddorchestrator.m_context.builder import ContextBuilder
-from sddorchestrator.m_context.exporter import ManualContextExporter
-from sddorchestrator.m_handoff.zip_producer import ChangeSetZipProducer
-from sddorchestrator.m_models.api import (
+from sddorchestrator.mo_changes.source import LocalGitIndexReader
+from sddorchestrator.mo_changes.validate import ChangeSetValidator
+from sddorchestrator.mo_context.builder import ContextBuilder
+from sddorchestrator.mo_context.exporter import ManualContextExporter
+from sddorchestrator.mo_handoff.zip_producer import ChangeSetZipProducer
+from sddorchestrator.mo_models.api import (
     ModelReply,
     ModelRequest,
     ModelResult,
     ReplyKind,
     RunStatus,
 )
-from sddorchestrator.m_orchestration.api import (
+from sddorchestrator.mo_orchestration.api import (
     LoopStatus,
     TaskContextScope,
     TaskRunRequest,
 )
-from sddorchestrator.m_orchestration.runner import TaskContextService, TaskLoop
-from sddorchestrator.m_sdd.api import TaskSelectionError
-from sddorchestrator.m_sdd.selection import LocalGitRevisionReader, TaskSelector
-from sddorchestrator.m_storage.api import UsageSource
-from sddorchestrator.m_storage.sqlite_store import SqliteRunStore
+from sddorchestrator.mo_orchestration.runner import TaskContextService, TaskLoop
+from sddorchestrator.mo_sdd.api import TaskSelectionError
+from sddorchestrator.mo_sdd.selection import LocalGitRevisionReader, TaskSelector
+from sddorchestrator.mo_storage.api import UsageSource
+from sddorchestrator.mo_storage.sqlite_store import SqliteRunStore
 
 from .fixture_repo import (
     CHANGE,
@@ -70,7 +70,7 @@ class SingleTaskAcceptanceTests(TestCase):
     def scope(self) -> TaskContextScope:
         return TaskContextScope(
             owning_modules=(OWNER,),
-            dependency_modules=("src/sample/m_dep",),
+            dependency_modules=("src/sample/mo_dep",),
             change_paths=(CHANGE,),
             discover_feature_owners=False,
         )
@@ -151,10 +151,10 @@ class SingleTaskAcceptanceTests(TestCase):
         self.assertNotIn("MVP01-T03", files[f"{SPEC}#MVP01-T02"].content)
         self.assertIn("docs/specs/active/example/" + "task_impl_plan_02_example.md", files)
         self.assertIn(f"{OWNER}/api.py", files)
-        self.assertIn("src/sample/m_dep/api.py", files)
-        self.assertIn("src/sample/m_dep/contract.md", files)
-        self.assertNotIn("src/sample/m_dep/private.py", files)
-        self.assertNotIn("src/sample/m_other/private.py", files)
+        self.assertIn("src/sample/mo_dep/api.py", files)
+        self.assertIn("src/sample/mo_dep/contract.md", files)
+        self.assertNotIn("src/sample/mo_dep/private.py", files)
+        self.assertNotIn("src/sample/mo_other/private.py", files)
         manual = ManualContextExporter().render(bundle)
         self.assertEqual(len(manual.encode("utf-8")), bundle.byte_count)
         for file in bundle.files:
@@ -162,7 +162,7 @@ class SingleTaskAcceptanceTests(TestCase):
         self.assertEqual(bundle, self.service().prepare(self.root, self.scope()))
 
     def test_scope_edits_rejected(self) -> None:
-        self.model.change_path = "src/sample/m_dep/private.py"
+        self.model.change_path = "src/sample/mo_dep/private.py"
         report = self.loop().run(self.request())
         self.assertEqual(LoopStatus.FAILED, report.status)
         self.assertEqual("CHANGE_SCOPE_DENIED", report.error_code)

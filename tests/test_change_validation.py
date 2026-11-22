@@ -7,21 +7,21 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from sddorchestrator.m_changes.api import (
+from sddorchestrator.mo_changes.api import (
     ChangeAction,
     ChangeLimits,
     ChangeValidationError,
 )
-from sddorchestrator.m_changes.validate import ChangeSetValidator
-from sddorchestrator.m_context.api import ContextBundle
-from sddorchestrator.m_models.api import ModelReply, ReplyKind
-from sddorchestrator.m_sdd.api import GitSnapshot
+from sddorchestrator.mo_changes.validate import ChangeSetValidator
+from sddorchestrator.mo_context.api import ContextBundle
+from sddorchestrator.mo_models.api import ModelReply, ReplyKind
+from sddorchestrator.mo_sdd.api import GitSnapshot
 
 _BASE = "a" * 40
-_OWNER = "src/sample/m_owner/service.py"
-_DELETED = "src/sample/m_owner/unused.py"
-_ADDED = "src/sample/m_owner/new.py"
-_MOVED = "src/sample/m_owner/renamed.py"
+_OWNER = "src/sample/mo_owner/service.py"
+_DELETED = "src/sample/mo_owner/unused.py"
+_ADDED = "src/sample/mo_owner/new.py"
+_MOVED = "src/sample/mo_owner/renamed.py"
 
 
 class StableGit:
@@ -181,13 +181,13 @@ class ChangeValidationTests(TestCase):
         with TemporaryDirectory() as directory:
             root = Path(directory)
             validator = _fixture(root)
-            link = root / "src/sample/m_owner/link.py"
+            link = root / "src/sample/mo_owner/link.py"
             link.symlink_to(root / _OWNER)
             unsafe = (
                 ("../outside.py", "UNSAFE_PATH"),
-                ("src/sample/m_owner/link.py", "SYMLINK_DENIED"),
-                ("src/sample/m_owner/AGENTS.md", "PROTECTED_PATH"),
-                ("src/sample/m_owner/private.key", "PROTECTED_PATH"),
+                ("src/sample/mo_owner/link.py", "SYMLINK_DENIED"),
+                ("src/sample/mo_owner/AGENTS.md", "PROTECTED_PATH"),
+                ("src/sample/mo_owner/private.key", "PROTECTED_PATH"),
             )
             for name, code in unsafe:
                 with self.subTest(name=name):
@@ -197,7 +197,7 @@ class ChangeValidationTests(TestCase):
                             _reply({"action": "add", "path": name, "new_content": "x"}),
                         )
                     self.assertEqual(code, rejected.exception.code)
-            colliding = "src/sample/m_owner/NEW.py"
+            colliding = "src/sample/mo_owner/NEW.py"
             duplicate = _reply(
                 {"action": "add", "path": _ADDED, "new_content": "first"},
                 {"action": "add", "path": colliding, "new_content": "second"},

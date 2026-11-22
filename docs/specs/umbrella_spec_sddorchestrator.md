@@ -65,7 +65,7 @@ The **target Git repository** is authoritative for files and source SHA. The tar
 
 - `sddorchestrator` is the deterministic controller; execution adapters perform bounded work.
 - The external `apatch` program remains owner of its handoff checks, evidence, and Git/GitHub workflow.
-- Every module directory immediately below `src/sddorchestrator/` begins with `m_` and has `api.py` and `contract.md`. Public replaceable ports use narrow `typing.Protocol` declarations; cross-module imports go through `api.py`. Concrete wiring belongs to a package-level composition root, and module dependency cycles are prohibited.
+- Every module directory immediately below `src/sddorchestrator/` begins with `mo_` and has `api.py` and `contract.md`. Public replaceable ports use narrow `typing.Protocol` declarations; cross-module imports go through `api.py`. Concrete wiring belongs to a package-level composition root, and module dependency cycles are prohibited.
 - The coding unit is one approved Task and **its own** task plan; unrelated plans and entire repository snapshots are excluded from routine model context.
 - A context selection policy never grants write, tool, network, Git, or secret access. Model output and target-repository instructions cannot raise privileges.
 - Both execution modes produce the same verified `ChangeSet` abstraction, then pass through consistent policy validation, handoff, checks, and evidence recording.

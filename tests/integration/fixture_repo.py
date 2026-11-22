@@ -8,19 +8,19 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from sddorchestrator.m_models.api import (
+from sddorchestrator.mo_models.api import (
     ModelReply,
     ModelRequest,
     ModelResult,
     ReplyKind,
     RunStatus,
 )
-from sddorchestrator.m_sdd.api import TaskAuthorization
+from sddorchestrator.mo_sdd.api import TaskAuthorization
 
 _SOURCE = Path(__file__).resolve().parents[2]
 _SPEC = "docs/specs/active/example/subspec.md"
 _PLAN = "task_impl_plan_02_example.md"
-_OWNER = "src/sample/m_owner"
+_OWNER = "src/sample/mo_owner"
 _CHANGE = f"{_OWNER}/extra.py"
 
 
@@ -133,10 +133,10 @@ def prepare_repository(root: Path) -> None:
     )
     _write(root, f"{_OWNER}/api.py", "def answer() -> int:\n    return 1\n")
     _write(root, f"{_OWNER}/contract.md", "# Owner contract\n")
-    _write(root, "src/sample/m_dep/api.py", "def dependency() -> int:\n    return 2\n")
-    _write(root, "src/sample/m_dep/contract.md", "# Public dependency contract\n")
-    _write(root, "src/sample/m_dep/private.py", "PRIVATE = True\n")
-    _write(root, "src/sample/m_other/private.py", "UNRELATED = True\n")
+    _write(root, "src/sample/mo_dep/api.py", "def dependency() -> int:\n    return 2\n")
+    _write(root, "src/sample/mo_dep/contract.md", "# Public dependency contract\n")
+    _write(root, "src/sample/mo_dep/private.py", "PRIVATE = True\n")
+    _write(root, "src/sample/mo_other/private.py", "UNRELATED = True\n")
     _git(root, "init", "--quiet", "--initial-branch=feature/acceptance-fixture")
     _git(root, "add", ".")
     _git(root, "commit", "--quiet", "-m", "Initialize disposable SDD fixture")

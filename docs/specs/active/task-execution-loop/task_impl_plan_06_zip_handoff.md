@@ -16,7 +16,7 @@ runType: DEVELOP
 
 ### Files and dependencies
 
-**Inspect:** `docs/APATCH.md`, installed `apatch` producer/parser and T01 findings, `m_changes/api.py`, `scripts/enable-apatch-fmt.py` only if relevant to installed checks. **Propose:** `src/sddorchestrator/m_handoff/{api.py,contract.md,zip_producer.py,verify.py}` and `tests/test_zip_handoff.py`.
+**Inspect:** `docs/APATCH.md`, installed `apatch` producer/parser and T01 findings, `mo_changes/api.py`, `scripts/enable-apatch-fmt.py` only if relevant to installed checks. **Propose:** `src/sddorchestrator/mo_handoff/{api.py,contract.md,zip_producer.py,verify.py}` and `tests/test_zip_handoff.py`.
 
 ### Container format (metadata is reserved, not committed source)
 

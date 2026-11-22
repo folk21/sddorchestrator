@@ -7,11 +7,11 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from sddorchestrator.m_cli.runner import CliRunner
-from sddorchestrator.m_context.api import ContextBundle
-from sddorchestrator.m_logging.api import LogEvent
-from sddorchestrator.m_orchestration.api import ContextPreparationProtocol, TaskContextScope
-from sddorchestrator.m_project.inspector import ProjectInspector
+from sddorchestrator.mo_cli.runner import CliRunner
+from sddorchestrator.mo_context.api import ContextBundle
+from sddorchestrator.mo_logging.api import LogEvent
+from sddorchestrator.mo_orchestration.api import ContextPreparationProtocol, TaskContextScope
+from sddorchestrator.mo_project.inspector import ProjectInspector
 
 
 class RecordingEvents:
@@ -44,7 +44,7 @@ class CliTests(TestCase):
         self.assertIn("Bootstrap scaffold: OK", out.getvalue())
 
     def test_context_export_requires_trusted_authorization(self) -> None:
-        from sddorchestrator.m_sdd.api import TaskSelectionError
+        from sddorchestrator.mo_sdd.api import TaskSelectionError
 
         def denied(_root: Path, _approval: Path) -> ContextPreparationProtocol:
             raise TaskSelectionError("AUTHORIZATION_FILE_UNAVAILABLE")
@@ -63,7 +63,7 @@ class CliTests(TestCase):
                         "--authorization-file",
                         str(Path(temporary) / "approval.json"),
                         "--owner",
-                        "src/sample/m_doc",
+                        "src/sample/mo_doc",
                     ]
                 )
             self.assertEqual(2, result)
@@ -75,7 +75,7 @@ class CliTests(TestCase):
         class ExportOnly:
             def export(self, repository: Path, scope: TaskContextScope, destination: Path) -> Path:
                 self_scope = scope
-                if self_scope.owning_modules != ("src/sample/m_doc",):
+                if self_scope.owning_modules != ("src/sample/mo_doc",):
                     raise AssertionError("Wrong selected owner")
                 destination.write_text("snapshot", encoding="utf-8")
                 return destination
@@ -99,9 +99,9 @@ class CliTests(TestCase):
                         "--authorization-file",
                         str(Path(temporary) / "approval.json"),
                         "--owner",
-                        "src/sample/m_doc",
+                        "src/sample/mo_doc",
                         "--change-path",
-                        "src/sample/m_doc/api.py",
+                        "src/sample/mo_doc/api.py",
                     ]
                 )
             self.assertEqual(0, result)

@@ -16,7 +16,7 @@ runType: DEVELOP
 
 ### Files and persistence boundary
 
-**Inspect:** `m_logging/{api.py,contract.md,stderr.py}`, `m_project/api.py`, `pyproject.toml`, `docs/TESTS.md`. **Propose:** `src/sddorchestrator/m_storage/{api.py,contract.md,sqlite_store.py,schema.py}` and `src/sddorchestrator/m_artifacts/{api.py,contract.md,local_store.py}` only when separate artifact ownership has real consumers. Add `tests/test_run_persistence.py` and `tests/test_artifact_store.py`.
+**Inspect:** `mo_logging/{api.py,contract.md,stderr.py}`, `mo_project/api.py`, `pyproject.toml`, `docs/TESTS.md`. **Propose:** `src/sddorchestrator/mo_storage/{api.py,contract.md,sqlite_store.py,schema.py}` and `src/sddorchestrator/mo_artifacts/{api.py,contract.md,local_store.py}` only when separate artifact ownership has real consumers. Add `tests/test_run_persistence.py` and `tests/test_artifact_store.py`.
 
 ### Minimal persistence schema (provisional)
 
@@ -61,8 +61,8 @@ Do not invoke `run-tests.sh` or canonical `CHK` in this DEVELOP task; T11 owns e
 
 ## T08 implementation evidence (partial, verification deferred)
 
-The local T08 increment adds `m_storage` (`api.py`, `schema.py`,
-`sqlite_store.py`, `contract.md`) and `m_artifacts` (`api.py`,
+The local T08 increment adds `mo_storage` (`api.py`, `schema.py`,
+`sqlite_store.py`, `contract.md`) and `mo_artifacts` (`api.py`,
 `local_store.py`, `contract.md`) plus deferred regression tests
 `tests/test_run_persistence.py` and `tests/test_artifact_store.py`.
 The SQLite adapter stores versioned run/attempt/operation records, typed

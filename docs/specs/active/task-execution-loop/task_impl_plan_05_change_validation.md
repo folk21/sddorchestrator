@@ -16,7 +16,7 @@ runType: DEVELOP
 
 ### Files and ownership
 
-**Inspect:** actual Codex response format decision from T01, repository path/sha utilities (`m_project/api.py`), `docs/APATCH.md`. **Propose:** `src/sddorchestrator/m_changes/{api.py,contract.md,validate.py,apply.py}`, `tests/test_change_validation.py`. The model executor does not own filesystem writes.
+**Inspect:** actual Codex response format decision from T01, repository path/sha utilities (`mo_project/api.py`), `docs/APATCH.md`. **Propose:** `src/sddorchestrator/mo_changes/{api.py,contract.md,validate.py,apply.py}`, `tests/test_change_validation.py`. The model executor does not own filesystem writes.
 
 ### Proposed internal values
 

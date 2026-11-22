@@ -16,11 +16,11 @@ runType: DEVELOP
 
 ### Existing files to inspect
 
-`src/sddorchestrator/m_project/{api.py,contract.md,inspector.py}`, `docs/specs/{STATE.json,state.schema.json,AGENTS.md}`, selected `subspec.md` task section and its companion plan, `tests/test_sdd_documents.py`; read actual parser and Git-access code before changing it.
+`src/sddorchestrator/mo_project/{api.py,contract.md,inspector.py}`, `docs/specs/{STATE.json,state.schema.json,AGENTS.md}`, selected `subspec.md` task section and its companion plan, `tests/test_sdd_documents.py`; read actual parser and Git-access code before changing it.
 
 ### Proposed changes
 
-- New `src/sddorchestrator/m_sdd/{__init__.py,api.py,contract.md,selection.py}`.
+- New `src/sddorchestrator/mo_sdd/{__init__.py,api.py,contract.md,selection.py}`.
 - Add `tests/test_sdd_selection.py`; adjust `tests/test_sdd_documents.py` only for the approved one-normative-spec contract.
 - Do **not** modify `STATE.json` merely to make fixtures pass.
 

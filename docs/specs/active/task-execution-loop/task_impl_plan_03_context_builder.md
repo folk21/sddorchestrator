@@ -16,17 +16,17 @@ runType: DEVELOP
 
 ### Existing and proposed paths
 
-**Inspect:** the one selected task section/plan, `m_sdd/{api.py,contract.md}`,
-`m_project/{api.py,contract.md}`, applicable `AGENTS.md`, and the selected
+**Inspect:** the one selected task section/plan, `mo_sdd/{api.py,contract.md}`,
+`mo_project/{api.py,contract.md}`, applicable `AGENTS.md`, and the selected
 feature mappings in `docs/specs/feature-cross-ref.yaml`. **Implement:**
-`src/sddorchestrator/m_context/{__init__.py,api.py,builder.py,policy.py,exporter.py,contract.md}`
-and `tests/test_context_builder.py`. `m_cli` will expose a convenient operator
+`src/sddorchestrator/mo_context/{__init__.py,api.py,builder.py,policy.py,exporter.py,contract.md}`
+and `tests/test_context_builder.py`. `mo_cli` will expose a convenient operator
 command in T09; do not couple the builder to Codex CLI or any model API.
 
 ### Contract and selection
 
 `ContextBuilder.build(repository, ContextRequest)` consumes a trusted, previously
-selected `m_sdd.api.SelectedTask` and a deterministic scoped read policy.
+selected `mo_sdd.api.SelectedTask` and a deterministic scoped read policy.
 `ContextBundle` carries ordered `ContextFile` entries, file/content hashes, a
 manifest digest, Git HEAD, area, feature IDs and an **independently supplied**
 candidate change scope. `ManualContextExporter.render(bundle)` returns a compact

@@ -7,28 +7,28 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from sddorchestrator.m_apatch.api import (
+from sddorchestrator.mo_apatch.api import (
     ApatchStatus,
     LocalWorkflowRequest,
     StepOutcome,
     StepResult,
 )
-from sddorchestrator.m_changes.source import LocalGitIndexReader
-from sddorchestrator.m_changes.validate import ChangeSetValidator
-from sddorchestrator.m_context.builder import ContextBuilder
-from sddorchestrator.m_context.exporter import ManualContextExporter
-from sddorchestrator.m_handoff.zip_producer import ChangeSetZipProducer
-from sddorchestrator.m_models.api import ModelRequest, ModelResult, RunStatus
-from sddorchestrator.m_orchestration.api import (
+from sddorchestrator.mo_changes.source import LocalGitIndexReader
+from sddorchestrator.mo_changes.validate import ChangeSetValidator
+from sddorchestrator.mo_context.builder import ContextBuilder
+from sddorchestrator.mo_context.exporter import ManualContextExporter
+from sddorchestrator.mo_handoff.zip_producer import ChangeSetZipProducer
+from sddorchestrator.mo_models.api import ModelRequest, ModelResult, RunStatus
+from sddorchestrator.mo_orchestration.api import (
     LoopStatus,
     TaskContextScope,
     TaskRunReport,
     TaskRunRequest,
 )
-from sddorchestrator.m_orchestration.runner import TaskContextService, TaskLoop
-from sddorchestrator.m_sdd.selection import LocalGitRevisionReader, TaskSelector
-from sddorchestrator.m_storage.api import OperationOutcome
-from sddorchestrator.m_storage.sqlite_store import SqliteRunStore
+from sddorchestrator.mo_orchestration.runner import TaskContextService, TaskLoop
+from sddorchestrator.mo_sdd.selection import LocalGitRevisionReader, TaskSelector
+from sddorchestrator.mo_storage.api import OperationOutcome
+from sddorchestrator.mo_storage.sqlite_store import SqliteRunStore
 
 from .fixture_repo import CHANGE, OWNER, FixtureApproval, ProposedFileModel, prepare_repository
 

@@ -4,8 +4,8 @@ import json
 from io import StringIO
 from unittest import TestCase
 
-from sddorchestrator.m_logging.api import LogEvent
-from sddorchestrator.m_logging.stderr import StderrJsonSink
+from sddorchestrator.mo_logging.api import LogEvent
+from sddorchestrator.mo_logging.stderr import StderrJsonSink
 
 
 class EventLoggingTests(TestCase):
