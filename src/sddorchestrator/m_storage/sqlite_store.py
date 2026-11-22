@@ -7,7 +7,7 @@ import os
 import re
 import sqlite3
 import stat
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
@@ -44,6 +44,13 @@ def _token(value: object) -> str:
 def _sha(value: object) -> str:
     if not isinstance(value, str) or _SHA.fullmatch(value) is None:
         raise EvidenceError("INVALID_DIGEST")
+    return value
+
+
+def _validated_usage_source(value: object) -> UsageSource:
+    """Reject untrusted provenance values before persisting usage."""
+    if not isinstance(value, UsageSource):
+        raise EvidenceError("USAGE_SOURCE_INVALID")
     return value
 
 
@@ -138,7 +145,7 @@ class SqliteRunStore:
             raise EvidenceError("DATABASE_SCHEMA_FAILED") from exc
 
     @contextmanager
-    def _write(self) -> Iterator[None]:
+    def _write(self) -> Generator[None, None, None]:
         self._db.execute("BEGIN IMMEDIATE")
         try:
             yield
@@ -372,8 +379,7 @@ class SqliteRunStore:
             )
 
     def record_usage(self, evidence: UsageEvidence) -> None:
-        if not isinstance(evidence.source, UsageSource):
-            raise EvidenceError("USAGE_SOURCE_INVALID")
+        _validated_usage_source(evidence.source)
         counters = (
             evidence.input_tokens,
             evidence.output_tokens,
