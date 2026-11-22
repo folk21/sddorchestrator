@@ -9,13 +9,12 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from sddorchestrator.m_sdd.api import GitSnapshot
-
 from sddorchestrator.m_changes.api import ChangeAction, ChangeSet, FileChange
 from sddorchestrator.m_context.api import ContextBundle
 from sddorchestrator.m_handoff.api import HandoffError, HandoffLimits, HandoffRequest
 from sddorchestrator.m_handoff.verify import verify_archive
 from sddorchestrator.m_handoff.zip_producer import ChangeSetZipProducer
+from sddorchestrator.m_sdd.api import GitSnapshot
 
 _HEAD = "a" * 40
 _BRANCH = "feature/work"

@@ -7,11 +7,10 @@ from tempfile import TemporaryDirectory
 from typing import Any
 from unittest import TestCase
 
-from sddorchestrator.m_sdd.api import GitSnapshot, SelectedTask
-
 from sddorchestrator.m_context.api import ContextError, ContextLimits, ContextRequest
 from sddorchestrator.m_context.builder import ContextBuilder
 from sddorchestrator.m_context.exporter import ManualContextExporter
+from sddorchestrator.m_sdd.api import GitSnapshot, SelectedTask
 
 _HEAD = "a" * 40
 _BRANCH = "feature/manual-context"

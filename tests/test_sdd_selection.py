@@ -8,7 +8,6 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 
 from sddorchestrator.m_sdd.api import GitSnapshot, TaskAuthorization, TaskSelectionError
-
 from sddorchestrator.m_sdd.selection import LocalGitRevisionReader, TaskSelector
 
 ROOT = Path(__file__).resolve().parents[1]

@@ -46,6 +46,29 @@ Return a structured operation result with `operation`, `observed_state`, `exit_c
 
 Use fake apatch CLI for deterministic tests; live smoke only on disposable checkout and with explicit operator approval. Never claim actual remote state from fixture output.
 
+## Current partial implementation and open evidence
+
+`m_apatch/api.py` exposes typed local operation/status boundaries;
+`m_apatch/recovery.py` validates a single observed STS report and rejects
+uncertain or conflicting checkpoints. `m_apatch/client.py` guards a
+follow-up APL with exact predecessor `committed` evidence, a clean pinned
+Git HEAD and verified handoff SHA/metadata. It supports explicit local
+FMT/CHK/CMT continuation after a fresh STS, with DEVELOP CHK disallowed.
+`m_apatch/transport.py` provides bounded fixed-argv subprocess execution
+and read-only Git inspection. The adapter does not expose remote operations.
+A first-patch APL/BRN ordering is available as a pure plan, but initial
+branch creation is not auto-executed without further installed-tool evidence.
+
+The inspected `apatch` reference uses a human-readable STS format, not a
+versioned machine protocol. Real installed executable behavior, local
+status format, first-branch preflight, persistent pre-effect intent and
+crash recovery require separate verification and T08 persistence integration.
+The in-memory single-attempt guard does not survive process restart.
+Existing m_sdd public `api.py` has been restored from its exact T02 handoff
+bytes because the fresh source snapshot omitted it despite live imports;
+this is a baseline repair, not acceptance of T02. Test scenarios have been
+written but NOT RUN. Features remain partial; T07 oracles are pending.
+
 ## Proposed v2 verification and external-effect boundary (inactive)
 
 Once guidance is explicitly revised, the controller can run developer-approved

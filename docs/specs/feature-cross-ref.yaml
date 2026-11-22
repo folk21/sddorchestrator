@@ -81,21 +81,29 @@ features:
     test_files:
       - tests/test_zip_handoff.py
   - feature_id: APATCH.LOCAL_WORKFLOW
-    implementation_status: planned
+    implementation_status: partial
     stages:
       - MVP-01
     spec_paths:
       - docs/specs/active/task-execution-loop/subspec.md
-    owners: []
-    test_files: []
+    owners:
+      - src/sddorchestrator/m_apatch/api.py
+      - src/sddorchestrator/m_apatch/client.py
+      - src/sddorchestrator/m_apatch/transport.py
+    test_files:
+      - tests/test_apatch_lifecycle.py
   - feature_id: APATCH.RECOVERY
-    implementation_status: planned
+    implementation_status: partial
     stages:
       - MVP-01
     spec_paths:
       - docs/specs/active/task-execution-loop/subspec.md
-    owners: []
-    test_files: []
+    owners:
+      - src/sddorchestrator/m_apatch/api.py
+      - src/sddorchestrator/m_apatch/recovery.py
+      - src/sddorchestrator/m_apatch/client.py
+    test_files:
+      - tests/test_apatch_lifecycle.py
   - feature_id: CHECKS.NON_LLM
     implementation_status: planned
     stages:

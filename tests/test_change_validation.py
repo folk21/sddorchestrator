@@ -7,8 +7,6 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from sddorchestrator.m_sdd.api import GitSnapshot
-
 from sddorchestrator.m_changes.api import (
     ChangeAction,
     ChangeLimits,
@@ -17,6 +15,7 @@ from sddorchestrator.m_changes.api import (
 from sddorchestrator.m_changes.validate import ChangeSetValidator
 from sddorchestrator.m_context.api import ContextBundle
 from sddorchestrator.m_models.api import ModelReply, ReplyKind
+from sddorchestrator.m_sdd.api import GitSnapshot
 
 _BASE = "a" * 40
 _OWNER = "src/sample/m_owner/service.py"

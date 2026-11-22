@@ -11,6 +11,7 @@ from typing import Any
 
 import jsonschema
 import yaml
+
 from sddorchestrator.m_sdd.api import (
     GitRevisionReaderProtocol,
     GitSnapshot,
