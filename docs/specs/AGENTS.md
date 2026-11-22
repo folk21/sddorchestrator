@@ -6,15 +6,48 @@ description: Normative task ownership, metadata, branch lifecycle, deferred test
 # Specification Engineering Guidance
 
 These rules govern `docs/specs/` and extend the [repository guidance](../../AGENTS.md).
-The [SDD index](README.md) is navigational; `subspec.md` is the normative task source.
+The [SDD index](README.md) is navigational; workstream `subspec.md` is the normative source for detailed requirements and task acceptance.
 
 ## Authority and active workstream
 
 - The [umbrella specification](umbrella_spec_sddorchestrator.md) owns cross-project requirements and roadmap. Each selected `docs/specs/active/<scope>/subspec.md` owns its entire workstream's requirements, task sequence, dependencies, stable IDs and acceptance oracles. The umbrella is not itself an implementation authorization.
 - An active workstream has one normative `subspec.md` and exactly one adjacent, **advisory** `task_impl_plan_<nn>_<slug>.md` for each task. Do **not** create `task_<nn>_*.md`, `impl_plan.md`, nested `tasks/`, nested `implementation_plans/`, or duplicated normative documents. Keep each task section in `subspec.md` and its matching advisory plan in the same directory.
-- A task section defines **WHAT** and owns the task ID, `type`, `area`, `rtype`, dependencies, required behavior, safety rules and independently verifiable acceptance oracles. Its plan defines **HOW**: verified existing paths, proposed edits, explicit typed boundaries, algorithms, focused test names with comments, failure/recovery and open decisions. The plan must link to its task heading; do not restate normative requirements in the plan.
+- A task section defines **WHAT** and owns the task ID, `type`, `area`, `rtype`, dependencies, required behavior, safety rules and independently verifiable acceptance oracles. Its plan defines **HOW** through source paths, proposed edits, typed boundaries, algorithms, fixtures and concrete procedures. The plan links to the task heading and cannot add normative scope.
 - Only the developer may approve requirements, authorize task execution or accept outcomes. These are separate decisions. A task pointer, ZIP, commit, model verdict, passing check or proposed plan proves none of them. Preserve approved T01 feasibility authorization; T02 onward remains draft until separately authorized.
 - Send the worker **one selected task section plus its matching plan**, applicable `AGENTS.md`, relevant module public APIs/contracts and the minimum verified implementation source. Do not routinely load all tasks, sibling plans, old archives or unrelated modules.
+
+## Specification layers: WHAT versus HOW
+
+Use **one authoritative level for each kind of information**. The document
+layers form a one-way refinement, not three copies of the same requirements:
+
+| Layer | Owns | Must not contain |
+| --- | --- | --- |
+| [Umbrella specification](umbrella_spec_sddorchestrator.md) | Product purpose, broad capabilities, cross-project invariants, roadmap, high-level risks and unresolved product decisions | Per-task requirements or acceptance oracles, concrete task status, exact file lists, implementation algorithms, code sketches, or copied active sub-spec rules |
+| Workstream `subspec.md` | **Normative WHAT:** bounded outcomes, detailed testable requirements, constraints, permissions, dependencies, task IDs and classifications, lifecycle/approval gates, acceptance oracles and scope exclusions | Proposed code/DTO/SQL shapes, files-to-create instructions, step-by-step algorithms, test fixtures or implementation sequencing |
+| `task_impl_plan_<nn>_<slug>.md` | **Advisory HOW:** files and modules to inspect/create/change, API/DTO/SQL sketches, data flow, algorithm, dependency integration, failure handling, test names/fixtures and execution/evidence collection procedure | Independent requirements, duplicated acceptance criteria/status, new permissions or policy, invented quality gates, repeated normative verification rules |
+
+The `subspec.md` task section is the sole authority for the task's identity,
+acceptance and authorization. A plan **links to that section** and may cite its
+requirement/oracle IDs for test traceability, but must not redefine or paraphrase
+normative rules as a second specification. Only the permitted `type`, `area`,
+`runType` classification is repeated in task-plan front matter because the
+validator explicitly compares it with the normative task. Code examples and
+proposed structures in plans remain technical options until accepted through
+the normal source-contract process.
+
+When review finds a requirement, limitation, permission rule, acceptance gate
+or product decision stated only in a plan, **move it to the owning sub-spec**
+before implementing it. When an umbrella section repeats workstream-specific
+details, retain the broad product direction there and link to the sub-spec.
+If two documents conflict, preserve the normative source, flag the discrepancy
+and obtain explicit developer approval for any semantic change; editorial
+refactoring must not silently change approved scope, statuses or acceptance.
+
+Keep dated capability probes, implementation status, local check outputs and
+historical decisions in separate **non-normative evidence reports** or the
+decision archive, linked from the applicable plan. Evidence documents may
+report observation, but cannot authorize implementation or establish acceptance.
 
 ## Task classification and document metadata
 

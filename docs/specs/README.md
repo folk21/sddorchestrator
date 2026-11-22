@@ -47,6 +47,10 @@ and acceptance tests. In particular, the present `DEVELOP` test-deferral rule
 continues to apply. Existing T01-T06 code and local Git history are preserved;
 there is no automatic switch to agent mode, Codex model entitlement or push.
 
+## Implementation evidence (non-normative)
+
+[Observed feasibility and partial implementation notes](active/task-execution-loop/implementation_evidence.md) record historical module status and source-inspected tool behavior; [T11 acceptance evidence](active/task-execution-loop/acceptance_evidence.md) records test results and remaining gates. Neither document defines requirements or grants authorization.
+
 ## History and archive
 
 [`archive/engineering-history.md`](archive/engineering-history.md) records important dated design decisions; Git records exact file history. No superseded draft snapshot is created by default. After explicit developer acceptance, retired workstream documentation may move together under `archive/workstreams/<scope-name>/`; the task/plan pairs remain flat.

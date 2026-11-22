@@ -372,9 +372,9 @@ Turn a validated `ChangeSet` into exactly one safe incremental archive accepted 
 
 #### Normative constraints
 
-- Use one target-repository root and one `params.json`, exact ZIP basename, verified branch/provenance and final SHA-256.
-- Never package unchanged files, secrets, symlinks, runtime directories or placeholder deletions.
-- Preserve registry ordering only when complete local history is verified.
+- Use one target-repository root with regular-file ZIP members for complete added/modified files; never package unchanged files, secrets, symlinks, runtime directories or deletion placeholders.
+- The reserved `.apatch/params.json` uses schema version 1 and contains `repository`, `feature_branch`, exact `patch_file` basename and full `commit_message`. Optional `base_commit` requires verified Git identity; optional `delete_paths` names only verified tracked regular-file removals or moves. Never include the ZIP's own final `patch_sha256` inside it.
+- Verify safe paths, exact file bytes, the archive's final external SHA-256 and registry ordering. Include `created_patches.txt` only with a completely verified creation history; never invent or reset the local registry.
 
 #### Non-goals
 

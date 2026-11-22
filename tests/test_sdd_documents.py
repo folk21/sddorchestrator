@@ -57,16 +57,24 @@ class SddDocumentTests(TestCase):
         self.assertIn("`UPD_DOCS` | `DOCS` | `DEVELOP`", body)
         self.assertIn("`GEN_TESTS` | `E2E_TESTS` | `ACCEPT`", body)
 
-    def test_develop_tasks_defer_check_execution(self) -> None:
+    def test_develop_verification_policy_is_normative_not_duplicated(self) -> None:
         plans = sorted(SCOPE.glob("task_impl_plan_*.md"))
-        for plan in plans[:-1]:
-            self.assertIn("## Deferred execution rule", plan.read_text(encoding="utf-8"))
+        normative = (SCOPE / "subspec.md").read_text(encoding="utf-8")
+        self.assertIn("**Intermediate tasks (`DEVELOP`):**", normative)
+        self.assertIn("**Final acceptance task:**", normative)
+        self.assertIn("canonical `CHK`", normative)
+        for plan in plans:
+            text = plan.read_text(encoding="utf-8")
+            self.assertNotIn("## Deferred execution rule", text)
+            self.assertNotIn("- **Status:**", text)
+            self.assertNotIn("- **Acceptance IDs:**", text)
         last = plans[-1].read_text(encoding="utf-8")
         self.assertIn("sh ./run-tests.sh", last)
         self.assertIn("apatch CHK", last)
-        spec_text = (SPEC / "AGENTS.md").read_text(encoding="utf-8")
-        self.assertIn("followup=true", spec_text)
-        self.assertIn("final clean feature HEAD", spec_text)
+        guidance = (SPEC / "AGENTS.md").read_text(encoding="utf-8")
+        self.assertIn("## Specification layers: WHAT versus HOW", guidance)
+        self.assertIn("followup=true", guidance)
+        self.assertIn("final clean feature HEAD", guidance)
 
     def test_obsolete_folders_may_remain_empty(self) -> None:
         obsolete = (
