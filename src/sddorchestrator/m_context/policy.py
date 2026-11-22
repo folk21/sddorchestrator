@@ -72,7 +72,7 @@ _SECRET_NAMES = frozenset(
 _SECRET_SUFFIXES = frozenset({".pem", ".p12", ".pfx", ".key", ".crt", ".der"})
 
 
-def _relative(value: str) -> Path:
+def relative_path(value: object) -> Path:
     """Accept only canonical, non-protected repository-relative paths."""
     if not isinstance(value, str) or not value or "\\" in value:
         raise ContextError("UNSAFE_PATH")
@@ -94,8 +94,8 @@ def _relative(value: str) -> Path:
     return path
 
 
-def _safe_resolve(root: Path, name: str) -> Path:
-    relative = _relative(name)
+def safe_resolve(root: Path, name: str) -> Path:
+    relative = relative_path(name)
     candidate = root
     for part in relative.parts:
         candidate = candidate / part
@@ -106,8 +106,8 @@ def _safe_resolve(root: Path, name: str) -> Path:
     return candidate
 
 
-def _read(root: Path, name: str, max_bytes: int) -> str:
-    path = _safe_resolve(root, name)
+def read_source(root: Path, name: str, max_bytes: int) -> str:
+    path = safe_resolve(root, name)
     try:
         flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
         with os.fdopen(os.open(path, flags), "rb") as stream:
@@ -126,8 +126,8 @@ def _read(root: Path, name: str, max_bytes: int) -> str:
         raise ContextError("SOURCE_UNAVAILABLE") from exc
 
 
-def _module_files(root: Path, module: str) -> tuple[str, ...]:
-    directory = _safe_resolve(root, module)
+def module_files(root: Path, module: str) -> tuple[str, ...]:
+    directory = safe_resolve(root, module)
     if not directory.is_dir():
         raise ContextError("OWNER_UNAVAILABLE")
     files: list[str] = []
@@ -148,7 +148,7 @@ def _module_files(root: Path, module: str) -> tuple[str, ...]:
             if member.name.startswith("."):
                 continue
             name = member.relative_to(root).as_posix()
-            _relative(name)
+            relative_path(name)
             if member.is_symlink():
                 raise ContextError("SYMLINK_DENIED")
             if member.is_dir():

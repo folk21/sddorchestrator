@@ -67,7 +67,7 @@ class SubprocessApatchTransport:
         if timeout_seconds <= 0 or not 1024 <= max_output_bytes <= 131072:
             raise ApatchError("TRANSPORT_LIMIT_INVALID")
         process: subprocess.Popen[bytes] | None = None
-        captured = [bytearray(), bytearray()]
+        captured: list[bytearray] = [bytearray(), bytearray()]
         timed_out = False
         exceeded = False
         try:
@@ -99,7 +99,10 @@ class SubprocessApatchTransport:
                         if total > max_output_bytes:
                             exceeded = True
                             break
-                        captured[key.data].extend(chunk)
+                        channel: object = key.data
+                        if not isinstance(channel, int) or channel not in (0, 1):
+                            raise ApatchError("TRANSPORT_CHANNEL_INVALID")
+                        captured[channel].extend(chunk)
                     if exceeded:
                         break
             if not timed_out and not exceeded:

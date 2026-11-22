@@ -7,7 +7,7 @@ import os
 import re
 import subprocess
 from pathlib import Path
-from typing import Any
+from typing import Protocol, cast
 
 import jsonschema
 import yaml
@@ -71,22 +71,29 @@ def _file(root: Path, name: str, limit: int) -> tuple[Path, str]:
         raise TaskSelectionError("SOURCE_UNAVAILABLE") from exc
 
 
+class _SchemaChecker(Protocol):
+    def validate(self, instance: object) -> None: ...
+
+
 def _markdown(text: str, kind: str) -> tuple[dict[str, str], str]:
     """Validate role-specific metadata without inferring task authorization."""
     if not text.startswith("---\n") or "\n---\n" not in text:
         raise TaskSelectionError("DOCUMENT_INVALID")
     header, body = text[4:].split("\n---\n", 1)
     try:
-        metadata = yaml.safe_load(header)
+        raw_metadata: object = yaml.safe_load(header)
     except yaml.YAMLError as exc:
         raise TaskSelectionError("DOCUMENT_INVALID") from exc
+    if not isinstance(raw_metadata, dict):
+        raise TaskSelectionError("DOCUMENT_INVALID")
+    fields = cast(dict[object, object], raw_metadata)
     keys = _PLAN_METADATA_KEYS if kind == "task_plan" else _METADATA_KEYS
-    if (
-        not isinstance(metadata, dict)
-        or set(metadata) != keys
-        or not all(isinstance(value, str) and value.strip() for value in metadata.values())
+    if frozenset(fields) != keys or not all(
+        isinstance(key, str) and isinstance(value, str) and value.strip()
+        for key, value in fields.items()
     ):
         raise TaskSelectionError("DOCUMENT_INVALID")
+    metadata = {cast(str, key): cast(str, value) for key, value in fields.items()}
     if kind == "task_plan":
         if (
             metadata["type"],
@@ -241,10 +248,14 @@ class TaskSelector:
         _, state_raw = _file(root, "docs/specs/STATE.json", _STATE_LIMIT)
         _, schema_raw = _file(root, "docs/specs/state.schema.json", _STATE_LIMIT)
         try:
-            state = json.loads(state_raw)
-            schema = json.loads(schema_raw)
+            state: object = json.loads(state_raw)
+            raw_schema: object = json.loads(schema_raw)
+            if not isinstance(raw_schema, dict):
+                raise TaskSelectionError("STATE_INVALID")
+            schema = cast(dict[str, object], raw_schema)
             jsonschema.Draft202012Validator.check_schema(schema)
-            jsonschema.Draft202012Validator(schema).validate(state)
+            validator = cast(_SchemaChecker, jsonschema.Draft202012Validator(schema))
+            validator.validate(state)
         except (
             json.JSONDecodeError,
             jsonschema.ValidationError,
@@ -252,18 +263,32 @@ class TaskSelector:
             TypeError,
         ) as exc:
             raise TaskSelectionError("STATE_INVALID") from exc
-        selected_id: Any = state.get("selectedTaskId")
+        if not isinstance(state, dict):
+            raise TaskSelectionError("STATE_INVALID")
+        selected_state = cast(dict[str, object], state)
+        selected_id = selected_state.get("selectedTaskId")
         if not isinstance(selected_id, str) or _TASK_ID.fullmatch(selected_id) is None:
             raise TaskSelectionError("TASK_NOT_SELECTED")
-        workstreams = [
-            item for item in state["workstreams"] if item["id"] == state["selectedWorkstreamId"]
-        ]
+        raw_workstreams = selected_state.get("workstreams")
+        if not isinstance(raw_workstreams, list):
+            raise TaskSelectionError("STATE_INVALID")
+        workstreams: list[dict[str, object]] = []
+        for raw_item in cast(list[object], raw_workstreams):
+            if not isinstance(raw_item, dict):
+                raise TaskSelectionError("STATE_INVALID")
+            item = cast(dict[str, object], raw_item)
+            if item.get("id") == selected_state.get("selectedWorkstreamId"):
+                workstreams.append(item)
         if len(workstreams) != 1:
             raise TaskSelectionError("WORKSTREAM_AMBIGUOUS")
         workstream = workstreams[0]
-        if workstream["stageId"] != "MVP-01":
+        if workstream.get("stageId") != "MVP-01":
             raise TaskSelectionError("WORKSTREAM_INVALID")
-        spec_path, subspec_text = _file(root, workstream["specPath"], _SPEC_LIMIT)
+        spec_name = workstream.get("specPath")
+        workstream_id = workstream.get("id")
+        if not isinstance(spec_name, str) or not isinstance(workstream_id, str):
+            raise TaskSelectionError("WORKSTREAM_INVALID")
+        spec_path, subspec_text = _file(root, spec_name, _SPEC_LIMIT)
         _, spec_body = _markdown(subspec_text, "Specification")
         if "- **Requirements approval:** APPROVED" not in spec_body:
             raise TaskSelectionError("REQUIREMENTS_UNAPPROVED")
@@ -283,10 +308,10 @@ class TaskSelector:
         referenced = re.findall(r"\(subspec\.md#(mvp01-t[0-9]{2})\)", plan_text)
         if referenced != [selected_id.lower()]:
             raise TaskSelectionError("PLAN_INVALID")
-        decision = self._authorization.assess(workstream["id"], selected_id)
+        decision = self._authorization.assess(workstream_id, selected_id)
         if (
             decision is None
-            or decision.workstream_id != workstream["id"]
+            or decision.workstream_id != workstream_id
             or decision.task_id != selected_id
             or not decision.requirements_approved
             or not decision.implementation_authorized
@@ -301,7 +326,7 @@ class TaskSelector:
             raise TaskSelectionError("GIT_DRIFT")
         return SelectedTask(
             task_id=selected_id,
-            workstream_id=workstream["id"],
+            workstream_id=workstream_id,
             base_commit=before.head,
             branch=before.branch,
             subspec_path=spec_path,

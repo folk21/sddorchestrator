@@ -8,6 +8,7 @@ import json
 import re
 import zipfile
 from pathlib import Path
+from typing import cast
 
 from sddorchestrator.m_apatch.api import (
     ApatchError,
@@ -106,10 +107,14 @@ class LocalApatchClient:
                     or archive.testzip() is not None
                 ):
                     raise ApatchError("HANDOFF_CORRUPT")
-                metadata = json.loads(archive.read("sddorchestrator/.apatch/params.json"))
+                raw_metadata: object = json.loads(
+                    archive.read("sddorchestrator/.apatch/params.json")
+                )
+                if not isinstance(raw_metadata, dict):
+                    raise ApatchError("HANDOFF_INVALID")
+                metadata = cast(dict[str, object], raw_metadata)
                 if (
-                    not isinstance(metadata, dict)
-                    or metadata.get("schema_version") != 1
+                    metadata.get("schema_version") != 1
                     or metadata.get("repository") != "sddorchestrator"
                     or metadata.get("feature_branch") != handoff.feature_branch
                     or metadata.get("patch_file") != name

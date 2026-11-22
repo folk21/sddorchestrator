@@ -6,7 +6,7 @@ import hashlib
 import json
 import re
 from pathlib import Path
-from typing import Any
+from typing import cast
 
 from sddorchestrator.m_changes.api import (
     ChangeAction,
@@ -18,10 +18,10 @@ from sddorchestrator.m_changes.api import (
 )
 from sddorchestrator.m_changes.apply import replace_once
 from sddorchestrator.m_changes.source import (
-    _TRACKED_MODES,
-    _candidate,
-    _path,
-    _read_existing,
+    TRACKED_MODES,
+    candidate_path,
+    read_existing,
+    validate_path,
 )
 from sddorchestrator.m_context.api import ContextBundle
 from sddorchestrator.m_models.api import ModelReply, ReplyKind
@@ -31,8 +31,8 @@ _SHA = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})\Z")
 _DIGEST = re.compile(r"[0-9a-f]{64}\Z")
 
 
-def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
-    result: dict[str, Any] = {}
+def _unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    result: dict[str, object] = {}
     for key, value in pairs:
         if key in result:
             raise ChangeValidationError("DUPLICATE_JSON_KEY")
@@ -114,16 +114,19 @@ class ChangeSetValidator:
         if not raw or len(raw) > self._limits.max_payload_bytes:
             raise ChangeValidationError("PAYLOAD_TOO_LARGE")
         try:
-            payload = json.loads(reply.payload, object_pairs_hook=_unique_object)
+            payload: object = json.loads(reply.payload, object_pairs_hook=_unique_object)
         except json.JSONDecodeError as exc:
             raise ChangeValidationError("INVALID_JSON") from exc
-        if not isinstance(payload, dict) or set(payload) != {"changes"}:
+        if not isinstance(payload, dict):
             raise ChangeValidationError("INVALID_SCHEMA")
-        operations = payload["changes"]
-        if (
-            not isinstance(operations, list)
-            or not 1 <= len(operations) <= self._limits.max_operations
-        ):
+        document = cast(dict[str, object], payload)
+        if set(document) != {"changes"}:
+            raise ChangeValidationError("INVALID_SCHEMA")
+        raw_operations = document["changes"]
+        if not isinstance(raw_operations, list):
+            raise ChangeValidationError("INVALID_SCHEMA")
+        operations = cast(list[object], raw_operations)
+        if not 1 <= len(operations) <= self._limits.max_operations:
             raise ChangeValidationError("INVALID_SCHEMA")
         allowed = set(context.change_paths)
         if not allowed:
@@ -131,7 +134,7 @@ class ChangeSetValidator:
         if len(allowed) != len(context.change_paths):
             raise ChangeValidationError("CHANGE_SCOPE_INVALID")
         for name in allowed:
-            _path(name, context.area)
+            validate_path(name, context.area)
 
         claimed: set[str] = set()
         changes: list[FileChange] = []
@@ -140,23 +143,26 @@ class ChangeSetValidator:
         added_paths: list[str] = []
 
         def register(name: object) -> tuple[str, Path, str | None]:
-            path = _path(name, context.area)
+            path = validate_path(name, context.area)
             if path not in allowed:
                 raise ChangeValidationError("CHANGE_SCOPE_DENIED")
             folded = path.casefold()
             if folded in claimed:
                 raise ChangeValidationError("DUPLICATE_OR_COLLIDING_PATH")
             claimed.add(folded)
-            target = _candidate(root, path)
+            target = candidate_path(root, path)
             mode = self._index.file_mode(root, path)
-            if mode is not None and mode not in _TRACKED_MODES:
+            if mode is not None and mode not in TRACKED_MODES:
                 raise ChangeValidationError("INDEX_FILE_TYPE_DENIED")
             return path, target, mode
 
-        for operation in operations:
-            if not isinstance(operation, dict) or not isinstance(operation.get("action"), str):
+        for raw_operation in operations:
+            if not isinstance(raw_operation, dict):
                 raise ChangeValidationError("INVALID_SCHEMA")
-            action = operation["action"]
+            operation = cast(dict[str, object], raw_operation)
+            action = operation.get("action")
+            if not isinstance(action, str):
+                raise ChangeValidationError("INVALID_SCHEMA")
             if action not in {"add", "modify", "delete", "rename"}:
                 raise ChangeValidationError("INVALID_ACTION")
             if action == "add":
@@ -183,7 +189,7 @@ class ChangeSetValidator:
                 path, target, mode = register(operation["path"])
                 if mode is None:
                     raise ChangeValidationError("NOT_TRACKED")
-                source = _read_existing(target, self._limits.max_file_bytes)
+                source = read_existing(target, self._limits.max_file_bytes)
                 old = _sha(operation["old_sha256"])
                 if hashlib.sha256(source).hexdigest() != old:
                     raise ChangeValidationError("STALE_SOURCE_HASH")
@@ -192,12 +198,11 @@ class ChangeSetValidator:
                     changes.append(_file_change(path, ChangeAction.DELETE, old, None))
                 else:
                     if is_fragment:
-                        if (
-                            type(operation["old_text"]) is not str
-                            or type(operation["new_text"]) is not str
-                        ):
+                        old_text = operation["old_text"]
+                        new_text = operation["new_text"]
+                        if not isinstance(old_text, str) or not isinstance(new_text, str):
                             raise ChangeValidationError("INVALID_REPLACEMENT")
-                        content = replace_once(source, operation["old_text"], operation["new_text"])
+                        content = replace_once(source, old_text, new_text)
                         if len(content) > self._limits.max_file_bytes:
                             raise ChangeValidationError("FILE_TOO_LARGE")
                     else:
@@ -215,7 +220,7 @@ class ChangeSetValidator:
                     raise ChangeValidationError("NOT_TRACKED")
                 if new_mode is not None or target.exists():
                     raise ChangeValidationError("ADD_TARGET_EXISTS")
-                source = _read_existing(source_path, self._limits.max_file_bytes)
+                source = read_existing(source_path, self._limits.max_file_bytes)
                 old = _sha(operation["old_sha256"])
                 if hashlib.sha256(source).hexdigest() != old:
                     raise ChangeValidationError("STALE_SOURCE_HASH")
@@ -235,12 +240,12 @@ class ChangeSetValidator:
             raise ChangeValidationError("FILE_COUNT_EXCEEDED")
         inspect()
         for path, old_digest in source_hashes.items():
-            current = _candidate(root, path)
-            observed = _read_existing(current, self._limits.max_file_bytes)
+            current = candidate_path(root, path)
+            observed = read_existing(current, self._limits.max_file_bytes)
             if hashlib.sha256(observed).hexdigest() != old_digest:
                 raise ChangeValidationError("SOURCE_DRIFT")
         for path in added_paths:
-            target = _candidate(root, path)
+            target = candidate_path(root, path)
             if target.exists() or self._index.file_mode(root, path) is not None:
                 raise ChangeValidationError("ADD_TARGET_EXISTS")
         inspect()

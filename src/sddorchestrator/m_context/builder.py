@@ -7,6 +7,7 @@ import json
 import re
 from dataclasses import replace
 from pathlib import Path
+from typing import cast
 
 import yaml
 
@@ -17,7 +18,12 @@ from sddorchestrator.m_context.api import (
     ContextLimits,
     ContextRequest,
 )
-from sddorchestrator.m_context.policy import _module_files, _read, _relative, _safe_resolve
+from sddorchestrator.m_context.policy import (
+    module_files,
+    read_source,
+    relative_path,
+    safe_resolve,
+)
 from sddorchestrator.m_sdd.api import (
     GitRevisionReaderProtocol,
     GitSnapshot,
@@ -34,20 +40,27 @@ def _feature_files(
 ) -> tuple[tuple[str, ...], tuple[str, ...]]:
     """Use only declared implementation owners, never empty planned placeholders."""
     reference = "docs/specs/feature-cross-ref.yaml"
-    source = _safe_resolve(root, reference)
+    source = safe_resolve(root, reference)
     if not source.is_file():
         return (), ()
     try:
-        document = yaml.safe_load(_read(root, reference, 131072))
+        document: object = yaml.safe_load(read_source(root, reference, 131072))
     except yaml.YAMLError as exc:
         raise ContextError("FEATURE_INDEX_INVALID") from exc
-    if not isinstance(document, dict) or not isinstance(document.get("features"), list):
+    if not isinstance(document, dict):
+        raise ContextError("FEATURE_INDEX_INVALID")
+    index = cast(dict[str, object], document)
+    raw_features = index.get("features")
+    if not isinstance(raw_features, list):
         raise ContextError("FEATURE_INDEX_INVALID")
     matching: dict[str, dict[str, object]] = {}
-    for item in document["features"]:
-        if not isinstance(item, dict) or not isinstance(item.get("feature_id"), str):
+    for raw_item in cast(list[object], raw_features):
+        if not isinstance(raw_item, dict):
             raise ContextError("FEATURE_INDEX_INVALID")
-        feature = item["feature_id"]
+        item = cast(dict[str, object], raw_item)
+        feature = item.get("feature_id")
+        if not isinstance(feature, str):
+            raise ContextError("FEATURE_INDEX_INVALID")
         if feature in feature_ids:
             if feature in matching:
                 raise ContextError("FEATURE_INDEX_INVALID")
@@ -59,11 +72,13 @@ def _feature_files(
             raise ContextError("FEATURE_UNMAPPED")
         item = matching[feature]
         for key, target in (("owners", owners), ("test_files", tests)):
-            values = item.get(key)
-            if not isinstance(values, list) or any(not isinstance(x, str) for x in values):
+            raw_values = item.get(key)
+            if not isinstance(raw_values, list):
                 raise ContextError("FEATURE_INDEX_INVALID")
-            for value in values:
-                _relative(value)
+            for value in cast(list[object], raw_values):
+                if not isinstance(value, str):
+                    raise ContextError("FEATURE_INDEX_INVALID")
+                relative_path(value)
                 target.add(value)
     return tuple(sorted(owners)), tuple(sorted(tests))
 
@@ -73,7 +88,7 @@ def _owner_roots(
 ) -> tuple[str, ...]:
     roots = set(explicit)
     for name in features:
-        path = _relative(name)
+        path = relative_path(name)
         if area == "CODE":
             if path.parts[0] not in _SOURCE_ROOTS or len(path.parts) < 3:
                 raise ContextError("AREA_SCOPE_DENIED")
@@ -96,7 +111,7 @@ def _task_source_name(root: Path, supplied_root: Path, selected_path: Path) -> s
             name = selected_path.relative_to(base).as_posix()
         except ValueError:
             continue
-        candidate = _safe_resolve(root, name)
+        candidate = safe_resolve(root, name)
         if candidate.resolve(strict=False) != selected_path.resolve(strict=False):
             raise ContextError("TASK_SCOPE_INVALID")
         return name
@@ -149,8 +164,8 @@ class ContextBuilder:
         supplied_root = repository.expanduser().absolute()
         spec_name = _task_source_name(root, supplied_root, task.subspec_path)
         plan_name = _task_source_name(root, supplied_root, task.plan_path)
-        spec_text = _read(root, spec_name, self._limits.max_file_bytes)
-        plan_text = _read(root, plan_name, self._limits.max_file_bytes)
+        spec_text = read_source(root, spec_name, self._limits.max_file_bytes)
+        plan_text = read_source(root, plan_name, self._limits.max_file_bytes)
         if (
             task.task_section not in spec_text
             or spec_text.count(task.task_section) != 1
@@ -161,13 +176,15 @@ class ContextBuilder:
         entries: dict[str, ContextFile] = {}
 
         def include(path: str, reason: str, content: str | None = None) -> None:
-            _relative(path.split("#", 1)[0])
+            relative_path(path.split("#", 1)[0])
             if path in entries:
                 return
             if len(entries) >= self._limits.max_files:
                 raise ContextError("FILE_COUNT_EXCEEDED")
             text = (
-                content if content is not None else _read(root, path, self._limits.max_file_bytes)
+                content
+                if content is not None
+                else read_source(root, path, self._limits.max_file_bytes)
             )
             if len(text.encode("utf-8")) > self._limits.max_file_bytes:
                 raise ContextError("FILE_BUDGET_EXCEEDED")
@@ -201,7 +218,7 @@ class ContextBuilder:
 
         dependency_roots = tuple(sorted(set(request.dependency_modules)))
         for item in dependency_roots:
-            path = _relative(item)
+            path = relative_path(item)
             if path.parts[0] not in _SOURCE_ROOTS:
                 raise ContextError("DEPENDENCY_SCOPE_DENIED")
             if item in owners:
@@ -215,20 +232,20 @@ class ContextBuilder:
             for parent in (folder, *folder.parents):
                 if str(parent) != ".":
                     candidate = (parent / "AGENTS.md").as_posix()
-                    if _safe_resolve(root, candidate).is_file():
+                    if safe_resolve(root, candidate).is_file():
                         rules.add(candidate)
         for name in sorted(rules):
             include(name, "repository-rules")
 
         owner_files: set[str] = set()
         for name in owners:
-            path = _relative(name)
+            path = relative_path(name)
             if task.area == "CODE":
                 if path.parts[0] not in _SOURCE_ROOTS or len(path.parts) < (
                     3 if path.parts[0] == "src" else 2
                 ):
                     raise ContextError("AREA_SCOPE_DENIED")
-                owner_files.update(_module_files(root, name))
+                owner_files.update(module_files(root, name))
             elif task.area == "DOCS":
                 if not (path.parts[0] == "docs" or name == "README.md"):
                     raise ContextError("AREA_SCOPE_DENIED")
@@ -238,8 +255,8 @@ class ContextBuilder:
             else:
                 if path.parts[0] != "tests":
                     raise ContextError("AREA_SCOPE_DENIED")
-                if _safe_resolve(root, name).is_dir():
-                    owner_files.update(_module_files(root, name))
+                if safe_resolve(root, name).is_dir():
+                    owner_files.update(module_files(root, name))
                 else:
                     owner_files.add(name)
         for name in sorted(owner_files):
@@ -251,7 +268,7 @@ class ContextBuilder:
         if task.area == "CODE":
             tests.update(tests_from_features)
         for name in sorted(tests):
-            path = _relative(name)
+            path = relative_path(name)
             if path.parts[0] != "tests" or path.suffix != ".py":
                 raise ContextError("TEST_SCOPE_DENIED")
             include(name, "focused-test")
@@ -261,7 +278,7 @@ class ContextBuilder:
                 include(f"{module}/{public_name}", "dependency-public-contract")
 
         for name in sorted(set(request.extra_read_paths)):
-            path = _relative(name)
+            path = relative_path(name)
             if path.parts[0] == "tests" and path.suffix == ".py":
                 include(name, "approved-extra-test")
             elif path.parts[0] in _SOURCE_ROOTS and path.name in {"api.py", "contract.md"}:
@@ -271,7 +288,7 @@ class ContextBuilder:
 
         change_paths = tuple(sorted(set(request.change_paths)))
         for name in change_paths:
-            path = _relative(name)
+            path = relative_path(name)
             if task.area == "CODE":
                 if name not in tests and not any(
                     path.is_relative_to(Path(module)) for module in owners
@@ -293,7 +310,7 @@ class ContextBuilder:
             if "#" in name:
                 continue
             fresh = hashlib.sha256(
-                _read(root, name, self._limits.max_file_bytes).encode("utf-8")
+                read_source(root, name, self._limits.max_file_bytes).encode("utf-8")
             ).hexdigest()
             if fresh != entry.sha256:
                 raise ContextError("SOURCE_DRIFT")

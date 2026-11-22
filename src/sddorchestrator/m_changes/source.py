@@ -11,7 +11,7 @@ from pathlib import Path
 from sddorchestrator.m_changes.api import ChangeValidationError
 
 _SHA = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})\Z")
-_TRACKED_MODES = frozenset({"100644", "100755"})
+TRACKED_MODES = frozenset({"100644", "100755"})
 _DENIED_EXACT_PATHS = frozenset(
     {
         "docs/specs/STATE.json",
@@ -84,7 +84,7 @@ _DENIED_NAMES = frozenset(
 _DENIED_SUFFIXES = frozenset({".pem", ".p12", ".pfx", ".key", ".crt", ".der"})
 
 
-def _path(value: object, area: str) -> str:
+def validate_path(value: object, area: str) -> str:
     """Validate a canonical relative file path and its task-owned area."""
     if type(value) is not str or not value or "\\" in value or "\x00" in value:
         raise ChangeValidationError("UNSAFE_PATH")
@@ -122,7 +122,7 @@ def _path(value: object, area: str) -> str:
     return value
 
 
-def _candidate(root: Path, name: str) -> Path:
+def candidate_path(root: Path, name: str) -> Path:
     """Reject symlinked ancestors, symlink leaves and special file types."""
     current = root
     for part in name.split("/"):
@@ -144,7 +144,7 @@ def _candidate(root: Path, name: str) -> Path:
     return current
 
 
-def _read_existing(path: Path, limit: int) -> bytes:
+def read_existing(path: Path, limit: int) -> bytes:
     try:
         with os.fdopen(os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)), "rb") as stream:
             before = os.fstat(stream.fileno())

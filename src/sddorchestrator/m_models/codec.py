@@ -6,7 +6,7 @@ import json
 import re
 from dataclasses import dataclass
 from enum import Enum
-from typing import Any
+from typing import cast
 
 from sddorchestrator.m_models.api import (
     ModelProtocolError,
@@ -42,9 +42,9 @@ class TransportCapture:
     usage: TokenUsage = TokenUsage()
 
 
-def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+def _unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
     """Reject duplicate keys instead of silently accepting the last value."""
-    value: dict[str, Any] = {}
+    value: dict[str, object] = {}
     for key, item in pairs:
         if key in value:
             raise ModelProtocolError("DUPLICATE_JSON_KEY")
@@ -59,12 +59,17 @@ def decode_model_reply(data: bytes, *, expected_base: str, max_bytes: int = 6553
     if max_bytes < 1 or not data or len(data) > max_bytes:
         raise ModelProtocolError("OUTPUT_SIZE_INVALID")
     try:
-        document = json.loads(data.decode("utf-8"), object_pairs_hook=_unique_object)
+        parsed: object = json.loads(data.decode("utf-8"), object_pairs_hook=_unique_object)
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ModelProtocolError("INVALID_MODEL_JSON") from exc
-    if not isinstance(document, dict) or set(document) != _REPLY_KEYS:
+    if not isinstance(parsed, dict):
         raise ModelProtocolError("INVALID_REPLY_SCHEMA")
-    kind, payload, base_commit = (document["kind"], document["payload"], document["base_commit"])
+    document = cast(dict[str, object], parsed)
+    if frozenset(document) != _REPLY_KEYS:
+        raise ModelProtocolError("INVALID_REPLY_SCHEMA")
+    kind = document["kind"]
+    payload = document["payload"]
+    base_commit = document["base_commit"]
     if not isinstance(kind, str) or kind not in ReplyKind._value2member_map_:
         raise ModelProtocolError("INVALID_REPLY_KIND")
     if not isinstance(payload, str) or not payload.strip() or "\x00" in payload:
@@ -76,24 +81,54 @@ def decode_model_reply(data: bytes, *, expected_base: str, max_bytes: int = 6553
     return ModelReply(ReplyKind(kind), payload, base_commit)
 
 
+def _non_negative_count(value: object) -> int | None:
+    if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+        return None
+    return value
+
+
 def reported_usage(event: object) -> TokenUsage:
     """Parse explicit Codex turn usage when present; missing counts remain unknown."""
-    if not isinstance(event, dict) or event.get("type") != "turn.completed":
+    if not isinstance(event, dict):
         return TokenUsage()
-    usage = event.get("usage")
-    if not isinstance(usage, dict):
+    record = cast(dict[str, object], event)
+    if record.get("type") != "turn.completed":
         return TokenUsage()
-    required = ("input_tokens", "output_tokens")
-    if any(type(usage.get(key)) is not int or usage[key] < 0 for key in required):
+    raw_usage = record.get("usage")
+    if not isinstance(raw_usage, dict):
         return TokenUsage()
-    cached = usage.get("cached_input_tokens")
-    if cached is not None and (type(cached) is not int or cached < 0):
+    usage = cast(dict[str, object], raw_usage)
+    input_count = _non_negative_count(usage.get("input_tokens"))
+    output_count = _non_negative_count(usage.get("output_tokens"))
+    if input_count is None or output_count is None:
+        return TokenUsage()
+    raw_cached = usage.get("cached_input_tokens")
+    cached_count = None if raw_cached is None else _non_negative_count(raw_cached)
+    if raw_cached is not None and cached_count is None:
         return TokenUsage()
     return TokenUsage(
-        input_tokens=usage["input_tokens"],
-        output_tokens=usage["output_tokens"],
-        cached_input_tokens=cached,
+        input_tokens=input_count,
+        output_tokens=output_count,
+        cached_input_tokens=cached_count,
         source="reported",
+    )
+
+
+def _capture_result(
+    capture: TransportCapture,
+    status: RunStatus,
+    *,
+    reply: ModelReply | None = None,
+    error_code: str | None = None,
+) -> ModelResult:
+    return ModelResult(
+        status=status,
+        provider=capture.provider,
+        model=capture.model,
+        reply=reply,
+        usage=capture.usage,
+        version=capture.version,
+        error_code=error_code,
     )
 
 
@@ -101,23 +136,17 @@ def decode_capture(
     capture: TransportCapture, *, expected_base: str, max_output_bytes: int
 ) -> ModelResult:
     """Classify a captured provider result without claiming any tool isolation."""
-    base = dict(
-        provider=capture.provider,
-        model=capture.model,
-        version=capture.version,
-        usage=capture.usage,
-    )
     if capture.status == TransportStatus.TIMED_OUT:
-        return ModelResult(RunStatus.TIMED_OUT, error_code="MODEL_TIMEOUT", **base)
+        return _capture_result(capture, RunStatus.TIMED_OUT, error_code="MODEL_TIMEOUT")
     if capture.status == TransportStatus.CANCELLED:
-        return ModelResult(RunStatus.CANCELLED, error_code="MODEL_CANCELLED", **base)
+        return _capture_result(capture, RunStatus.CANCELLED, error_code="MODEL_CANCELLED")
     if capture.status != TransportStatus.EXITED or capture.exit_code != 0:
-        return ModelResult(RunStatus.FAILED, error_code="MODEL_PROCESS_FAILED", **base)
+        return _capture_result(capture, RunStatus.FAILED, error_code="MODEL_PROCESS_FAILED")
     try:
         reply = decode_model_reply(
             capture.stdout, expected_base=expected_base, max_bytes=max_output_bytes
         )
     except ModelProtocolError as exc:
-        return ModelResult(RunStatus.FAILED, error_code=exc.code, **base)
+        return _capture_result(capture, RunStatus.FAILED, error_code=exc.code)
     status = RunStatus.BLOCKED if reply.kind == ReplyKind.BLOCKED else RunStatus.COMPLETED
-    return ModelResult(status, reply=reply, **base)
+    return _capture_result(capture, status, reply=reply)
