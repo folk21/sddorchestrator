@@ -208,7 +208,7 @@ class LocalGitRevisionReader:
             return result.stdout.strip()
 
         checkout = Path(read("rev-parse", "--show-toplevel")).resolve()
-        if checkout != repository:
+        if checkout != repository.expanduser().resolve():
             raise TaskSelectionError("GIT_SCOPE_MISMATCH")
         head = read("rev-parse", "--verify", "HEAD")
         branch = read("symbolic-ref", "--quiet", "--short", "HEAD")

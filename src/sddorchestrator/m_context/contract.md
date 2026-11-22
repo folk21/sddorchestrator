@@ -40,8 +40,11 @@ CODE tests), never derived from readable dependency code.
 
 ## Integrity and budget
 
-Every path is repository-relative, canonical, regular, text-only and
-non-symlinked. The builder rejects protected directories, credential-like
+Every included file is repository-relative, canonical, regular, text-only
+and non-symlinked. Task source paths may use an OS-level alias of an ancestor
+of the checkout (for example macOS `/var` and `/private/var`); scope is checked
+against the supplied and resolved checkout roots without accepting symlinks
+inside the repository. The builder rejects protected directories, credential-like
 filenames, binary data, oversized files, missing dependency contracts,
 inconsistent task source, Git drift, too many files and a cumulative UTF-8
 snapshot budget overflow with stable `ContextError.code` values. It does not

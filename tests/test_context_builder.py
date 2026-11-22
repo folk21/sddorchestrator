@@ -83,6 +83,30 @@ class ContextBuilderTests(TestCase):
         request = ContextRequest(task=task, **kwargs)
         return ContextBuilder(git=StableGit()).build(root, request)
 
+    def test_aliased_parent_preserves_selected_task_scope(self) -> None:
+        with TemporaryDirectory() as temporary:
+            parent = Path(temporary) / "real"
+            parent.mkdir()
+            alias = Path(temporary) / "alias"
+            alias.symlink_to(parent, target_is_directory=True)
+            root = alias / "repo"
+            root.mkdir()
+            task = make_fixture(root)
+            bundle = self._build(root, task)
+            self.assertIn(_SPEC + "#MVP01-T03", {item.path for item in bundle.files})
+
+    def test_symlinked_task_source_is_rejected(self) -> None:
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary) / "repo"
+            root.mkdir()
+            task = make_fixture(root)
+            link = root / "docs/specs/active/linked"
+            link.symlink_to(root / "docs/specs/active/example", target_is_directory=True)
+            modified = replace(task, subspec_path=link / "subspec.md")
+            with self.assertRaises(ContextError) as rejected:
+                self._build(root, modified)
+            self.assertEqual("SYMLINK_DENIED", rejected.exception.code)
+
     def test_selected_task_section_and_owning_module_only(self) -> None:
         with TemporaryDirectory() as temporary:
             root = Path(temporary) / "repo"

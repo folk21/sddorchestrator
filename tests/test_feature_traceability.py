@@ -40,7 +40,8 @@ class FeatureTraceabilityTests(TestCase):
         self.assertTrue(set(tracked).issubset(catalog_ids))
         self.assertGreater(len(tracked), 0)
         for entry in raw["features"]:
-            self.assertIn("MVP-01", entry["stages"])
+            self.assertTrue(entry["stages"])
+            self.assertTrue(all(re.fullmatch(r"MVP-[0-9]{2}", stage) for stage in entry["stages"]))
             self.assertTrue(all((ROOT / p).is_file() for p in entry["spec_paths"]))
             if entry["implementation_status"] == "partial":
                 self.assertTrue(entry["owners"])

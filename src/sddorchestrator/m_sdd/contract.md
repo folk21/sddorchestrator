@@ -39,7 +39,9 @@ metadata, including strict plan-to-sub-spec classification consistency. It rejec
 files, ambiguous task identifiers, stale Git revisions, dirty worktrees,
 incomplete dependencies, and unauthorized selections. `LocalGitRevisionReader`
 uses bounded read-only Git invocations with optional locks disabled, verifies
-the checkout root and observes HEAD, branch and worktree state. The selector
+the canonical checkout root against the canonical caller path (including
+OS-level aliases of ancestor directories), and observes HEAD, branch and
+worktree state. The selector
 rechecks the Git snapshot after reading files to detect drift.
 
 No operation writes repository files, changes the Git index/branch, executes

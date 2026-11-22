@@ -117,8 +117,10 @@ class SddSelectionTests(TestCase):
             self.assertEqual(("MVP01-T01",), task.dependencies)
             self.assertEqual(("MVP01-R01",), task.requirements)
             self.assertEqual(("SDD.TASK_DISCOVERY",), task.feature_ids)
-            self.assertEqual(root / SPEC_PATH, task.subspec_path)
-            self.assertEqual(root / SPEC_PATH.replace("subspec.md", PLAN_NAME), task.plan_path)
+            self.assertEqual(root.resolve() / SPEC_PATH, task.subspec_path)
+            self.assertEqual(
+                root.resolve() / SPEC_PATH.replace("subspec.md", PLAN_NAME), task.plan_path
+            )
             self.assertNotIn("### MVP01-T01", task.task_section)
             self.assertEqual(2, git.calls)
 
@@ -250,6 +252,35 @@ class SddSelectionTests(TestCase):
             with self.assertRaises(TaskSelectionError) as drift:
                 TaskSelector(StubApprovals(), StubGitReader(drift=True)).select(root)
             self.assertEqual("GIT_DRIFT", drift.exception.code)
+
+    def test_local_git_reader_accepts_aliased_parent_directory(self) -> None:
+        with TemporaryDirectory() as temporary:
+            parent = Path(temporary) / "real"
+            parent.mkdir()
+            root = parent / "repo"
+            root.mkdir()
+            alias_parent = Path(temporary) / "alias"
+            alias_parent.symlink_to(parent, target_is_directory=True)
+            subprocess.run(["git", "init", "-q", str(root)], check=True)
+            (root / "README.md").write_text("fixture\n", encoding="utf-8")
+            subprocess.run(["git", "add", "README.md"], cwd=root, check=True)
+            subprocess.run(
+                [
+                    "git",
+                    "-c",
+                    "user.name=Fixture",
+                    "-c",
+                    "user.email=fixture@example.test",
+                    "commit",
+                    "-qm",
+                    "fixture",
+                ],
+                cwd=root,
+                check=True,
+            )
+            snapshot = LocalGitRevisionReader().inspect(alias_parent / "repo")
+            self.assertTrue(snapshot.clean)
+            self.assertEqual(40, len(snapshot.head))
 
     def test_local_git_reader_rejects_non_repository(self) -> None:
         with TemporaryDirectory() as temporary:

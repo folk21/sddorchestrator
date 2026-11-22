@@ -87,6 +87,22 @@ def _owner_roots(
     return tuple(sorted(roots))
 
 
+def _task_source_name(root: Path, supplied_root: Path, selected_path: Path) -> str:
+    """Resolve repository aliases without accepting symlinks inside the checkout."""
+    if not selected_path.is_absolute():
+        raise ContextError("TASK_SCOPE_INVALID")
+    for base in (supplied_root, root):
+        try:
+            name = selected_path.relative_to(base).as_posix()
+        except ValueError:
+            continue
+        candidate = _safe_resolve(root, name)
+        if candidate.resolve(strict=False) != selected_path.resolve(strict=False):
+            raise ContextError("TASK_SCOPE_INVALID")
+        return name
+    raise ContextError("TASK_SCOPE_INVALID")
+
+
 class ContextBuilder:
     """Read only the selected owner's module, public dependencies and focused tests."""
 
@@ -130,11 +146,9 @@ class ContextBuilder:
         ):
             raise ContextError("EXTRA_CONTEXT_DENIED")
 
-        try:
-            spec_name = task.subspec_path.relative_to(root).as_posix()
-            plan_name = task.plan_path.relative_to(root).as_posix()
-        except ValueError as exc:
-            raise ContextError("TASK_SCOPE_INVALID") from exc
+        supplied_root = repository.expanduser().absolute()
+        spec_name = _task_source_name(root, supplied_root, task.subspec_path)
+        plan_name = _task_source_name(root, supplied_root, task.plan_path)
         spec_text = _read(root, spec_name, self._limits.max_file_bytes)
         plan_text = _read(root, plan_name, self._limits.max_file_bytes)
         if (
@@ -196,7 +210,7 @@ class ContextBuilder:
         rules: set[str] = {"AGENTS.md", "docs/specs/AGENTS.md"}
         source_dirs = {Path(name) for name in owners if "." not in Path(name).name}
         source_dirs.update(Path(name) for name in dependency_roots)
-        source_dirs.add(task.plan_path.parent.relative_to(root))
+        source_dirs.add(Path(plan_name).parent)
         for folder in source_dirs:
             for parent in (folder, *folder.parents):
                 if str(parent) != ".":
