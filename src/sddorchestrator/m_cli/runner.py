@@ -2,19 +2,32 @@
 
 import argparse
 import json
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import asdict
 from pathlib import Path
 
 from sddorchestrator import __version__
+from sddorchestrator.m_context.api import ContextError
 from sddorchestrator.m_logging.api import EventSinkProtocol, LogEvent
+from sddorchestrator.m_orchestration.api import (
+    ContextPreparationProtocol,
+    LoopError,
+    TaskContextScope,
+)
 from sddorchestrator.m_project.api import ProjectInspectorProtocol
+from sddorchestrator.m_sdd.api import TaskSelectionError
 
 
 class CliRunner:
-    def __init__(self, inspector: ProjectInspectorProtocol, events: EventSinkProtocol) -> None:
+    def __init__(
+        self,
+        inspector: ProjectInspectorProtocol,
+        events: EventSinkProtocol,
+        context_factory: Callable[[Path, Path], ContextPreparationProtocol] | None = None,
+    ) -> None:
         self._inspector = inspector
         self._events = events
+        self._context_factory = context_factory
 
     def run(self, argv: Sequence[str] | None = None) -> int:
         parser = argparse.ArgumentParser(prog="sddorchestrator")
@@ -23,7 +36,41 @@ class CliRunner:
         doctor = commands.add_parser("doctor", help="Inspect a local project scaffold")
         doctor.add_argument("root", nargs="?", type=Path, default=Path.cwd())
         doctor.add_argument("--json", action="store_true", dest="json_output")
+        context = commands.add_parser("context", help="Prepare an authorized context snapshot")
+        operations = context.add_subparsers(dest="context_command", required=True)
+        export = operations.add_parser("export", help="Export a bounded manual UTF-8 snapshot")
+        export.add_argument("root", type=Path)
+        export.add_argument("destination", type=Path)
+        export.add_argument("--authorization-file", type=Path, required=True)
+        export.add_argument("--owner", action="append", default=[])
+        export.add_argument("--dependency", action="append", default=[])
+        export.add_argument("--focused-test", action="append", default=[])
+        export.add_argument("--change-path", action="append", default=[])
+        export.add_argument("--no-feature-discovery", action="store_true")
         args = parser.parse_args(argv)
+        if args.command == "context":
+            if self._context_factory is None:
+                print("BLOCKED: CONTEXT_SERVICE_UNAVAILABLE")
+                return 2
+            scope = TaskContextScope(
+                owning_modules=tuple(args.owner),
+                dependency_modules=tuple(args.dependency),
+                focused_tests=tuple(args.focused_test),
+                change_paths=tuple(args.change_path),
+                discover_feature_owners=not args.no_feature_discovery,
+            )
+            try:
+                service = self._context_factory(args.root, args.authorization_file)
+                result = service.export(args.root, scope, args.destination)
+            except (TaskSelectionError, ContextError, LoopError) as exc:
+                self._events.emit(
+                    LogEvent(event="context_export", outcome="blocked", scope="local")
+                )
+                print(f"BLOCKED: {exc.code}")
+                return 2
+            self._events.emit(LogEvent(event="context_export", outcome="ok", scope="local"))
+            print(f"Context exported: {result}")
+            return 0
         if args.command != "doctor":
             parser.error("Unsupported command")
 

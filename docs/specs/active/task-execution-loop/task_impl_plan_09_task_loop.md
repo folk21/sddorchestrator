@@ -52,6 +52,35 @@ Only the final acceptance task may run canonical `CHK`; its success is not devel
 
 Prepare fake external executors and disposable Git fixtures; defer architecture, module and full canonical checks to T11. Live smoke is opt-in; never invoke unapproved model or remote Git effects.
 
+## T09 partial source implementation (2026-11-22; tests deferred)
+
+The implementation now provides `m_orchestration/{api.py,runner.py,states.py,lock.py,approval.py}`
+and its public `contract.md`, with focused `tests/test_task_loop.py`. The
+`m_cli.runner` and `bootstrap.py` composition root expose `context export`
+using private, Git-pinned operator approval evidence. Existing `doctor` behavior
+is preserved and SDD dependencies are imported lazily by the context command.
+
+The task loop accepts independently injected `TaskSourceProtocol`,
+`ContextBuilderProtocol`, `ModelExecutorProtocol`, ChangeSet validation, ZIP
+handoff, SQLite evidence and optional `ApatchClientProtocol` implementations.
+It enforces at most three model calls and two allowlisted extra-context rounds,
+binds produced ZIPs to the selected source revision, and records observed
+model outcomes and change indices. Under explicitly authorized, guarded local
+follow-up execution, it persists each `APL`, `FMT` or `CMT` intent **before**
+the external call and halts on `UNKNOWN`. The default remains no external
+operations. A nonblocking private lock prevents concurrent task execution.
+
+**Current limitations:** the only real Codex adapter is still fail-closed with
+`TOOL_FREE_ISOLATION_UNVERIFIED`. A live model-driven task is not operational;
+no default approval or development task status is inferred from the current
+checkpoint. First-task `BRN`, checked acceptance `CHK`, installed apatch
+version compatibility, error-diagnostic repair, restart-time reconciliation,
+full workstream acceptance, and a live `task run` CLI are **not implemented**.
+The existing partial T07/T08 contracts do not establish those capabilities.
+`MVP01-T09-A01/A02` are NOT VERIFIED. No canonical or focused tests were run
+under the presently effective DEVELOP policy. T11 must reconcile the new
+fixture tests and real boundary evidence before declaring acceptance.
+
 ## Proposed v2 cost-aware routing and bounded repair (inactive)
 
 A future approved orchestration revision should compose deterministic steps:

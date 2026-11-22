@@ -47,13 +47,19 @@ features:
     test_files:
       - tests/test_codex_executor.py
   - feature_id: EXECUTION.TASK_LOOP
-    implementation_status: planned
+    implementation_status: partial
     stages:
       - MVP-01
     spec_paths:
       - docs/specs/active/task-execution-loop/subspec.md
-    owners: []
-    test_files: []
+    owners:
+      - src/sddorchestrator/m_orchestration/api.py
+      - src/sddorchestrator/m_orchestration/runner.py
+      - src/sddorchestrator/m_orchestration/states.py
+      - src/sddorchestrator/m_orchestration/lock.py
+      - src/sddorchestrator/m_orchestration/approval.py
+    test_files:
+      - tests/test_task_loop.py
   - feature_id: CHANGES.VALIDATION
     implementation_status: partial
     stages:
@@ -153,13 +159,18 @@ features:
       - tests/test_codex_executor.py
       - tests/test_run_persistence.py
   - feature_id: CLI.TASK_CONTROL
-    implementation_status: planned
+    implementation_status: partial
     stages:
       - MVP-01
     spec_paths:
       - docs/specs/active/task-execution-loop/subspec.md
-    owners: []
-    test_files: []
+    owners:
+      - src/sddorchestrator/m_cli/runner.py
+      - src/sddorchestrator/m_orchestration/runner.py
+      - src/sddorchestrator/bootstrap.py
+    test_files:
+      - tests/test_cli.py
+      - tests/test_task_loop.py
   - feature_id: DOCS.CHANGE_JOURNAL
     implementation_status: partial
     stages:

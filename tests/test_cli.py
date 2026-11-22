@@ -8,7 +8,9 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 
 from sddorchestrator.m_cli.runner import CliRunner
+from sddorchestrator.m_context.api import ContextBundle
 from sddorchestrator.m_logging.api import LogEvent
+from sddorchestrator.m_orchestration.api import ContextPreparationProtocol, TaskContextScope
 from sddorchestrator.m_project.inspector import ProjectInspector
 
 
@@ -40,3 +42,69 @@ class CliTests(TestCase):
             result = CliRunner(ProjectInspector(), RecordingEvents()).run(["doctor", str(root)])
         self.assertEqual(0, result)
         self.assertIn("Bootstrap scaffold: OK", out.getvalue())
+
+    def test_context_export_requires_trusted_authorization(self) -> None:
+        from sddorchestrator.m_sdd.api import TaskSelectionError
+
+        def denied(_root: Path, _approval: Path) -> ContextPreparationProtocol:
+            raise TaskSelectionError("AUTHORIZATION_FILE_UNAVAILABLE")
+
+        sink = RecordingEvents()
+        with TemporaryDirectory() as temporary:
+            destination = Path(temporary) / "manual.txt"
+            output = StringIO()
+            with redirect_stdout(output):
+                result = CliRunner(ProjectInspector(), sink, denied).run(
+                    [
+                        "context",
+                        "export",
+                        temporary,
+                        str(destination),
+                        "--authorization-file",
+                        str(Path(temporary) / "approval.json"),
+                        "--owner",
+                        "src/sample/m_doc",
+                    ]
+                )
+            self.assertEqual(2, result)
+            self.assertFalse(destination.exists())
+            self.assertIn("AUTHORIZATION_FILE_UNAVAILABLE", output.getvalue())
+            self.assertEqual("blocked", sink.items[-1].outcome)
+
+    def test_manual_export_cli_uses_injected_provider_free_service(self) -> None:
+        class ExportOnly:
+            def export(self, repository: Path, scope: TaskContextScope, destination: Path) -> Path:
+                self_scope = scope
+                if self_scope.owning_modules != ("src/sample/m_doc",):
+                    raise AssertionError("Wrong selected owner")
+                destination.write_text("snapshot", encoding="utf-8")
+                return destination
+
+            def prepare(self, repository: Path, scope: TaskContextScope) -> ContextBundle:
+                raise AssertionError("No separate source retrieval required")
+
+        with TemporaryDirectory() as temporary:
+            destination = Path(temporary) / "context.txt"
+            output = StringIO()
+            sink = RecordingEvents()
+            with redirect_stdout(output):
+                result = CliRunner(
+                    ProjectInspector(), sink, lambda _root, _approval: ExportOnly()
+                ).run(
+                    [
+                        "context",
+                        "export",
+                        temporary,
+                        str(destination),
+                        "--authorization-file",
+                        str(Path(temporary) / "approval.json"),
+                        "--owner",
+                        "src/sample/m_doc",
+                        "--change-path",
+                        "src/sample/m_doc/api.py",
+                    ]
+                )
+            self.assertEqual(0, result)
+            self.assertEqual("snapshot", destination.read_text(encoding="utf-8"))
+            self.assertIn("Context exported:", output.getvalue())
+            self.assertEqual("ok", sink.items[-1].outcome)
