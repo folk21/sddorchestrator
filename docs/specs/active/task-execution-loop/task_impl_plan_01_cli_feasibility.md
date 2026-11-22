@@ -1,7 +1,9 @@
 ---
-type: Implementation Guide
+type: GEN_CODE
 title: MVP01-T01 — Task Implementation Plan (Approved)
 description: Advisory technical plan and test inventory for MVP01-T01.
+area: CODE
+runType: DEVELOP
 ---
 # MVP01-T01 — Task Implementation Plan (Approved)
 
@@ -111,6 +113,19 @@ commits exist. `apatch_lib/branch_patch.py` confirms ZIP-first `APL,BRN`
 and later matching-branch follow-up operation. The operator must verify the
 installed version and configuration before relying on this behavior; do
 not silently rewrite `.apatch/config.yaml` or claim any local execution PASS.
+
+## Proposed v2 feasibility addendum (inactive)
+
+Before an approved executor-policy revision, obtain **sanitized local evidence**
+for the actual `codex exec` version, stdin invocation contract, ephemeral-session
+behavior, structured terminal schema versus JSONL event stream, model IDs exposed
+to the user's sign-in, usage fields and tool/read/workspace controls. A command
+line flag or prompt is not proof that tools cannot be used; record what file or
+shell accesses are actually possible. `CONTROLLED_PROPOSAL` remains blocked
+without a proven tool-free route. An isolated agent is a distinct future
+permission requiring a reviewed disposable workspace and no access to the
+source checkout, credentials or unsupported network resources. No live agent
+probe is authorized by this addendum.
 
 ## Deferred execution rule
 

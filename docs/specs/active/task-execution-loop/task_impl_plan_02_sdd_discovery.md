@@ -1,7 +1,9 @@
 ---
-type: Implementation Guide
+type: GEN_CODE
 title: MVP01-T02 — Task Implementation Plan (Draft)
 description: Advisory technical plan and test inventory for MVP01-T02.
+area: CODE
+runType: DEVELOP
 ---
 # MVP01-T02 — Task Implementation Plan (Draft)
 
@@ -61,6 +63,18 @@ Use an explicit failure result/typed error for missing selection, malformed docu
 | `::test_dependencies_must_have_verified_checkpoint` | `A02`: predecessor references alone do not prove completion |
 
 Record the proposed tests without executing or debugging them in this `DEVELOP` task; full verification belongs to MVP01-T11.
+
+## Proposed v2 task metadata handling (inactive)
+
+After explicit approval, parse complexity (`LOW`, `NORMAL`, `HIGH`) and minimum
+verification (`FAST`, `SCOPED`, `FULL`) from the **normative task section** as
+independently reviewed properties; do not insert either into the YAML header
+of `task_impl_plan`. Reject missing/contradictory values instead of assigning
+unknown difficulty to a cheap model. Keep selected-task Git identity, SDD
+approval and task-plan `type`/`area`/`runType` validation unchanged. Suggested
+future tests: `test_invalid_complexity_blocks_selection`,
+`test_plan_cannot_override_normative_verification`, and
+`test_risk_escalation_does_not_authorize_new_scope`.
 
 ## Deferred execution rule
 

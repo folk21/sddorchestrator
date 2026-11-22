@@ -23,7 +23,7 @@ The initial CLI route is Codex CLI using the user's existing ChatGPT login; **no
 ## Normative requirements
 
 - **MVP01-R01 — Source and authorization:** Parse the selected canonical workstream, task section, matching plan, dependencies, read/change scope, and state. Reject absent or unapproved selections; never send unrelated task plans to the worker.
-- **MVP01-R02 — Context:** Build a minimal, bounded prompt from allowed task plan references, `AGENTS.md`, relevant `api.py`/`contract.md`, implementation and tests; support a policy-checked, bounded `NEEDS_CONTEXT` path when the chosen CLI route permits it.
+- **MVP01-R02 — Context:** Build a minimal, bounded prompt from the selected task section and plan, `AGENTS.md`, the full owning module only, other modules' `api.py`/`contract.md`, and focused tests; support a policy-checked, bounded `NEEDS_CONTEXT` path. Produce a provider-independent, compact concatenated UTF-8 snapshot for manual ChatGPT review **before** integrating any model transport, with source paths, inclusion reasons, content hashes and an exact Git revision. Model context and write permission remain separate.
 - **MVP01-R03 — Model boundary:** Establish exactly what the installed Codex CLI can do with structured output, filesystem/tool isolation, usage reports, and subscription access. Mark strict controlled mode unsupported if it cannot be enforced; do not substitute a privileged agent unnoticed.
 - **MVP01-R04 — Change integrity:** Normalize additions/changes/deletions with verified base identity. Reject stale hunks, unsafe files, traversal, symlinks, wrong scope, protected metadata, and ambiguous edits without silent fuzzy application.
 - **MVP01-R05 — `apatch` handoff:** Generate the installed tool's actual accepted incremental ZIP layout including full changed-file bytes and reserved `params.json`; use verified metadata and deletion semantics, never invent patch history, branch, or Git SHA.
@@ -42,6 +42,117 @@ The initial CLI route is Codex CLI using the user's existing ChatGPT login; **no
 
 These are approved acceptance criteria, **not completed outcomes**. Each task plan lists narrower test evidence. Verification and final developer acceptance must be established separately.
 
+## Proposed v2 amendment: cost-aware execution (DRAFT; not operative)
+
+**Decision boundary:** The existing MVP-01 requirements approved on 2026-11-19,
+the eleven task definitions below, and the authorized T01 feasibility research
+remain the only effective baseline. This section defines a **candidate replacement
+policy** for subsequent approval, not a new selected task, acceptance decision,
+permission to execute models or permission to run `DEVELOP` tests. The root and
+`docs/specs/AGENTS.md` guides currently prohibit those tests and changes to
+their policies without an explicit developer request; the proposed adaptive
+policy MUST NOT be acted on before that separate governance change.
+
+### Proposed requirements (not yet binding)
+
+- **MVP01-V2-R01 — Plugin executor boundary:** The worker transport is a trusted
+  explicitly registered `ExecutorPlugin`, initially only `codex_cli`. It exposes
+  a capability probe, typed request/result, normalized error/usage fields and
+  verified installation identity. Only the orchestration core chooses task,
+  model profile, execution mode, scopes and budgets.
+- **MVP01-V2-R02 — Tool mode safety:** Keep `CONTROLLED_PROPOSAL` blocked until a
+  tool-free invocation is empirically proven. An `ISOLATED_AGENT` mode may be
+  proposed separately, with disposable least-privilege workspace, observed
+  changes and independent ChangeSet validation; it MUST NOT be enabled by a
+  prompt asking the agent not to inspect files or by `--sandbox read-only` alone.
+- **MVP01-V2-R03 — Complexity routing:** A strong architectural planning model
+  assigns `LOW`, `NORMAL` or `HIGH` with rationale in the normative task. Route
+  LOW/NORMAL to a verified `luna` profile and HIGH to a verified `sol` profile;
+  concrete Codex model IDs depend on installed capability/entitlement probes.
+  No unapproved automatic upgrade or cost assumption from subscription usage.
+- **MVP01-V2-R04 — Context policy:** Support `FULL_OWNER` and bounded `FOCUSED`
+  source scopes, dependency `api.py`/`contract.md` only, and an explicit
+  `MULTI_OWNER` scope for genuinely cross-module edits. Never infer write rights
+  from read access. Retain one selected task section and its plan per worker call.
+- **MVP01-V2-R05 — Reusable context:** Partition content into a deterministic
+  stable prefix and task suffix; track module/dependency file digests, selection
+  policy version, source Git identity, manifest SHA and task-specific permissions.
+  An independent Codex process must receive a complete current task context;
+  delta-only transmission requires verified provider continuation and drift
+  detection. No claimed cache hit without reported telemetry.
+- **MVP01-V2-R06 — Risk-aware verification:** Introduce task-level minimum
+  `FAST`, `SCOPED`, `FULL` checks independent of complexity. Risk rules may
+  raise but never lower that minimum. When separately authorized, run early
+  candidate checks in approved isolation and preserve final apatch full/clean-HEAD
+  verification and developer publication gates. Existing DEVELOP test deferral
+  remains in effect until governance and check contracts are explicitly revised.
+- **MVP01-V2-R07 — Bounded repair:** Recheck current file hashes, change scope
+  and Git revision for every attempt; send classified, bounded diagnostics;
+  limit attempts/context extensions and require explicit policy for model
+  escalation. Fail closed on unknown external effects or unauthorized changes.
+- **MVP01-V2-R08 — Durable economics:** Persist actual plugin/profile/model,
+  task complexity, verification choice, attempts, source/context identities,
+  measured/estimated/unknown input/output/cache usage and check outcomes. Do not
+  translate subscription limits into unsupported API cost claims.
+- **MVP01-V2-R09 — Preserve handoff authority:** All accepted candidate changes
+  must still pass the shared `ChangeSet` scope/hash validator and external
+  `apatch` lifecycle. Neither a model result, sandbox execution, ZIP, quick
+  test nor local commit may advance `STATE.json` or imply acceptance/merge.
+
+### Proposed workload classification and minimum checks
+
+The table below is a **review proposal**, not an active task-schema extension.
+The architectural model must justify classifications during a future approved
+plan revision. Complexity and verification are distinct and MUST NOT be copied
+into the task-plan YAML header; `type`, `area`, `runType` remain unchanged.
+
+| Existing task | Proposed complexity | Proposed minimum verification | Reason |
+| --- | --- | --- | --- |
+| T01 CLI feasibility | HIGH | FAST | Tool semantics and isolation must be proven separately |
+| T02 SDD discovery | NORMAL | SCOPED | Parsing and authorization invariants |
+| T03 Context builder | NORMAL | SCOPED | Read-scoping and disclosure boundaries |
+| T04 Model executor | HIGH | SCOPED | External process and capability isolation |
+| T05 Change validation | HIGH | SCOPED | Untrusted input and Git integrity |
+| T06 ZIP handoff | HIGH | SCOPED | Archive safety and registry integrity |
+| T07 apatch recovery | HIGH | SCOPED | Side-effect recovery and branch safety |
+| T08 Durable evidence | NORMAL | SCOPED | Transactions and replay evidence |
+| T09 Task loop and CLI | HIGH | SCOPED | End-to-end integration and bounded retries |
+| T10 Documentation sync | LOW | FAST | Metadata and local-link checks; no code execution |
+| T11 Acceptance | HIGH | FULL | Complete suite and final clean-HEAD CHK |
+
+### Proposed acceptance oracles (not yet accepted or active)
+
+- **MVP01-V2-A01:** A fake or verified installed `codex_cli` plugin yields the
+  same typed terminal outcomes via capability-checked, bounded execution;
+  unsupported/unknown modes and model IDs fail closed.
+- **MVP01-V2-A02:** The same approved task routes deterministically to Luna or
+  Sol profiles from declared complexity; an absent profile or unauthorized
+  escalation does not initiate a model call.
+- **MVP01-V2-A03:** Identical unchanged module scopes produce byte-stable
+  reusable blocks; source/contract changes invalidate the correct blocks,
+  and a fresh or ephemeral process receives full current context.
+- **MVP01-V2-A04:** `FOCUSED` and explicit multi-owner reads preserve all task
+  authorizations, never leak a dependency implementation or enlarge edit scope,
+  and reject unbounded/unsafe source requests.
+- **MVP01-V2-A05:** In a separately authorized test environment, FAST/SCOPED
+  checks select deterministic safe suites, report full evidence, and never
+  substitute for required final `apatch CHK` on clean HEAD.
+- **MVP01-V2-A06:** Repair attempts are bounded, use exact current sources,
+  preserve prior failures, and stop on stale context or uncertain side effects.
+- **MVP01-V2-A07:** Restart preserves verified execution/profile/cache/check
+  telemetry and distinguishes UNKNOWN from zero, PASS and developer acceptance.
+
+### Activation and compatibility constraints
+
+T01-T06 partial implementation and all earlier local commits remain historical
+inputs, not something to replay or overwrite. The future approved amendment
+would revise the task table/sections and relevant individual implementation
+plans *before* code changes. It also requires a **separately explicitly approved**
+update to root and `docs/specs/AGENTS.md`, the task/document validators,
+applicable architecture tests and T10/T11 check procedure. Until this happens,
+existing `MVP01-R01`–`MVP01-R08`, `MVP01-A01`–`MVP01-A06` and T01–T11 gates below
+remain the operative requirements.
+
 ## Task boundaries
 
 | Task | Type | Area | Run type | Advisory plan | Dependencies | Status |
@@ -58,15 +169,22 @@ These are approved acceptance criteria, **not completed outcomes**. Each task pl
 | [MVP01-T10](#mvp01-t10) | `UPD_DOCS` | `DOCS` | `DEVELOP` | [Plan](task_impl_plan_10_documentation_sync.md) | T01–T09 | DRAFT — not authorized |
 | [MVP01-T11](#mvp01-t11) | `GEN_TESTS` | `E2E_TESTS` | `ACCEPT` | [Plan](task_impl_plan_11_acceptance_tests.md) | T10 and prior tasks | DRAFT — not authorized |
 
+Task-plan YAML headers repeat only `type`, `area`, and `runType` for deterministic
+context and execution routing. The adjacent plan filename identifies the task,
+and the normative task table above remains authoritative. A mismatched plan header
+blocks task selection; these fields never grant execution or publication authority.
+
 ## Existing baseline and implementation boundaries
 
-The repository currently exposes only the scaffolded `m_cli` (`doctor` entrypoint),
-`m_project` (read-only inspection) and `m_logging` (structured stderr events). Their
-[API contracts](../../../../src/sddorchestrator/m_cli/contract.md),
+The initial scaffold exposes `m_cli` (`doctor` entrypoint), `m_project`
+(read-only inspection) and `m_logging` (structured stderr events). Subsequent
+partial T02 work adds `m_sdd` task selection, and T03 introduces a provider-neutral
+`m_context` builder/manual exporter. Their existence is not proof of task
+acceptance or end-to-end verification. The original [CLI contract](../../../../src/sddorchestrator/m_cli/contract.md),
 [project contract](../../../../src/sddorchestrator/m_project/contract.md) and
-[logging contract](../../../../src/sddorchestrator/m_logging/contract.md) are the verified
-starting point. Modules proposed by task plans are not yet implemented. Every immediate
-`src/sddorchestrator/m_*` module must have `api.py` and `contract.md`.
+[logging contract](../../../../src/sddorchestrator/m_logging/contract.md) remain
+public dependencies. Every immediate `src/sddorchestrator/m_*` module must have
+`api.py` and `contract.md`.
 
 The only approved executor candidate is Codex CLI through the existing ChatGPT login.
 A read-only Codex sandbox does **not** establish tool-free isolation; strict Controlled
@@ -167,13 +285,14 @@ Resolve the active `STATE.json` workstream and a single selected task to a stabl
 
 #### Required outcome
 
-Build reproducible, budgeted context from exactly the selected task/plan, applicable repository rules and minimal necessary public contracts, source code and tests. Support a bounded request for additional context through the orchestrator.
+Build reproducible, budgeted context from exactly the selected task section and plan, applicable repository rules, complete explicitly scoped owning modules, and only public APIs/contracts of dependency modules plus focused tests. Provide a portable concatenated UTF-8 file for **manual ChatGPT context upload**, independent of Codex CLI, direct APIs or any other model provider. Support bounded additional context requests.
 
 #### Normative constraints
 
 - Enforce separate read, change and execution scopes; never equate a readable path with an editable one.
-- Provide stable ordering, content hashes and reasons for each included file.
-- Refuse secret/protected/symlink paths, stale source revisions and oversized critical context without silent truncation.
+- Resolve scope from the task `area`, selected feature IDs, verified cross-references and explicit owning/dependency module paths. `CODE` may target a `src/`, `backend/` or `frontend/` module without adding new area values; `DOCS` and `E2E_TESTS` use their own permitted roots. Never recursively include unrelated modules.
+- Provide stable ordering, content hashes, reasons and a manifest bound to the observed Git revision. The manual export must preserve the one-task boundary and avoid hidden source or log side effects.
+- Refuse secret/protected/symlink paths, stale source revisions and oversized critical context without silent truncation. Manual output must be explicitly chosen outside the repository and never silently overwrite another file.
 
 #### Non-goals
 
@@ -183,6 +302,7 @@ Build reproducible, budgeted context from exactly the selected task/plan, applic
 
 - **MVP01-T03-A01:** Identical task revision and rules produce a stable, auditable ordered context manifest within the configured budget.
 - **MVP01-T03-A02:** Denied, stale, cyclic/symlinked and over-budget requests fail closed with actionable diagnostics.
+- **MVP01-T03-A03:** A source-identical, reproducible concatenated text snapshot contains one selected task section/plan, just the authorized owning code/module and public dependency contracts, with explicit path, reason, content hashes and Git HEAD; it can be prepared and inspected without invoking a model.
 
 ### MVP01-T04
 
@@ -329,7 +449,7 @@ Persist a minimal lifecycle of task attempts, external operations, bounded struc
 
 #### Required outcome
 
-Integrate the approved selection, context, executor, ChangeSet validation, apatch workflow and durable evidence behind a single CLI-facing task run with limited corrective attempts.
+Integrate the approved selection, context, executor, ChangeSet validation, apatch workflow and durable evidence behind a single CLI-facing task run with limited corrective attempts. Expose a separate **manual context export** CLI path that builds the same bounded snapshot without calling any model or granting execution privileges.
 
 #### Normative constraints
 

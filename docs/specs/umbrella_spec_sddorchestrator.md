@@ -5,9 +5,9 @@ description: Long-term architecture, operating constraints and staged capabiliti
 ---
 # SDD Orchestrator — Umbrella Specification (Draft)
 
-- **Status:** DRAFT for the broader roadmap; MVP-01 is the separately approved implementation scope.
+- **Status:** DRAFT for the broader roadmap; the previously approved MVP-01 baseline is unchanged. A cost-aware plugin execution revision is proposed, not approved.
 - **Date:** 2026-11-18.
-- **Scope:** Product goals, architectural invariants, staged delivery, and unresolved decisions. Detailed sub-specifications and task plans are approved separately.
+- **Scope:** Product goals, architectural invariants, staged delivery, and unresolved decisions. Detailed sub-specifications and task plans are approved separately; the 2026-11-22 revision proposal is not an implementation authorization.
 - **Requirements approval:** MVP-01 approved on 2026-11-19; later stages remain pending.
 - **Implementation authorization:** Granted only within approved MVP-01 scope, starting with selected `MVP01-T01`; no authorization for later stages or unrelated tasks.
 - **Acceptance:** PENDING; no features accepted.
@@ -35,7 +35,7 @@ This process works but involves repeated manual transfers, failure diagnosis, ta
 - **G-07 — Documentation:** Record change impact during implementation; package README, installation, contracts, and other documentation for a separate strong-model synchronization pass after a sub-spec.
 - **G-08 — Multiple projects:** Coordinate several local projects without mixing workspace, state, secrets, or access permissions.
 - **G-09 — Extensibility:** Keep cohesive modules and narrow replaceable interfaces.
-- **G-10 — Efficiency:** Minimize model context, bound attempts, record usage when available, and measure the cost and quality of accepted tasks.
+- **G-10 — Efficiency:** Minimize model context, route approved tasks to appropriately capable models, bound attempts, record actual usage/cache evidence, and measure cost and quality per accepted task.
 
 ## 3. Non-goals
 
@@ -54,6 +54,10 @@ The product does not replace the strong model's architecture or requirements dec
 | ChangeSet | Normalized additions, modifications, and deletions tied to a known base |
 | Artifact | Diff, event stream, check output, finding, screenshot, trace, or report |
 | Checkpoint | Verified stage of a distinct SDD, `apatch`, or orchestrator lifecycle |
+| Executor plugin | Trusted, explicitly registered transport implementing a narrow capability and execution contract |
+| Execution profile | Verified plugin/model/mode and resource limits chosen by task policy, not model discretion |
+| Module context session | Reproducible source snapshots plus bounded task-to-task deltas and provider session evidence |
+| Verification policy | Risk-based minimum checks, allowed execution environment and final acceptance gates |
 
 The **target Git repository** is authoritative for files and source SHA. The target **SDD checkpoint** is authoritative for authorized development progress. **`apatch` and Git/GitHub** are authoritative for their actual external operations. Orchestrator **SQLite** stores local Jobs, Runs, attempts, budgets, scheduling, and artifact references; it is not a substitute for Git or the target SDD state. A strong-model repository snapshot may be stale and cannot serve as the source of truth for local automated execution.
 
@@ -121,6 +125,135 @@ The shared lifecycle is `Task selection → Context/workspace → Executor → C
 - **LLM-06:** Reuse stable prompt prefixes when beneficial, but assert caching only from actual provider/CLI evidence.
 - **LLM-07:** Local context caches are keyed by Git/content hashes and rules versions; never reuse a patch against an unmatched base.
 - **LLM-08:** Track successful accepted tasks, retry counts, review findings, manual interventions, and resources per accepted task.
+
+## 10A. Proposed cost-aware, plugin-oriented execution design (draft)
+
+**Proposal status:** DRAFT on 2026-11-22. The already approved MVP-01 task
+sequence, its `DEVELOP` test deferral, T01 tool-free isolation block, and one-branch
+`apatch` rules remain effective until the developer separately approves a revised
+active sub-spec and explicitly authorizes the necessary repository-guidance changes.
+This section specifies the candidate target architecture, not installed capabilities.
+
+### 10A.1. Trusted executor plugins
+
+- The orchestration core selects tasks, context, permissions, execution mode,
+  verification and budgets. It MUST NOT be an always-on LLM coordinator.
+- The first registered executor is `codex_cli`; additional executors are future
+  implementations of one typed `ExecutorPlugin` protocol. An explicit allowlisted
+  registry is sufficient; no dynamic third-party code discovery or package marketplace
+  is required. A plugin MUST NOT choose its own authorization or broaden scope.
+- A `probe()` result describes *observed* executable version, supported CLI flags,
+  login route, model availability, output schema/JSONL events, usage fields and
+  enforceable tool/workspace restrictions. Unknown capabilities are unsupported
+  until independently verified on the operator's installed version.
+- An execution request carries the exact selected task, Git/manifest identity,
+  input artifact or prompt, read/write/execution scopes, profile, deadline,
+  per-attempt budgets and explicit mode. The result distinguishes terminal
+  model output, actual workspace changes, cancellation/timeout, unknown side
+  effects, and measured versus unknown usage.
+- `CONTROLLED_PROPOSAL` is a structured PATCH-producing path with **proven**
+  tool-free execution; until proven it remains `BLOCKED`. `ISOLATED_AGENT` is a
+  separately approved, explicitly sandboxed route with no access to the target
+  checkout or credentials. Model-side statements not to use tools are not a
+  security boundary. A read-only worktree or `--sandbox read-only` does not
+  establish a tool-free invocation. No automatic escalation between modes.
+- The CLI plugin MUST NOT assume that stdin suppresses ordinary Codex instruction
+  discovery, that `--ephemeral` saves tokens or provides a provider cache hit, or
+  that `--json` enforces a PATCH schema. Exact input conventions, supported flags,
+  structured-output controls and tool events require versioned local probes.
+  The plugin must avoid duplicate `AGENTS.md` instructions when equivalence is
+  verifiable, without removing required policy content from the effective context.
+
+### 10A.2. Complexity, routing and subscription limits
+
+- A strong architectural model proposes `complexity: LOW | NORMAL | HIGH` for
+  every task in the normative `subspec.md`, with a short justification and
+  independently assessed risk. Task plans must not duplicate the classification
+  in front matter; current `type`, `area`, `runType` remain unchanged.
+- Candidate routing: `LOW` and `NORMAL` -> `luna`, `HIGH` -> `sol`. These are
+  logical **profiles**, not fixed CLI model identifiers or a promise that a model
+  is available under the user's ChatGPT subscription. Concrete IDs, allowed
+  reasoning effort and runtime settings are configured and probed per installation.
+- Routing is deterministic, without an LLM classifier on every execution. Missing
+  complexity, unavailable model or unverified subscription route yields `BLOCKED`
+  (or an explicit developer policy decision), not silent substitution with a
+  more expensive model. Upgrading `luna` to `sol` requires a separately declared
+  bounded escalation policy and evidence of the triggering failure.
+- Complexity predicts worker capability; verification intensity is additionally
+  determined by **risk** (public API/contract changes, security, data migrations,
+  multi-module edits and external effects). Low complexity is not low risk.
+
+### 10A.3. Module-scoped context and sessions
+
+- Each worker invocation loads exactly one authorized SDD task section and its
+  individual plan. Its default source scope is the complete explicitly selected
+  owning module; other modules contribute only `api.py` and `contract.md`.
+  `FOCUSED` is a smaller opt-in selection for bounded local tasks. `MULTI_OWNER`
+  requires explicit owners and per-owner read/write permissions; imports never
+  confer ownership or permission to edit a dependency.
+- Split the representation into a stable, content-addressed prefix (rules,
+  module sources and public dependency contracts) and a task-specific suffix
+  (selected task, plan, current Git identity and change scope). Preserve stable
+  ordering and byte identity, and record per-file SHA-256 plus selection-policy
+  version. A content cache is an optimization, **not** Git authority.
+- A module context session groups sequential tasks and tracks previous manifests,
+  verified task deltas and the installed provider's continuation capabilities.
+  For independent/ephemeral calls, send a complete **current** authorized context;
+  do not assume the model remembers files from previous invocations. A delta-only
+  call requires an actually verified continuation session, explicit drift checks
+  and recovery by full resynchronization when needed.
+- After every verified source change, invalidate affected source blocks and public
+  dependency contracts. Bind edit validation and acceptance evidence to the
+  observed current Git HEAD, regardless of cache/session reuse. Model provider
+  cache hits cannot be inferred from matching prompt strings alone.
+- Context overflow must fail with actionable diagnostics; no silent truncation
+  of task requirements or required contracts. Never optimize by dropping secrets
+  policy or developer authorization checks.
+
+### 10A.4. Adaptive non-LLM feedback and repair
+
+- Candidate verification profiles are `FAST` (format/lint/static), `SCOPED`
+  (`FAST` plus relevant unit and contract tests), and `FULL` (complete configured
+  suite including applicable integration/E2E checks). Each task declares a
+  minimum profile, which risk rules can raise but no plugin can lower.
+- Once the repository policy is explicitly revised, execute bounded early
+  checks on the candidate in a disposable or otherwise approved isolated
+  environment. Test/build scripts execute repository code; read/write/network
+  limitations must be reviewed. Preliminary passing checks are not canonical
+  `apatch CHK` evidence. The actual applied revision still requires the
+  installed `apatch` safety gates and a final clean-HEAD `CHK` before merge.
+- Feedback to the worker is a short, deterministic error classification with
+  relevant source/trace excerpts and references to complete protected logs.
+  Never use an arbitrary 'last 20 lines' heuristic as the only diagnosis.
+- Allow a small configured repair budget (initial candidate plus bounded
+  corrections); each attempt is revalidated against the current source and
+  declared scope. Escalation to a stronger model and additional context have
+  separate explicit budgets. Persistent defects or unknown external effects
+  stop at `BLOCKED`/`UNKNOWN`, never at fabricated success.
+- The current MVP-01 `DEVELOP` prohibition on executing tests remains effective
+  until `AGENTS.md`, the active sub-spec, individual plans and canonical check
+  policies are jointly revised with explicit developer authorization.
+
+### 10A.5. Accounting and comparison
+
+Record plugin/version/model/profile/effort, context bytes and manifest, duration,
+turns/attempts, successful fixes, static/test outcomes, reported input/output/
+reasoning/cache usage and whether the value was measured, estimated or unknown.
+Subscription limits must be reported separately from API monetary costs. Optimize
+resources **per accepted task**, not by assuming a short prompt, subagent or cache
+hit is always cheaper. Compare full-owner, focused, and continued-session
+strategies on the same tasks before expanding the complexity of the runtime.
+
+### 10A.6. Migration and authorization gates
+
+Preserve the already committed T01-T06 public interfaces and historical `apatch`
+commits. Propose narrow compatible adapters; do not rewrite old overlays or mark
+incomplete tasks accepted. The pending v2 amendment in the active MVP-01 sub-spec
+is a design candidate only. Activation requires: developer approval of revised
+requirements, a separate explicit request to update protected `AGENTS.md`
+policies, compatible validation/test expectations, and observed Codex CLI
+capabilities. Until then, do not run `DEVELOP` tests, invoke unapproved workspace
+agents, select unproven CLI model IDs, or create additional Git branches.
 
 ## 11. Change sets and `apatch` handoff
 
@@ -214,10 +347,10 @@ State transitions must be explicit and persisted around external effects. Follow
 | --- | --- | --- |
 | 0 — Research and contracts | Approved execution and integration assumptions | Inspect `apatch`/Codex interfaces, task metadata, safe patch formats, context/usage feasibility |
 | 1 — Single task working MVP | One real approved task completed with evidence | Strict controlled execution if verified, context requests, change-set validation, ZIP handoff, checks, durable logs and CLI inspection |
-| 2 — Multiple tasks and agent mode | Several tasks and projects processed without manual error transfer | Dependencies, bounded corrections, agent sandbox, routing and recovery |
+| 2 — Cost-aware task execution and multiple tasks | Several scoped tasks with truthful resource and check evidence | Trusted Codex CLI plugin, task complexity/routing, candidate adaptive checks after policy approval, bounded repairs, and multi-task recovery |
 | 3 — Review and scheduling | Nightly code review with results | Independent review, scheduled jobs, interrupted-run handling, evidence packages |
 | 4 — E2E/UI testing | Reproducible scheduled regression run | Browser runner, lifecycle and resource controls, traces/screenshots/reports |
-| 5 — Documentation and scope analytics | Review and docs-sync packages | Change impact, contract gate, scope summary, model context resync, usage-quality metrics |
+| 5 — Context reuse and documentation analytics | Verified reuse across sequential module tasks and scope review | Module context sessions, provider cache evidence, contract gate, scope summary, model context resync, usage-quality metrics |
 | 6 — Optional expansion | Measured improvements | Additional CLI adapters, richer context indexing, notifications, UI, parallelism |
 
 No future stage is automatically authorized by this roadmap. Stage 1 must deliver a small **working application**; scaffold-only completion does not satisfy it.

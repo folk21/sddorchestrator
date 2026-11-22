@@ -1,7 +1,9 @@
 ---
-type: Implementation Guide
+type: GEN_CODE
 title: MVP01-T07 — Task Implementation Plan (Draft)
 description: Advisory technical plan and test inventory for MVP01-T07.
+area: CODE
+runType: DEVELOP
 ---
 # MVP01-T07 — Task Implementation Plan (Draft)
 
@@ -43,6 +45,42 @@ Return a structured operation result with `operation`, `observed_state`, `exit_c
 | `::test_branch_mismatch_blocks_followup` | `A02`: stale metadata cannot override live checkout |
 
 Use fake apatch CLI for deterministic tests; live smoke only on disposable checkout and with explicit operator approval. Never claim actual remote state from fixture output.
+
+## Current partial implementation and open evidence
+
+`m_apatch/api.py` exposes typed local operation/status boundaries;
+`m_apatch/recovery.py` validates a single observed STS report and rejects
+uncertain or conflicting checkpoints. `m_apatch/client.py` guards a
+follow-up APL with exact predecessor `committed` evidence, a clean pinned
+Git HEAD and verified handoff SHA/metadata. It supports explicit local
+FMT/CHK/CMT continuation after a fresh STS, with DEVELOP CHK disallowed.
+`m_apatch/transport.py` provides bounded fixed-argv subprocess execution
+and read-only Git inspection. The adapter does not expose remote operations.
+A first-patch APL/BRN ordering is available as a pure plan, but initial
+branch creation is not auto-executed without further installed-tool evidence.
+
+The inspected `apatch` reference uses a human-readable STS format, not a
+versioned machine protocol. Real installed executable behavior, local
+status format, first-branch preflight, persistent pre-effect intent and
+crash recovery require separate verification and T08 persistence integration.
+The in-memory single-attempt guard does not survive process restart.
+Existing m_sdd public `api.py` has been restored from its exact T02 handoff
+bytes because the fresh source snapshot omitted it despite live imports;
+this is a baseline repair, not acceptance of T02. Test scenarios have been
+written but NOT RUN. Features remain partial; T07 oracles are pending.
+
+## Proposed v2 verification and external-effect boundary (inactive)
+
+Once guidance is explicitly revised, the controller can run developer-approved
+FAST/SCOPED candidate checks in a disposable workspace **before** final handoff,
+while retaining canonical `apatch` operation ownership and final clean-HEAD CHK.
+Never run a repository test script in an unreviewed worker sandbox: build and
+test commands can execute arbitrary code. Record per-check command, isolation,
+Git/source SHA, elapsed time and actual result. `apatch STS` remains authoritative
+for recovery; a failed candidate check cannot justify reapplying a confirmed APL.
+Suggested future tests cover a formatter changing bytes after prechecks, a
+late failed CHK reopening a CODE task, stale STS, and an unverified executable.
+No test execution is authorized in the current DEVELOP stage.
 
 ## Deferred execution rule
 

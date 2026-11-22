@@ -1,7 +1,9 @@
 ---
-type: Implementation Guide
+type: GEN_CODE
 title: MVP01-T04 — Task Implementation Plan (Draft)
 description: Advisory technical plan and test inventory for MVP01-T04.
+area: CODE
+runType: DEVELOP
 ---
 # MVP01-T04 — Task Implementation Plan (Draft)
 
@@ -36,6 +38,17 @@ class ModelReply:
 
 The wire schema and supported editing syntax must be selected from T01 evidence. The executor transports and validates response data only; `m_changes` owns patch application and path authorization. JSON parse failure is not an empty successful patch.
 
+### Current partial implementation and unresolved capability gate
+
+`m_models/api.py` now defines a provider-neutral request, result and usage
+boundary. `m_models/codec.py` validates bounded replies and classifies an
+already-captured process result without executing it; `m_models/codex_cli.py`
+refuses execution with `TOOL_FREE_ISOLATION_UNVERIFIED`. No model process is
+spawned or claimed as verified. The actual Codex transport, CLI flags,
+installed-version compatibility and proof of strict tool denial remain
+**BLOCKED pending T01 local evidence and separate authorization**. Existing
+`tests/test_codex_executor.py` cases are deferred and have not been executed.
+
 ### Execution sequence
 
 1. Confirm discovered executable/version and an enforceable tool-denial mechanism. If unavailable, report `BLOCKED` and do not spawn an unrestricted agent.
@@ -55,6 +68,23 @@ The wire schema and supported editing syntax must be selected from T01 evidence.
 | `::test_usage_unknown_is_not_zero` | `A02`: faithful subscription/usage telemetry |
 
 Record the proposed tests without executing or debugging them in this `DEVELOP` task; full verification belongs to MVP01-T11.
+
+## Proposed v2 executor plugin contract (inactive)
+
+Refactor only through a separately approved CODE task: preserve the public
+`m_models` response data boundary while introducing a narrow trusted plugin
+protocol (`probe`, `execute`) and explicit `codex_cli` implementation. The
+adapter must distinguish final message, machine-readable event stream,
+structured PATCH schema, actual isolated-workspace edits and unknown effects.
+`--json` alone is not schema validation; `--ephemeral` is not evidence of token
+savings. Plugin-owned capabilities are probed on the installed executable;
+profiles `luna` and `sol` resolve to independently verified model identifiers.
+`CONTROLLED_PROPOSAL` remains blocked pending demonstrated no-tools mode;
+`ISOLATED_AGENT` requires a new authorization and a reviewed execution sandbox.
+No direct API or second executor plugin is part of the first implementation.
+Proposed fixtures cover unavailable models, malformed JSONL/schema, process
+interruption, duplicate root instructions, tool-attempt detection and a blocked
+agent workspace without granting new privilege to the current T04 task.
 
 ## Deferred execution rule
 

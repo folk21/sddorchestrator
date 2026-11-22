@@ -1,7 +1,9 @@
 ---
-type: Implementation Guide
+type: UPD_DOCS
 title: MVP01-T10 — Documentation Synchronization Plan (Advisory)
 description: Advisory technical plan and test inventory for MVP01-T10.
+area: DOCS
+runType: DEVELOP
 ---
 # MVP01-T10 — Documentation Synchronization Plan (Advisory)
 
@@ -33,6 +35,17 @@ description: Advisory technical plan and test inventory for MVP01-T10.
 | Markdown local-link audit | Confirm that updated user/developer guides reference existing files or anchors. |
 
 This DEVELOP task does not execute or debug tests or canonical CHK. Record any link/metadata inspection as documentation review, not full verification. Final full tests belong to MVP01-T11.
+
+## Proposed v2 documentation sync (inactive)
+
+When the replacement execution policy is explicitly approved and actually
+implemented, synchronize the user-facing explanation of Codex CLI plugin
+capability probes, logical Luna/Sol routing, manual full-context export,
+context sessions and selected verification levels. Distinguish proposed modes
+from installed and locally verified behavior; never claim tool-free execution,
+cache hits, usage-based costs, or model availability from design documents.
+Keep CODE-owned module `contract.md` outside this DOCS task. The current
+DEVELOP deferral continues until the protected guidance is separately revised.
 
 ## Deferred execution rule
 

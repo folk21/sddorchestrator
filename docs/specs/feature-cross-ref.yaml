@@ -1,77 +1,115 @@
 schema_version: 2
 features:
   - feature_id: SDD.TASK_DISCOVERY
-    implementation_status: planned
+    implementation_status: partial
     stages:
       - MVP-01
     spec_paths:
       - docs/specs/active/task-execution-loop/subspec.md
-    owners: []
-    test_files: []
+    owners:
+      - src/sddorchestrator/m_sdd/api.py
+      - src/sddorchestrator/m_sdd/selection.py
+    test_files:
+      - tests/test_sdd_selection.py
   - feature_id: CONTEXT.RULE_BASED
-    implementation_status: planned
+    implementation_status: partial
     stages:
       - MVP-01
     spec_paths:
       - docs/specs/active/task-execution-loop/subspec.md
-    owners: []
-    test_files: []
+    owners:
+      - src/sddorchestrator/m_context/api.py
+      - src/sddorchestrator/m_context/builder.py
+      - src/sddorchestrator/m_context/exporter.py
+    test_files:
+      - tests/test_context_builder.py
   - feature_id: CONTEXT.ON_DEMAND
-    implementation_status: planned
+    implementation_status: partial
     stages:
       - MVP-01
     spec_paths:
       - docs/specs/active/task-execution-loop/subspec.md
-    owners: []
-    test_files: []
+    owners:
+      - src/sddorchestrator/m_context/api.py
+      - src/sddorchestrator/m_context/builder.py
+    test_files:
+      - tests/test_context_builder.py
   - feature_id: EXECUTION.CONTROLLED
-    implementation_status: planned
+    implementation_status: partial
     stages:
       - MVP-01
     spec_paths:
       - docs/specs/active/task-execution-loop/subspec.md
-    owners: []
-    test_files: []
+    owners:
+      - src/sddorchestrator/m_models/api.py
+      - src/sddorchestrator/m_models/codec.py
+      - src/sddorchestrator/m_models/codex_cli.py
+    test_files:
+      - tests/test_codex_executor.py
   - feature_id: EXECUTION.TASK_LOOP
-    implementation_status: planned
+    implementation_status: partial
     stages:
       - MVP-01
     spec_paths:
       - docs/specs/active/task-execution-loop/subspec.md
-    owners: []
-    test_files: []
+    owners:
+      - src/sddorchestrator/m_orchestration/api.py
+      - src/sddorchestrator/m_orchestration/runner.py
+      - src/sddorchestrator/m_orchestration/states.py
+      - src/sddorchestrator/m_orchestration/lock.py
+      - src/sddorchestrator/m_orchestration/approval.py
+    test_files:
+      - tests/test_task_loop.py
   - feature_id: CHANGES.VALIDATION
-    implementation_status: planned
+    implementation_status: partial
     stages:
       - MVP-01
     spec_paths:
       - docs/specs/active/task-execution-loop/subspec.md
-    owners: []
-    test_files: []
+    owners:
+      - src/sddorchestrator/m_changes/api.py
+      - src/sddorchestrator/m_changes/validate.py
+      - src/sddorchestrator/m_changes/source.py
+      - src/sddorchestrator/m_changes/apply.py
+    test_files:
+      - tests/test_change_validation.py
   - feature_id: CHANGES.ZIP_HANDOFF
-    implementation_status: planned
+    implementation_status: partial
     stages:
       - MVP-01
     spec_paths:
       - docs/specs/active/task-execution-loop/subspec.md
-    owners: []
-    test_files: []
+    owners:
+      - src/sddorchestrator/m_handoff/api.py
+      - src/sddorchestrator/m_handoff/zip_producer.py
+      - src/sddorchestrator/m_handoff/verify.py
+      - src/sddorchestrator/m_handoff/registry.py
+    test_files:
+      - tests/test_zip_handoff.py
   - feature_id: APATCH.LOCAL_WORKFLOW
-    implementation_status: planned
+    implementation_status: partial
     stages:
       - MVP-01
     spec_paths:
       - docs/specs/active/task-execution-loop/subspec.md
-    owners: []
-    test_files: []
+    owners:
+      - src/sddorchestrator/m_apatch/api.py
+      - src/sddorchestrator/m_apatch/client.py
+      - src/sddorchestrator/m_apatch/transport.py
+    test_files:
+      - tests/test_apatch_lifecycle.py
   - feature_id: APATCH.RECOVERY
-    implementation_status: planned
+    implementation_status: partial
     stages:
       - MVP-01
     spec_paths:
       - docs/specs/active/task-execution-loop/subspec.md
-    owners: []
-    test_files: []
+    owners:
+      - src/sddorchestrator/m_apatch/api.py
+      - src/sddorchestrator/m_apatch/recovery.py
+      - src/sddorchestrator/m_apatch/client.py
+    test_files:
+      - tests/test_apatch_lifecycle.py
   - feature_id: CHECKS.NON_LLM
     implementation_status: planned
     stages:
@@ -81,41 +119,105 @@ features:
     owners: []
     test_files: []
   - feature_id: OBS.DURABLE_RUNS
-    implementation_status: planned
+    implementation_status: partial
     stages:
       - MVP-01
     spec_paths:
       - docs/specs/active/task-execution-loop/subspec.md
-    owners: []
-    test_files: []
+    owners:
+      - src/sddorchestrator/m_storage/api.py
+      - src/sddorchestrator/m_storage/schema.py
+      - src/sddorchestrator/m_storage/sqlite_store.py
+      - src/sddorchestrator/m_artifacts/api.py
+      - src/sddorchestrator/m_artifacts/local_store.py
+    test_files:
+      - tests/test_run_persistence.py
+      - tests/test_artifact_store.py
   - feature_id: OBS.STRUCTURED_LOGS
-    implementation_status: planned
+    implementation_status: partial
     stages:
       - MVP-01
     spec_paths:
       - docs/specs/active/task-execution-loop/subspec.md
-    owners: []
-    test_files: []
+    owners:
+      - src/sddorchestrator/m_storage/api.py
+      - src/sddorchestrator/m_storage/sqlite_store.py
+    test_files:
+      - tests/test_run_persistence.py
   - feature_id: OBS.USAGE
-    implementation_status: planned
+    implementation_status: partial
     stages:
       - MVP-01
     spec_paths:
       - docs/specs/active/task-execution-loop/subspec.md
-    owners: []
-    test_files: []
+    owners:
+      - src/sddorchestrator/m_models/api.py
+      - src/sddorchestrator/m_models/codec.py
+      - src/sddorchestrator/m_storage/api.py
+      - src/sddorchestrator/m_storage/sqlite_store.py
+    test_files:
+      - tests/test_codex_executor.py
+      - tests/test_run_persistence.py
   - feature_id: CLI.TASK_CONTROL
-    implementation_status: planned
+    implementation_status: partial
     stages:
       - MVP-01
     spec_paths:
       - docs/specs/active/task-execution-loop/subspec.md
-    owners: []
-    test_files: []
+    owners:
+      - src/sddorchestrator/m_cli/runner.py
+      - src/sddorchestrator/m_orchestration/runner.py
+      - src/sddorchestrator/bootstrap.py
+    test_files:
+      - tests/test_cli.py
+      - tests/test_task_loop.py
   - feature_id: DOCS.CHANGE_JOURNAL
-    implementation_status: planned
+    implementation_status: partial
     stages:
       - MVP-01
+    spec_paths:
+      - docs/specs/active/task-execution-loop/subspec.md
+    owners:
+      - src/sddorchestrator/m_storage/api.py
+      - src/sddorchestrator/m_storage/sqlite_store.py
+    test_files:
+      - tests/test_run_persistence.py
+  - feature_id: EXECUTION.PLUGINS
+    implementation_status: planned
+    stages:
+      - MVP-02
+    spec_paths:
+      - docs/specs/active/task-execution-loop/subspec.md
+    owners: []
+    test_files: []
+  - feature_id: EXECUTION.MODEL_ROUTING
+    implementation_status: planned
+    stages:
+      - MVP-02
+    spec_paths:
+      - docs/specs/active/task-execution-loop/subspec.md
+    owners: []
+    test_files: []
+  - feature_id: EXECUTION.BOUNDED_REPAIR
+    implementation_status: planned
+    stages:
+      - MVP-02
+    spec_paths:
+      - docs/specs/active/task-execution-loop/subspec.md
+    owners: []
+    test_files: []
+  - feature_id: CONTEXT.SESSIONS
+    implementation_status: planned
+    stages:
+      - MVP-02
+    spec_paths:
+      - docs/specs/active/task-execution-loop/subspec.md
+    owners: []
+    test_files: []
+  - feature_id: CHECKS.ADAPTIVE
+    implementation_status: planned
+    stages:
+      - MVP-02
     spec_paths:
       - docs/specs/active/task-execution-loop/subspec.md
     owners: []

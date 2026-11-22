@@ -1,7 +1,9 @@
 ---
-type: Implementation Guide
+type: GEN_TESTS
 title: MVP01-T11 — Final Acceptance Test Plan (Advisory)
 description: Advisory technical plan and test inventory for MVP01-T11.
+area: E2E_TESTS
+runType: ACCEPT
 ---
 # MVP01-T11 — Final Acceptance Test Plan (Advisory)
 
@@ -22,6 +24,7 @@ description: Advisory technical plan and test inventory for MVP01-T11.
 | --- | --- | --- |
 | `MVP01-A01` | `test_successful_approved_task_produces_zip` | Real final file bytes + validated apatch metadata in a disposable fixture |
 | `MVP01-A02` | `test_only_selected_pair_and_allowlisted_files` | Unrelated task files and protected paths absent from context |
+| `MVP01-A02` | `test_offline_manual_snapshot_matches_provider_context` | Compact concatenated export is deterministic, source-hashed, private, and invokes no model |
 | `MVP01-A03` | `test_stale_symlink_and_scope_edits_rejected` | Complete fail-closed edit validation |
 | `MVP01-A04` | `test_failed_chk_not_reapplied_after_restart` | External operation reconciliation before correction |
 | `MVP01-A05` | `test_evidence_and_usage_survive_restart` | Durable run statuses and hashes, unknown usage if absent |
@@ -37,6 +40,27 @@ description: Advisory technical plan and test inventory for MVP01-T11.
 ### Completion gate
 
 Run `sh ./run-tests.sh`, targeted integration tests and independent schema/ZIP checks. A green suite provides evidence, not scope acceptance. The developer controls final state/feature acceptance records; this task must not write false `verified` statuses.
+
+## Observed local fixture evidence (not final acceptance)
+
+The [T11 local acceptance evidence](acceptance_evidence.md) records the
+source/test manifest, disposable Git integration tests under
+`tests/integration/`, observed unittest/pytest results, and remaining live
+Codex, installed apatch and final clean-HEAD check gates. This is a partial
+verification report and does not change task authorization or completion.
+
+## Proposed v2 acceptance matrix (inactive)
+
+After approval of the new task/run policy, add controlled fixture tests for
+plugin capability probes and failures, complexity routing, deterministic
+context/session invalidation, multi-owner read/write separation, independent
+Codex calls receiving full current context, staged FAST/SCOPED/FULL candidate
+verification, bounded repair, accurate usage provenance and unchanged `apatch`
+final gates. Real model/tool-isolation assertions need separately approved local
+canaries; mock adapters are not proof of a live installed Codex capability.
+Do not replace or weaken existing MVP01-A01-A06 tests. Until policy activation,
+this addendum is future coverage planning only; the current final task retains
+its original full `CHK` responsibility and current T01 blocker.
 
 ## Final verification and merge gate
 

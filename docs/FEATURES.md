@@ -13,7 +13,11 @@ description: Stable capability IDs and their brief intended purposes.
 | `SDD.SCOPE_PROGRESS` | Keep verified task/scope progression separate from orchestration run status. |
 | `CONTEXT.RULE_BASED` | Choose bounded source, contract and test context from repository rules. |
 | `CONTEXT.ON_DEMAND` | Provide allowlisted additional file or symbol context on explicit request. |
+| `CONTEXT.SESSIONS` | Reuse source-hashed context blocks across sequential module tasks with drift detection and full-refresh fallback. |
 | `EXECUTION.CONTROLLED` | Run a tool-restricted model against prepared context and receive structured edits. |
+| `EXECUTION.PLUGINS` | Select only trusted, capability-probed executor adapters; initially Codex CLI. |
+| `EXECUTION.MODEL_ROUTING` | Route architect-classified complexity to verified lower-cost/stronger model profiles with explicit escalation policy. |
+| `EXECUTION.BOUNDED_REPAIR` | Limit revisions, context extensions and model escalation using verified diagnostic evidence. |
 | `EXECUTION.AGENT` | Run a fully capable coding agent inside an explicitly isolated workspace. |
 | `EXECUTION.TASK_LOOP` | Perform bounded single-task implementation, validation and correction attempts. |
 | `EXECUTION.MULTI_PROJECT` | Manage independent projects and sequential dependent tasks. |
@@ -23,6 +27,7 @@ description: Stable capability IDs and their brief intended purposes.
 | `APATCH.RECOVERY` | Reconcile failures and continue or correct without replaying applied operations. |
 | `APATCH.PUBLICATION` | Allow separately authorized push, pull request and merge workflow. |
 | `CHECKS.NON_LLM` | Execute independent formatting, static, architecture, unit and build checks. |
+| `CHECKS.ADAPTIVE` | Select risk-aware FAST, SCOPED and FULL verification without weakening canonical acceptance gates. |
 | `OBS.DURABLE_RUNS` | Persist jobs, runs, attempts, operation state and evidence references. |
 | `OBS.STRUCTURED_LOGS` | Emit bounded correlated operational logs without revealing secrets. |
 | `OBS.USAGE` | Account for available model token, cache and runtime measurements. |

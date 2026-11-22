@@ -1,28 +1,89 @@
 ---
 type: Reference Guide
 title: External apatch Integration
-description: 'APATCH: current repository reference and usage guidance.'
+description: Incremental ZIP handoff, local recovery boundaries and Git lifecycle ownership.
 ---
 # External apatch Integration
 
-`apatch` is an external, developer-controlled tool. This repository does not vendor it and does not replace its safety, check, or Git/GitHub lifecycle.
+`apatch` is an independently installed, developer-controlled tool. It owns
+applying ZIPs, formatting, canonical checks, Git branches/commits and remote
+GitHub operations. SDD Orchestrator does **not** vendor or replace it.
 
-**The starter ZIP is a complete initial project archive, not an incremental `apatch` PATCH.** Do not pass the starter archive to `apatch APL`.
+## ZIP handoff and source identity
 
-For future incremental repository changes, a compatible ZIP includes new and changed complete regular files under a single `sddorchestrator/` archive root plus reserved `sddorchestrator/.apatch/params.json` metadata. Removals are declared through metadata rather than placeholder files. The exact installed `apatch` version is authoritative for member validation, operation ordering, registry and follow-up behavior.
+The initial starter archive is a complete repository starter, **not** an
+`apatch` PATCH. A later incremental handoff is a ZIP containing only added or
+modified complete regular files under one `sddorchestrator/` root and one
+reserved `sddorchestrator/.apatch/params.json`. Its schema-v1 metadata names
+the repository, feature branch, exact ZIP basename and full commit message.
+Only verified tracked removals belong in optional `delete_paths`; there are no
+placeholder deletion members. `base_commit` is optional and must never be
+guessed. The ZIP's final SHA-256 is reported separately, not embedded in
+`params.json`.
 
-A local `.apatch/config.yaml` is operational state and is ignored by Git. Configure checks and formatting against actual repository scripts and preserve any existing keys. `scripts/enable-apatch-fmt.py` can add a formatter entry to an already validated local configuration; it never creates or replaces an unknown config.
+`m_changes` validates a proposed ChangeSet against source identity, allowed
+paths and complete file contents. `m_handoff` creates and verifies the
+incremental ZIP; it does **not** apply it or prove that a model or developer
+accepted the task. The installed `apatch` version and existing local registry
+remain authoritative; absence of `.apatch/created_patches.txt` in a ZIP is not
+a way to bypass a populated local registry.
 
-Future programmatic integration must distinguish confirmed `APL`, `BRN`, `FMT`, `CHK`, `REV`, `CMT`, `PSH`, `PR`, `MRG`, `SYN` and `STS` outcomes, with no blind retry following failure or unknown external effects. Remote operations require separately authorized policy. The complete integration contract will be approved in a dedicated implementation task.
+## Local branch and stage policy
 
-## MVP-01 single-branch task sequence
+The current MVP-01 workstream uses **one feature branch**. An initial
+approved handoff uses `APL,BRN`, while later eligible handoffs use a **new**
+ZIP with `APL` and `followup=true` on the same unfinished feature branch,
+without another `BRN`. Existing committed changes must not be reapplied.
+Confirm current branch, predecessor application and worktree status using the
+installed tool before each operation:
 
-After the first authorized ZIP uses `APL,BRN`, all later task ZIPs use
-`followup=true` on the same unfinished feature branch without `BRN`. For
-`DEVELOP` tasks, tests are written but are not run or debugged; canonical
-`CHK` is deferred until the final `GEN_TESTS` task. The inspected reference
-`apatch` supports a LOOSE `disabledWithoutChk=MRG` setting for guarded
-intermediate commits, but the actual installed version/configuration must
-be verified and must still enforce a final clean-HEAD `CHK` before merge.
-Never weaken external safety checks, reapply an already-applied ZIP, or
-publish without explicit developer authorization.
+```sh
+apatch op=STS skipApproves=true
+```
+
+`FMT` is mutating and requires an applied, not-yet-committed PATCH. `CHK` is
+the canonical read-only check stage. If `APL` reports `ALREADY_SATISFIED` and
+`STS` reports `committed` with a clean tree, do **not** rerun `FMT` or `CMT`
+for that same ZIP. If `FMT` or `CHK` fails after application, inspect `STS`
+and resume the failed step from the existing applied state; never replay
+`APL` merely to repeat a check.
+
+The **currently operative** `DEVELOP` policy writes focused tests without
+running/debugging them and defers canonical `CHK` until `MVP01-T11`.
+Intermediate local commits require the installed tool's approved deferred-
+check mechanism (for inspected reference versions,
+`disabledWithoutChk=MRG`); it does not remove the final clean-HEAD `CHK`
+requirement before any merge. `skipApproves=true` affects confirmation
+prompts, **not** safety checks or publication authorization.
+
+## What the partial programmatic adapter can do
+
+`m_apatch` has a typed client for status inspection, guarded follow-up
+`APL` and restricted local `FMT`/`CHK`/`CMT` continuation, plus a bounded
+subprocess transport. Its `STS` parser handles a known **human-readable**
+status format, not a stable machine API. Exact compatibility with a local
+installed `apatch` build has not been established in this project.
+
+The dependency-injected `m_orchestration.TaskLoop` can optionally record an
+operation intent in SQLite **before** invoking authorized local follow-up
+stages. A missing or contradictory result is `UNKNOWN`, blocks further
+actions and must be reconciled against actual `STS` and Git state after
+restart. SQLite persistence alone does not provide automated safe retries.
+The library does not expose an initial-branch creation runner, final CHK
+pipeline or remote publication controller. The user-facing CLI has **no**
+`apatch` execution command.
+
+## Publication and acceptance
+
+Push, PR, merge and sync are **not** automatically performed by the current
+orchestrator. A push alone is not a merge, successful task acceptance or
+confirmation of canonical `CHK` for the final HEAD. The developer separately
+reviews and authorizes publication through external `apatch`, only after the
+required clean-HEAD checks. Changes to `docs/specs/STATE.json` or feature
+acceptance require their own developer decision; `apatch` cannot infer it.
+
+Do not overwrite existing `.apatch/config.yaml` keys blindly. The optional
+`scripts/enable-apatch-fmt.py` helper updates a compatible, inspected local
+configuration but does not create unknown settings. See
+[verification policy](TESTS.md), [installation](INSTALLATION.md) and the
+[`m_apatch` contract](../src/sddorchestrator/m_apatch/contract.md).
