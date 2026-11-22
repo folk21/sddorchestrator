@@ -1,28 +1,25 @@
 ---
 type: GEN_CODE
-title: MVP01-T02 — Task Implementation Plan (Draft)
+title: MVP01-T02 — Task Implementation Plan (Advisory)
 description: Advisory technical plan and test inventory for MVP01-T02.
 area: CODE
 runType: DEVELOP
 ---
-# MVP01-T02 — Task Implementation Plan (Draft)
+# MVP01-T02 — Task Implementation Plan (Advisory)
 
-- **Status:** DRAFT — proposal only; implementation NOT GRANTED.
 - **Normative task:** [MVP01-T02](subspec.md#mvp01-t02).
-- **Normative sub-spec:** [subspec.md](subspec.md).
-- **Acceptance IDs:** `MVP01-T02-A01`, `MVP01-T02-A02`.
 
 ## Implementation design and file scope
 
 ### Existing files to inspect
 
-`src/sddorchestrator/m_project/{api.py,contract.md,inspector.py}`, `docs/specs/{STATE.json,state.schema.json,AGENTS.md}`, selected `subspec.md` task section and its companion plan, `tests/test_sdd_documents.py`; read actual parser and Git-access code before changing it.
+`src/sddorchestrator/mo_project/{api.py,contract.md,inspector.py}`, `docs/specs/{STATE.json,state.schema.json,AGENTS.md}`, selected `subspec.md` task section and its companion plan, `tests/test_sdd_documents.py`; read actual parser and Git-access code before changing it.
 
 ### Proposed changes
 
-- New `src/sddorchestrator/m_sdd/{__init__.py,api.py,contract.md,selection.py}`.
+- New `src/sddorchestrator/mo_sdd/{__init__.py,api.py,contract.md,selection.py}`.
 - Add `tests/test_sdd_selection.py`; adjust `tests/test_sdd_documents.py` only for the approved one-normative-spec contract.
-- Do **not** modify `STATE.json` merely to make fixtures pass.
+- Use a read-only `STATE.json` input in every selector fixture and compare its hash before/after resolution.
 
 ### Public boundary sketch (proposed, not implemented)
 
@@ -62,7 +59,6 @@ Use an explicit failure result/typed error for missing selection, malformed docu
 | `::test_design_phase_cannot_authorize_execution` | `A02`: selecting a DRAFT task is not permission to run it |
 | `::test_dependencies_must_have_verified_checkpoint` | `A02`: predecessor references alone do not prove completion |
 
-Record the proposed tests without executing or debugging them in this `DEVELOP` task; full verification belongs to MVP01-T11.
 
 ## Proposed v2 task metadata handling (inactive)
 
@@ -75,12 +71,3 @@ approval and task-plan `type`/`area`/`runType` validation unchanged. Suggested
 future tests: `test_invalid_complexity_blocks_selection`,
 `test_plan_cannot_override_normative_verification`, and
 `test_risk_escalation_does_not_authorize_new_scope`.
-
-## Deferred execution rule
-
-Write the tests listed above as real deterministic assertions during this DEVELOP task,
-but do **not** execute, debug or tune them to implementation results. Do not run
-`run-tests.sh`, pytest, unittest or canonical `apatch CHK`; the final GEN_TESTS
-task MVP01-T11 owns verification. When a prerequisite cannot be established
-without an executable local feasibility probe, record it as BLOCKED and request
-explicit authorization for that bounded research probe (not a test-suite run).

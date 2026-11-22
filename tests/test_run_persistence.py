@@ -4,8 +4,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from sddorchestrator.m_artifacts.api import ArtifactRef
-from sddorchestrator.m_storage.api import (
+from sddorchestrator.mo_artifacts.api import ArtifactRef
+from sddorchestrator.mo_storage.api import (
     AttemptRecord,
     ChangeJournalEntry,
     EvidenceError,
@@ -17,7 +17,7 @@ from sddorchestrator.m_storage.api import (
     UsageEvidence,
     UsageSource,
 )
-from sddorchestrator.m_storage.sqlite_store import SqliteRunStore
+from sddorchestrator.mo_storage.sqlite_store import SqliteRunStore
 
 BASE = "a" * 40
 PLAN = "b" * 64
@@ -200,7 +200,7 @@ class RunPersistenceTests(TestCase):
                     run_id="run-1",
                     sequence=1,
                     base_commit=BASE,
-                    changed_paths=("src/m_document/api.py",),
+                    changed_paths=("src/mo_document/api.py",),
                     recorded_at=WHEN,
                 )
             )
@@ -218,7 +218,7 @@ class RunPersistenceTests(TestCase):
             reopened = SqliteRunStore(database)
             self.assertEqual("context_ready", reopened.list_events("run-1")[0].event)
             self.assertEqual(
-                ("src/m_document/api.py",), reopened.list_changes("run-1")[0].changed_paths
+                ("src/mo_document/api.py",), reopened.list_changes("run-1")[0].changed_paths
             )
             self.assertEqual(artifact, reopened.get_artifact(artifact.artifact_id))
             with self.assertRaises(EvidenceError):

@@ -9,35 +9,35 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from sddorchestrator.m_apatch.api import (
+from sddorchestrator.mo_apatch.api import (
     ApatchStatus,
     LocalWorkflowRequest,
     StepOutcome,
     StepResult,
 )
-from sddorchestrator.m_changes.api import ChangeAction, ChangeSet, FileChange
-from sddorchestrator.m_context.api import ContextBundle, ContextRequest
-from sddorchestrator.m_handoff.api import HandoffRequest, HandoffResult
-from sddorchestrator.m_models.api import (
+from sddorchestrator.mo_changes.api import ChangeAction, ChangeSet, FileChange
+from sddorchestrator.mo_context.api import ContextBundle, ContextRequest
+from sddorchestrator.mo_handoff.api import HandoffRequest, HandoffResult
+from sddorchestrator.mo_models.api import (
     ModelReply,
     ModelRequest,
     ModelResult,
     ReplyKind,
     RunStatus,
 )
-from sddorchestrator.m_orchestration.api import (
+from sddorchestrator.mo_orchestration.api import (
     LoopError,
     LoopStatus,
     TaskContextScope,
     TaskRunReport,
     TaskRunRequest,
 )
-from sddorchestrator.m_orchestration.approval import OperatorApprovalFile
-from sddorchestrator.m_orchestration.lock import exclusive_run_lock
-from sddorchestrator.m_orchestration.runner import TaskContextService, TaskLoop
-from sddorchestrator.m_sdd.api import GitSnapshot, SelectedTask, TaskSelectionError
-from sddorchestrator.m_storage.api import OperationOutcome
-from sddorchestrator.m_storage.sqlite_store import SqliteRunStore
+from sddorchestrator.mo_orchestration.approval import OperatorApprovalFile
+from sddorchestrator.mo_orchestration.lock import exclusive_run_lock
+from sddorchestrator.mo_orchestration.runner import TaskContextService, TaskLoop
+from sddorchestrator.mo_sdd.api import GitSnapshot, SelectedTask, TaskSelectionError
+from sddorchestrator.mo_storage.api import OperationOutcome
+from sddorchestrator.mo_storage.sqlite_store import SqliteRunStore
 
 BASE = "a" * 40
 
@@ -48,7 +48,7 @@ def run_id(report: TaskRunReport) -> str:
     return report.run_id
 
 
-PATH = "src/sample/m_doc/api.py"
+PATH = "src/sample/mo_doc/api.py"
 
 
 class FakeSelection:
@@ -200,7 +200,7 @@ class TaskLoopTests(TestCase):
         self.service = TaskContextService(
             FakeSelection(self.repository), self.contexts, self.exporter
         )
-        self.scope = TaskContextScope(owning_modules=("src/sample/m_doc",), change_paths=(PATH,))
+        self.scope = TaskContextScope(owning_modules=("src/sample/mo_doc",), change_paths=(PATH,))
 
     def request(
         self,
@@ -243,9 +243,9 @@ class TaskLoopTests(TestCase):
         self.assertEqual(1, model.calls)
 
     def test_needs_context_requests_are_limited(self) -> None:
-        allowed = "src/sample/m_dep/api.py"
+        allowed = "src/sample/mo_dep/api.py"
         scope = TaskContextScope(
-            owning_modules=("src/sample/m_doc",),
+            owning_modules=("src/sample/mo_doc",),
             change_paths=(PATH,),
             allowed_extra_paths=(allowed,),
         )
@@ -262,7 +262,7 @@ class TaskLoopTests(TestCase):
 
     def test_attempt_budget_exhaustion_blocks(self) -> None:
         model = FakeModel(
-            [ModelReply(ReplyKind.NEEDS_CONTEXT, '{"paths":["src/sample/m_dep/api.py"]}', BASE)]
+            [ModelReply(ReplyKind.NEEDS_CONTEXT, '{"paths":["src/sample/mo_dep/api.py"]}', BASE)]
         )
         report = self.loop(model).run(self.request(max_model_calls=1))
         self.assertEqual(LoopStatus.BLOCKED, report.status)

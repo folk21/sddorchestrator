@@ -49,7 +49,7 @@ there is no automatic switch to agent mode, Codex model entitlement or push.
 
 ## History and archive
 
-[`archive/engineering-history.md`](archive/engineering-history.md) records important dated design decisions; Git records exact file history. No superseded draft snapshot is created by default. After explicit developer acceptance, retired workstream documentation may move together under `archive/workstreams/<scope-name>/`; the task/plan pairs remain flat.
+[`archive/engineering-history.md`](archive/engineering-history.md) records durable design decisions and the historical MVP-01 implementation/T11 verification snapshots. It is not a current acceptance report or part of routine worker context; Git and the installed check tools own exact revisions and check results. No superseded draft snapshot is created by default. After explicit developer acceptance, retired workstream documentation may move together under `archive/workstreams/<scope-name>/`; the task/plan pairs remain flat.
 
 Archived material is not normative and is not the default context for coding tasks. Old `active/subspecs/` compatibility documents and the global `active/tasks/` placeholder are obsolete and should be removed when their tracked status has been confirmed.
 

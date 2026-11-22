@@ -8,8 +8,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from sddorchestrator.m_artifacts.api import ArtifactError, ArtifactLimits
-from sddorchestrator.m_artifacts.local_store import LocalArtifactStore
+from sddorchestrator.mo_artifacts.api import ArtifactError, ArtifactLimits
+from sddorchestrator.mo_artifacts.local_store import LocalArtifactStore
 
 
 class ArtifactStoreTests(TestCase):

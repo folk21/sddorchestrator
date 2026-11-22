@@ -1,22 +1,19 @@
 ---
 type: GEN_CODE
-title: MVP01-T06 — Task Implementation Plan (Draft)
+title: MVP01-T06 — Task Implementation Plan (Advisory)
 description: Advisory technical plan and test inventory for MVP01-T06.
 area: CODE
 runType: DEVELOP
 ---
-# MVP01-T06 — Task Implementation Plan (Draft)
+# MVP01-T06 — Task Implementation Plan (Advisory)
 
-- **Status:** DRAFT — proposal only; implementation NOT GRANTED.
 - **Normative task:** [MVP01-T06](subspec.md#mvp01-t06).
-- **Normative sub-spec:** [subspec.md](subspec.md).
-- **Acceptance IDs:** `MVP01-T06-A01`, `MVP01-T06-A02`.
 
 ## Implementation design and file scope
 
 ### Files and dependencies
 
-**Inspect:** `docs/APATCH.md`, installed `apatch` producer/parser and T01 findings, `m_changes/api.py`, `scripts/enable-apatch-fmt.py` only if relevant to installed checks. **Propose:** `src/sddorchestrator/m_handoff/{api.py,contract.md,zip_producer.py,verify.py}` and `tests/test_zip_handoff.py`.
+**Inspect:** `docs/APATCH.md`, installed `apatch` producer/parser and T01 findings, `mo_changes/api.py`, `scripts/enable-apatch-fmt.py` only if relevant to installed checks. **Propose:** `src/sddorchestrator/mo_handoff/{api.py,contract.md,zip_producer.py,verify.py}` and `tests/test_zip_handoff.py`.
 
 ### Container format (metadata is reserved, not committed source)
 
@@ -26,7 +23,7 @@ runType: DEVELOP
 <repo-name>/tests/test_changed.py
 ```
 
-`params.json` contains `schema_version: 1`, actual `repository`, `feature_branch`, exact `patch_file` basename and a full subject/body `commit_message`. Include `delete_paths` **only after verifying tracked regular-file status**, and verified-only optional `base_commit`. Never embed `patch_sha256` inside the ZIP. An optional `.apatch/created_patches.txt` is permissible only if the installed version requires/permits it and the complete creation history reconciles with local applied history.
+Populate the reserved metadata from independently validated `ChangeSet`, Git and developer-selected handoff inputs defined in [T06's normative contract](subspec.md#mvp01-t06). Serialize metadata deterministically; pass deletions as verified relative names and return the finalized archive digest separately. A missing local registry cannot be inferred from the archive itself.
 
 ### Producer sequence
 
@@ -45,14 +42,3 @@ runType: DEVELOP
 | `::test_untracked_delete_and_unverified_registry_rejected` | `A02`: no invented provenance |
 | `::test_sha256_computed_after_zip_finalization` | `A01`: digest is external, not self-referential |
 | `::test_existing_registry_prefix_must_match` | `A02`: can't bypass configured creation history |
-
-Prepare ZIP fixtures for the final acceptance task; no remote Git effects. Defer canonical checks and producer-specific test execution to T11.
-
-## Deferred execution rule
-
-Write the tests listed above as real deterministic assertions during this DEVELOP task,
-but do **not** execute, debug or tune them to implementation results. Do not run
-`run-tests.sh`, pytest, unittest or canonical `apatch CHK`; the final GEN_TESTS
-task MVP01-T11 owns verification. When a prerequisite cannot be established
-without an executable local feasibility probe, record it as BLOCKED and request
-explicit authorization for that bounded research probe (not a test-suite run).

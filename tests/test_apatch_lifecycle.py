@@ -8,15 +8,15 @@ import zipfile
 from dataclasses import replace
 from pathlib import Path
 
-from sddorchestrator.m_apatch.api import (
+from sddorchestrator.mo_apatch.api import (
     ApatchError,
     CommandResult,
     GitState,
     LocalWorkflowRequest,
     StepOutcome,
 )
-from sddorchestrator.m_apatch.client import LocalApatchClient
-from sddorchestrator.m_apatch.recovery import (
+from sddorchestrator.mo_apatch.client import LocalApatchClient
+from sddorchestrator.mo_apatch.recovery import (
     parse_status,
     permitted_continuation,
     planned_local_actions,
@@ -108,7 +108,7 @@ class ApatchLifecycleTests(unittest.TestCase):
                 "sddorchestrator/.apatch/params.json", json.dumps(metadata).encode("utf-8")
             )
             output.writestr("sddorchestrator/src/project/module.py", "value = 1\n")
-        from sddorchestrator.m_handoff.api import HandoffResult
+        from sddorchestrator.mo_handoff.api import HandoffResult
 
         self.handoff = HandoffResult(
             destination=archive,

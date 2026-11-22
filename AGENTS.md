@@ -14,7 +14,7 @@ description: Repository ownership, module contracts, SDD boundaries, verificatio
 
 ## Module naming and architecture
 
-- Every immediate module directory under `src/sddorchestrator/` MUST be named `m_*` and contain `api.py` and `contract.md`.
+- Every immediate module directory under `src/sddorchestrator/` MUST be named `mo_*` and contain `api.py` and `contract.md`.
 - Each `api.py` exposes narrow typed public DTOs and appropriate `typing.Protocol` interfaces; `contract.md` states observable behaviors, errors and side effects. Keep concrete adapters inside their owning module and use the package composition root to wire them.
 - Never import another module's private implementation. Keep dependencies acyclic, reuse real existing abstractions, and avoid speculative layers, catch-all modules or mutable service locators.
 - CODE tasks own module `contract.md` and focused unit tests alongside their implementation. DOCS owns general user/developer guides, not source contracts. E2E_TESTS owns integration/acceptance test execution.

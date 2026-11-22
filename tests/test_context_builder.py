@@ -7,10 +7,10 @@ from tempfile import TemporaryDirectory
 from typing import Any
 from unittest import TestCase
 
-from sddorchestrator.m_context.api import ContextError, ContextLimits, ContextRequest
-from sddorchestrator.m_context.builder import ContextBuilder
-from sddorchestrator.m_context.exporter import ManualContextExporter
-from sddorchestrator.m_sdd.api import GitSnapshot, SelectedTask
+from sddorchestrator.mo_context.api import ContextError, ContextLimits, ContextRequest
+from sddorchestrator.mo_context.builder import ContextBuilder
+from sddorchestrator.mo_context.exporter import ManualContextExporter
+from sddorchestrator.mo_sdd.api import GitSnapshot, SelectedTask
 
 _HEAD = "a" * 40
 _BRANCH = "feature/manual-context"
@@ -42,16 +42,16 @@ def make_fixture(root: Path) -> SelectedTask:
         "docs/specs/feature-cross-ref.yaml": (
             "schema_version: 2\nfeatures:\n"
             "  - feature_id: CONTEXT.RULE_BASED\n"
-            "    owners:\n      - src/sample/m_owner/api.py\n"
+            "    owners:\n      - src/sample/mo_owner/api.py\n"
             "    test_files:\n      - tests/test_owner.py\n"
         ),
-        "src/sample/m_owner/api.py": "def public_owner() -> int:\n    return 1\n",
-        "src/sample/m_owner/internal.py": "def private_owner() -> int:\n    return 2\n",
-        "src/sample/m_owner/nested/logic.py": "VALUE = 3\n",
-        "src/sample/m_dep/api.py": "def public_dependency() -> str:\n    return 'ok'\n",
-        "src/sample/m_dep/contract.md": "# Dependency contract\n",
-        "src/sample/m_dep/internal.py": "PRIVATE = True\n",
-        "src/sample/m_other/api.py": "OTHER = 7\n",
+        "src/sample/mo_owner/api.py": "def public_owner() -> int:\n    return 1\n",
+        "src/sample/mo_owner/internal.py": "def private_owner() -> int:\n    return 2\n",
+        "src/sample/mo_owner/nested/logic.py": "VALUE = 3\n",
+        "src/sample/mo_dep/api.py": "def public_dependency() -> str:\n    return 'ok'\n",
+        "src/sample/mo_dep/contract.md": "# Dependency contract\n",
+        "src/sample/mo_dep/internal.py": "PRIVATE = True\n",
+        "src/sample/mo_other/api.py": "OTHER = 7\n",
         "tests/test_owner.py": "def test_owner() -> None:\n    assert True\n",
         "docs/USAGE.md": "# Usage\n",
         "README.md": "# Example\n",
@@ -112,16 +112,16 @@ class ContextBuilderTests(TestCase):
             root = Path(temporary) / "repo"
             root.mkdir()
             task = make_fixture(root)
-            bundle = self._build(root, task, dependency_modules=("src/sample/m_dep",))
+            bundle = self._build(root, task, dependency_modules=("src/sample/mo_dep",))
             paths = {item.path for item in bundle.files}
             self.assertIn(_SPEC + "#MVP01-T03", paths)
             self.assertIn(_PLAN, paths)
-            self.assertIn("src/sample/m_owner/internal.py", paths)
-            self.assertIn("src/sample/m_owner/nested/logic.py", paths)
-            self.assertIn("src/sample/m_dep/api.py", paths)
-            self.assertIn("src/sample/m_dep/contract.md", paths)
+            self.assertIn("src/sample/mo_owner/internal.py", paths)
+            self.assertIn("src/sample/mo_owner/nested/logic.py", paths)
+            self.assertIn("src/sample/mo_dep/api.py", paths)
+            self.assertIn("src/sample/mo_dep/contract.md", paths)
             self.assertIn("tests/test_owner.py", paths)
-            self.assertNotIn("src/sample/m_dep/internal.py", paths)
+            self.assertNotIn("src/sample/mo_dep/internal.py", paths)
             self.assertEqual(_SECTION, bundle.files[0].content)
             self.assertNotIn("### MVP01-T04", "\n".join(item.content for item in bundle.files))
 
@@ -130,13 +130,13 @@ class ContextBuilderTests(TestCase):
             root = Path(temporary) / "repo"
             root.mkdir()
             task = make_fixture(root)
-            first = self._build(root, task, dependency_modules=("src/sample/m_dep",))
-            second = self._build(root, task, dependency_modules=("src/sample/m_dep",))
+            first = self._build(root, task, dependency_modules=("src/sample/mo_dep",))
+            second = self._build(root, task, dependency_modules=("src/sample/mo_dep",))
             self.assertEqual(first, second)
             self.assertEqual(first.manifest_sha256, second.manifest_sha256)
             rendered = ManualContextExporter().render(first)
             self.assertEqual(len(rendered.encode()), first.byte_count)
-            self.assertIn("=== FILE: src/sample/m_owner/internal.py ===", rendered)
+            self.assertIn("=== FILE: src/sample/mo_owner/internal.py ===", rendered)
             for item in first.files:
                 self.assertEqual(hashlib.sha256(item.content.encode()).hexdigest(), item.sha256)
 
@@ -149,8 +149,8 @@ class ContextBuilderTests(TestCase):
                 self._build(
                     root,
                     task,
-                    dependency_modules=("src/sample/m_dep",),
-                    change_paths=("src/sample/m_dep/api.py",),
+                    dependency_modules=("src/sample/mo_dep",),
+                    change_paths=("src/sample/mo_dep/api.py",),
                 )
             self.assertEqual("CHANGE_SCOPE_DENIED", invalid.exception.code)
             tests_bundle = self._build(root, task, change_paths=("tests/test_owner.py",))
@@ -164,7 +164,7 @@ class ContextBuilderTests(TestCase):
             )
             self.assertIn("docs/USAGE.md", {item.path for item in docs_bundle.files})
             self.assertNotIn(
-                "src/sample/m_owner/internal.py", {item.path for item in docs_bundle.files}
+                "src/sample/mo_owner/internal.py", {item.path for item in docs_bundle.files}
             )
 
     def test_symlink_secret_traversal_and_binary_are_denied(self) -> None:
@@ -175,18 +175,18 @@ class ContextBuilderTests(TestCase):
             with self.assertRaises(ContextError) as traversal:
                 self._build(root, task, owning_modules=("../outside",))
             self.assertEqual("UNSAFE_PATH", traversal.exception.code)
-            link = root / "src/sample/m_owner/link.py"
-            link.symlink_to(root / "src/sample/m_dep/internal.py")
+            link = root / "src/sample/mo_owner/link.py"
+            link.symlink_to(root / "src/sample/mo_dep/internal.py")
             with self.assertRaises(ContextError) as symlink:
                 self._build(root, task)
             self.assertEqual("SYMLINK_DENIED", symlink.exception.code)
             link.unlink()
-            (root / "src/sample/m_owner/token.json").write_text("secret", encoding="utf-8")
+            (root / "src/sample/mo_owner/token.json").write_text("secret", encoding="utf-8")
             with self.assertRaises(ContextError) as secret:
                 self._build(root, task)
             self.assertEqual("PROTECTED_PATH", secret.exception.code)
-            (root / "src/sample/m_owner/token.json").unlink()
-            (root / "src/sample/m_owner/binary.py").write_bytes(b"a\x00b")
+            (root / "src/sample/mo_owner/token.json").unlink()
+            (root / "src/sample/mo_owner/binary.py").write_bytes(b"a\x00b")
             with self.assertRaises(ContextError) as binary:
                 self._build(root, task)
             self.assertEqual("BINARY_SOURCE", binary.exception.code)
@@ -210,7 +210,7 @@ class ContextBuilderTests(TestCase):
             root = Path(temporary) / "repo"
             root.mkdir()
             task = make_fixture(root)
-            extra = "src/sample/m_other/api.py"
+            extra = "src/sample/mo_other/api.py"
             with self.assertRaises(ContextError) as denied:
                 self._build(root, task, extra_read_paths=(extra,))
             self.assertEqual("EXTRA_CONTEXT_DENIED", denied.exception.code)
@@ -247,14 +247,14 @@ class ContextBuilderTests(TestCase):
             self.assertIn("frontend/widgets/api.py", files)
             self.assertIn("frontend/widgets/contract.md", files)
             self.assertNotIn("frontend/widgets/private.ts", files)
-            self.assertNotIn("src/sample/m_owner/internal.py", files)
+            self.assertNotIn("src/sample/mo_owner/internal.py", files)
 
     def test_ignored_python_caches_do_not_expand_module_context(self) -> None:
         with TemporaryDirectory() as temporary:
             root = Path(temporary) / "repo"
             root.mkdir()
             task = make_fixture(root)
-            cache = root / "src/sample/m_owner/__pycache__"
+            cache = root / "src/sample/mo_owner/__pycache__"
             cache.mkdir()
             (cache / "api.cpython-312.pyc").write_bytes(b"cache")
             bundle = self._build(root, task)

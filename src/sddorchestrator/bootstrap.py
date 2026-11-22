@@ -3,19 +3,19 @@
 from collections.abc import Sequence
 from pathlib import Path
 
-from sddorchestrator.m_cli.runner import CliRunner
-from sddorchestrator.m_logging.stderr import StderrJsonSink
-from sddorchestrator.m_orchestration.api import ContextPreparationProtocol
-from sddorchestrator.m_project.inspector import ProjectInspector
+from sddorchestrator.mo_cli.runner import CliRunner
+from sddorchestrator.mo_logging.stderr import StderrJsonSink
+from sddorchestrator.mo_orchestration.api import ContextPreparationProtocol
+from sddorchestrator.mo_project.inspector import ProjectInspector
 
 
 def _context_service(repository: Path, approval_file: Path) -> ContextPreparationProtocol:
     """Wire a trusted read-only selector lazily; doctor needs no SDD dependencies."""
-    from sddorchestrator.m_context.builder import ContextBuilder
-    from sddorchestrator.m_context.exporter import ManualContextExporter
-    from sddorchestrator.m_orchestration.approval import OperatorApprovalFile
-    from sddorchestrator.m_orchestration.runner import TaskContextService
-    from sddorchestrator.m_sdd.selection import LocalGitRevisionReader, TaskSelector
+    from sddorchestrator.mo_context.builder import ContextBuilder
+    from sddorchestrator.mo_context.exporter import ManualContextExporter
+    from sddorchestrator.mo_orchestration.approval import OperatorApprovalFile
+    from sddorchestrator.mo_orchestration.runner import TaskContextService
+    from sddorchestrator.mo_sdd.selection import LocalGitRevisionReader, TaskSelector
 
     git = LocalGitRevisionReader()
     approvals = OperatorApprovalFile(repository, approval_file, git)

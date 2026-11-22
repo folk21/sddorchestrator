@@ -55,7 +55,7 @@ to export.
 
 For syntax, scope selectors, approval-file requirements and limitations see
 [installation and manual export](docs/INSTALLATION.md) and the
-[CLI contract](src/sddorchestrator/m_cli/contract.md).
+[CLI contract](src/sddorchestrator/mo_cli/contract.md).
 
 ## Implementation boundaries
 
@@ -66,7 +66,7 @@ Optional external local `apatch` activity requires explicit approval and
 reconciliation; uncertain effects remain `UNKNOWN`. There is no general
 self-healing loop, multi-task scheduler, automatic model selection or authorized
 live agent workspace in this version. Public interfaces and limitations live
-in each `src/sddorchestrator/m_*/contract.md`.
+in each `src/sddorchestrator/mo_*/contract.md`.
 
 External `apatch` remains the only Git/check lifecycle owner. This repository
 never treats a successful model response as permission to apply, commit, push

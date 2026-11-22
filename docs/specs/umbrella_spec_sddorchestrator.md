@@ -14,15 +14,12 @@ description: Long-term architecture, operating constraints and staged capabiliti
 
 ## 1. Existing development process
 
-The current process already works and must remain available:
-
-1. A strong model uses periodically refreshed, concatenated repository snapshots to help produce the project scaffold, umbrella specification, sub-specifications, tasks, and implementation plans.
-2. The model generates incremental ZIP handoffs containing complete new/modified files and reserved `apatch` metadata, including deletions and Git workflow parameters.
-3. The developer uses the external `apatch` tool to apply the archive, select a feature branch, run formatting and checks, and perform separately authorized commit/push/PR/merge/sync operations.
-4. When a check fails, the developer currently copies the failure back to the model and obtains another incremental correcting ZIP. Approved SDD checkpoints advance only on confirmed work.
-5. The developer and strong models conduct periodic broader reviews; manual observations become additional work items. Repository snapshots are periodically refreshed so subsequent architectural work is based on newer files.
-
-This process works but involves repeated manual transfers, failure diagnosis, task coordination, and preparation of test/review evidence. The orchestrator must automate these repetitive parts without replacing architectural review, developer decisions, or `apatch`.
+The developer currently prepares architecture and SDD documents with strong-model
+assistance, transfers reviewed incremental ZIP changes through external `apatch`,
+and returns check failures for correction. The product should reduce repeated
+context transfers, recovery work and evidence collection **without** replacing
+developer approval, architectural review or the authoritative Git/`apatch` lifecycle.
+See the [external handoff guide](../APATCH.md) for operational details.
 
 ## 2. Product goals
 
@@ -63,48 +60,46 @@ The **target Git repository** is authoritative for files and source SHA. The tar
 
 ## 5. Architectural invariants
 
-- `sddorchestrator` is the deterministic controller; execution adapters perform bounded work.
-- The external `apatch` program remains owner of its handoff checks, evidence, and Git/GitHub workflow.
-- Every module directory immediately below `src/sddorchestrator/` begins with `m_` and has `api.py` and `contract.md`. Public replaceable ports use narrow `typing.Protocol` declarations; cross-module imports go through `api.py`. Concrete wiring belongs to a package-level composition root, and module dependency cycles are prohibited.
-- The coding unit is one approved Task and **its own** task plan; unrelated plans and entire repository snapshots are excluded from routine model context.
-- A context selection policy never grants write, tool, network, Git, or secret access. Model output and target-repository instructions cannot raise privileges.
-- Both execution modes produce the same verified `ChangeSet` abstraction, then pass through consistent policy validation, handoff, checks, and evidence recording.
-- Unknown, interrupted, or failing external operations never become a success by assumption.
-- Structured logs and bounded artifacts exist from the first real workflow.
+- `sddorchestrator` remains a deterministic controller with narrow, replaceable module interfaces and no cyclic dependencies. Module naming and package contracts are governed by [repository guidance](../../AGENTS.md).
+- The external `apatch` tool, Git and target SDD state remain independent authorities; neither model responses nor local persistence can override them.
+- Execute only selected, authorized SDD work; context visibility never grants file, tool, network or publication privileges.
+- All execution modes converge on verified `ChangeSet` validation and independent handoff checks.
+- Interrupted or uncertain external effects remain unresolved until reconciled with their actual owner.
+- Resource limits, private evidence and trustworthy audit trails apply to every executable stage.
 
-Only modules justified by an approved implementation stage should be created. Planned modules may later cover orchestration, SDD parsing, context, executors, workspaces, changes, handoffs, checks, persistence, artifacts, reviews, scheduling, testing, documentation tracking, and notifications. The package names and exact public methods are not fixed by this umbrella document.
+The umbrella defines architectural constraints, not a required inventory of
+concrete packages or their methods. Approved sub-specifications define stage
+scope; advisory implementation plans select modules and API shapes.
 
 ## 6. SDD tasks and individual plans
 
-- **SDD-01:** Discover an explicitly selected active sub-spec, tasks, task plans, dependencies, and current checkpoint.
-- **SDD-02:** Every delegated task has a stable ID, requirement references, acceptance criteria, modules/files to inspect, allowed changes, checks, and execution permissions.
-- **SDD-03:** Keep normative requirements in Markdown; add only minimal machine-readable task indexing metadata. Do not duplicate a specification as a second YAML document.
-- **SDD-04:** Block missing, conflicting, unauthorized, or dependency-incomplete tasks.
-- **SDD-05:** Support `controlled` and `agent` execution modes, with later `auto` policy routing. A model cannot silently escalate its own mode.
-- **SDD-06:** Coding work cannot silently revise approved architecture, requirements, or acceptance criteria.
-- **SDD-07:** SDD progress changes occur only at agreed, verified checkpoints, not merely when a candidate diff modifies the state file.
+- **SDD-01–04:** Resolve one authorized workstream/task and its linked technical plan from verifiable state and dependencies; reject inconsistent or missing selection evidence.
+- **SDD-05–07:** Support separately authorized execution modes without privilege escalation, prohibit unilateral requirement changes, and advance progress only on verified developer-controlled decisions.
 
-For this repository, each active sub-specification is one `docs/specs/active/<scope-name>/` directory with **one normative `subspec.md` containing all tasks**, and separate linked `task_impl_plan_<nn>_<slug>.md` advisory plans. No duplicate `task_*.md` documents or global `impl_plan.md` exist. Each task declares `task_type` (`GEN_CODE`, `UPD_DOCS`, `GEN_TESTS`), `area` (`CODE`, `DOCS`, `E2E_TESTS`) and `rtype` (`DEVELOP` or final `ACCEPT`). `STATE.json.selectedTaskId` identifies one task section; that pointer does not itself authorize implementation. All Markdown documents begin with YAML front matter. See `docs/specs/AGENTS.md`.
-
-The particular task metadata schema and selection rules require a separate sub-spec.
+The [specification engineering rules](AGENTS.md) define document ownership.
+The [active MVP-01 sub-specification](active/task-execution-loop/subspec.md)
+owns its actual task IDs, classifications, prerequisites, approval gates and
+acceptance criteria. Individual task plans describe the implementation approach;
+the umbrella does not repeat their file layout, parser schema or checkpoint rules.
 
 ## 7. Controlled execution
 
-- **EX-01:** The orchestrator selects files and builds a bounded prompt from the current task, its individual plan, repository policy, relevant `AGENTS.md`, owning `api.py`/`contract.md`, dependent public APIs, code, and tests.
-- **EX-02:** In strict controlled mode, the model must not read arbitrary files or invoke shell, Git, network, or workspace-editing tools. It returns a structured `PATCH`, `NEEDS_CONTEXT`, or `BLOCKED` response (names provisional).
-- **EX-03:** Edits are validated against exact base content and allowed paths. The model does not apply changes itself.
-- **EX-04:** `NEEDS_CONTEXT` may request limited additional files, symbols, usages, or tests; the orchestrator checks policy and token budgets before providing any material.
-- **EX-05:** Confirm actual Codex CLI support for tool-free, structured execution in a local feasibility spike. Read-only permissions alone do not prove that a model is unable to inspect files. If strict isolation cannot be established, do not mislabel an agent session as controlled execution.
+- **EX-01:** Supply bounded context from one authorized task, its plan, repository policies and relevant source contracts.
+- **EX-02:** Tool-free proposal mode requires enforceable denial of model filesystem, shell, Git and network tools; return structured proposals or an explicit blocked result.
+- **EX-03–04:** Independently validate edits and gate additional context by read policy and resource budgets.
+- **EX-05:** Treat CLI capabilities as installation-specific evidence; read-only filesystem controls alone do not prove tool-free execution.
+
+The exact supported executor mode, output schema and task acceptance gates belong
+to the [active sub-specification](active/task-execution-loop/subspec.md), not
+this roadmap.
 
 ## 8. Full agent execution
 
-- **EX-06:** Complex tasks may run through a real coding agent, with Codex CLI the initial candidate. The agent can inspect files, edit code, and run explicitly allowed commands inside a separately isolated workspace.
-- **EX-07:** Limit workspace visibility, secrets, command access, network, wall time, token use, and resources. A Git worktree is a separation mechanism, not a security sandbox.
-- **EX-08:** Collect actual post-run changes as a `ChangeSet`; agent-controlled commit, push, merge, PR, and SDD acceptance are prohibited.
-- **EX-09:** Independent verification must occur at the authorized acceptance boundary, never inferred from an agent's self-report. For MVP-01 this is the final GEN_TESTS task, not each DEVELOP iteration.
-- **EX-10:** Allow controlled-to-agent escalation only under explicit project policy and authorization.
+- **EX-06–07:** Future coding agents require independently approved, resource-limited and genuinely isolated workspaces.
+- **EX-08–09:** Inspect real workspace changes and independently verify results; agents cannot approve, commit or publish their own output.
+- **EX-10:** Escalation from proposal to agent mode requires an explicit policy decision, never a model-initiated fallback.
 
-The shared lifecycle is `Task selection → Context/workspace → Executor → ChangeSet → Policy guards → apatch handoff → Follow-up task ZIPs on one branch → Final tests/CHK → Authorized publication`. Intermediate DEVELOP tasks do not run checks/test suites. A verified checkpoint requires actual final evidence; no check is inferred from a successful unverified commit. Failures lead to bounded correction or `BLOCKED`, not an unbounded agent conversation.
+This is a future capability, not an authorized fallback for MVP-01.
 
 ## 9. Context policy and minimization
 
@@ -128,150 +123,34 @@ The shared lifecycle is `Task selection → Context/workspace → Executor → C
 
 ## 10A. Proposed cost-aware, plugin-oriented execution design (draft)
 
-**Proposal status:** DRAFT on 2026-11-22. The already approved MVP-01 task
-sequence, its `DEVELOP` test deferral, T01 tool-free isolation block, and one-branch
-`apatch` rules remain effective until the developer separately approves a revised
-active sub-spec and explicitly authorizes the necessary repository-guidance changes.
-This section specifies the candidate target architecture, not installed capabilities.
+**Status: DRAFT (2026-11-22); not operative.** The proposal would add
+trusted, capability-probed executor plugins; architect-classified task complexity
+and deterministic Luna/Sol profiles; scoped reusable context; risk-based
+candidate verification; bounded repair; and honest usage/cache accounting.
 
-### 10A.1. Trusted executor plugins
-
-- The orchestration core selects tasks, context, permissions, execution mode,
-  verification and budgets. It MUST NOT be an always-on LLM coordinator.
-- The first registered executor is `codex_cli`; additional executors are future
-  implementations of one typed `ExecutorPlugin` protocol. An explicit allowlisted
-  registry is sufficient; no dynamic third-party code discovery or package marketplace
-  is required. A plugin MUST NOT choose its own authorization or broaden scope.
-- A `probe()` result describes *observed* executable version, supported CLI flags,
-  login route, model availability, output schema/JSONL events, usage fields and
-  enforceable tool/workspace restrictions. Unknown capabilities are unsupported
-  until independently verified on the operator's installed version.
-- An execution request carries the exact selected task, Git/manifest identity,
-  input artifact or prompt, read/write/execution scopes, profile, deadline,
-  per-attempt budgets and explicit mode. The result distinguishes terminal
-  model output, actual workspace changes, cancellation/timeout, unknown side
-  effects, and measured versus unknown usage.
-- `CONTROLLED_PROPOSAL` is a structured PATCH-producing path with **proven**
-  tool-free execution; until proven it remains `BLOCKED`. `ISOLATED_AGENT` is a
-  separately approved, explicitly sandboxed route with no access to the target
-  checkout or credentials. Model-side statements not to use tools are not a
-  security boundary. A read-only worktree or `--sandbox read-only` does not
-  establish a tool-free invocation. No automatic escalation between modes.
-- The CLI plugin MUST NOT assume that stdin suppresses ordinary Codex instruction
-  discovery, that `--ephemeral` saves tokens or provides a provider cache hit, or
-  that `--json` enforces a PATCH schema. Exact input conventions, supported flags,
-  structured-output controls and tool events require versioned local probes.
-  The plugin must avoid duplicate `AGENTS.md` instructions when equivalence is
-  verifiable, without removing required policy content from the effective context.
-
-### 10A.2. Complexity, routing and subscription limits
-
-- A strong architectural model proposes `complexity: LOW | NORMAL | HIGH` for
-  every task in the normative `subspec.md`, with a short justification and
-  independently assessed risk. Task plans must not duplicate the classification
-  in front matter; current `type`, `area`, `runType` remain unchanged.
-- Candidate routing: `LOW` and `NORMAL` -> `luna`, `HIGH` -> `sol`. These are
-  logical **profiles**, not fixed CLI model identifiers or a promise that a model
-  is available under the user's ChatGPT subscription. Concrete IDs, allowed
-  reasoning effort and runtime settings are configured and probed per installation.
-- Routing is deterministic, without an LLM classifier on every execution. Missing
-  complexity, unavailable model or unverified subscription route yields `BLOCKED`
-  (or an explicit developer policy decision), not silent substitution with a
-  more expensive model. Upgrading `luna` to `sol` requires a separately declared
-  bounded escalation policy and evidence of the triggering failure.
-- Complexity predicts worker capability; verification intensity is additionally
-  determined by **risk** (public API/contract changes, security, data migrations,
-  multi-module edits and external effects). Low complexity is not low risk.
-
-### 10A.3. Module-scoped context and sessions
-
-- Each worker invocation loads exactly one authorized SDD task section and its
-  individual plan. Its default source scope is the complete explicitly selected
-  owning module; other modules contribute only `api.py` and `contract.md`.
-  `FOCUSED` is a smaller opt-in selection for bounded local tasks. `MULTI_OWNER`
-  requires explicit owners and per-owner read/write permissions; imports never
-  confer ownership or permission to edit a dependency.
-- Split the representation into a stable, content-addressed prefix (rules,
-  module sources and public dependency contracts) and a task-specific suffix
-  (selected task, plan, current Git identity and change scope). Preserve stable
-  ordering and byte identity, and record per-file SHA-256 plus selection-policy
-  version. A content cache is an optimization, **not** Git authority.
-- A module context session groups sequential tasks and tracks previous manifests,
-  verified task deltas and the installed provider's continuation capabilities.
-  For independent/ephemeral calls, send a complete **current** authorized context;
-  do not assume the model remembers files from previous invocations. A delta-only
-  call requires an actually verified continuation session, explicit drift checks
-  and recovery by full resynchronization when needed.
-- After every verified source change, invalidate affected source blocks and public
-  dependency contracts. Bind edit validation and acceptance evidence to the
-  observed current Git HEAD, regardless of cache/session reuse. Model provider
-  cache hits cannot be inferred from matching prompt strings alone.
-- Context overflow must fail with actionable diagnostics; no silent truncation
-  of task requirements or required contracts. Never optimize by dropping secrets
-  policy or developer authorization checks.
-
-### 10A.4. Adaptive non-LLM feedback and repair
-
-- Candidate verification profiles are `FAST` (format/lint/static), `SCOPED`
-  (`FAST` plus relevant unit and contract tests), and `FULL` (complete configured
-  suite including applicable integration/E2E checks). Each task declares a
-  minimum profile, which risk rules can raise but no plugin can lower.
-- Once the repository policy is explicitly revised, execute bounded early
-  checks on the candidate in a disposable or otherwise approved isolated
-  environment. Test/build scripts execute repository code; read/write/network
-  limitations must be reviewed. Preliminary passing checks are not canonical
-  `apatch CHK` evidence. The actual applied revision still requires the
-  installed `apatch` safety gates and a final clean-HEAD `CHK` before merge.
-- Feedback to the worker is a short, deterministic error classification with
-  relevant source/trace excerpts and references to complete protected logs.
-  Never use an arbitrary 'last 20 lines' heuristic as the only diagnosis.
-- Allow a small configured repair budget (initial candidate plus bounded
-  corrections); each attempt is revalidated against the current source and
-  declared scope. Escalation to a stronger model and additional context have
-  separate explicit budgets. Persistent defects or unknown external effects
-  stop at `BLOCKED`/`UNKNOWN`, never at fabricated success.
-- The current MVP-01 `DEVELOP` prohibition on executing tests remains effective
-  until `AGENTS.md`, the active sub-spec, individual plans and canonical check
-  policies are jointly revised with explicit developer authorization.
-
-### 10A.5. Accounting and comparison
-
-Record plugin/version/model/profile/effort, context bytes and manifest, duration,
-turns/attempts, successful fixes, static/test outcomes, reported input/output/
-reasoning/cache usage and whether the value was measured, estimated or unknown.
-Subscription limits must be reported separately from API monetary costs. Optimize
-resources **per accepted task**, not by assuming a short prompt, subagent or cache
-hit is always cheaper. Compare full-owner, focused, and continued-session
-strategies on the same tasks before expanding the complexity of the runtime.
-
-### 10A.6. Migration and authorization gates
-
-Preserve the already committed T01-T06 public interfaces and historical `apatch`
-commits. Propose narrow compatible adapters; do not rewrite old overlays or mark
-incomplete tasks accepted. The pending v2 amendment in the active MVP-01 sub-spec
-is a design candidate only. Activation requires: developer approval of revised
-requirements, a separate explicit request to update protected `AGENTS.md`
-policies, compatible validation/test expectations, and observed Codex CLI
-capabilities. Until then, do not run `DEVELOP` tests, invoke unapproved workspace
-agents, select unproven CLI model IDs, or create additional Git branches.
+The umbrella deliberately records only these **product-level directions**.
+The [proposed MVP-01 v2 amendment](active/task-execution-loop/subspec.md#proposed-v2-amendment-cost-aware-execution-draft-not-operative)
+contains the detailed candidate requirements, profile matrix, acceptance
+oracles and activation gates. Individual linked task plans contain proposed
+implementation mechanisms and tests. No candidate changes existing approvals,
+DEVELOP test deferral, Codex tool-isolation requirements, or the external
+`apatch` final verification and publication gates.
 
 ## 11. Change sets and `apatch` handoff
 
-- **PATCH-01:** Both executors yield a normalized base-bound `ChangeSet` describing added, modified, deleted, and moved files with source identity and verifiable contents.
-- **PATCH-02:** Validate edits exactly before any write: paths, content hashes, format, allowed scopes, unsafe file types, symlinks, and stale contexts. No uncontrolled fuzzy patching.
-- **PATCH-03:** In agent mode inspect the actual workspace diff, including untracked, deleted, and renamed files, rather than trusting an agent summary.
-- **PATCH-04:** Produce an `apatch`-compatible **incremental** ZIP with full new/modified regular files, optional `delete_paths` in reserved `.apatch/params.json`, branch and commit message metadata, and required registry metadata when verifiable. Check archive safety, byte equality, integrity, and SHA-256.
-- **PATCH-05:** Respect the installed `apatch` command contract, confirmed branch state, follow-up history, failed `CHK` recovery, and developer approval. Do not blindly reapply or bypass a failed/unknown handoff.
-- **PATCH-06:** Do not declare commit, push, PR, merge, sync, or scope acceptance from ZIP creation alone.
+- **PATCH-01–03:** Treat model and agent edits as untrusted, source-bound `ChangeSet` candidates; independently reject unsafe, stale or unauthorized changes.
+- **PATCH-04–05:** Prepare compatible incremental `apatch` handoffs and recover through observed external status, not assumed effects or replay.
+- **PATCH-06:** ZIP creation is neither application nor authorization for Git or SDD acceptance.
+
+The active [MVP-01 requirements](active/task-execution-loop/subspec.md#normative-requirements)
+determine exact handoff constraints; file-member layouts and implementation
+algorithms belong to the task plan.
 
 ## 12. Checks, independent review, and approval
 
-- **REV-01:** For MVP-01 `DEVELOP` tasks, write focused tests without executing or debugging them. The penultimate `UPD_DOCS` task synchronizes guides, and the final `GEN_TESTS` / `ACCEPT` task reconciles tests, runs the entire lint/type/unit/integration/architecture suite and canonical `apatch CHK`. Preserve final clean-HEAD verification and explicit publication authorization. Later stages may define different approved check boundaries.
-- **REV-02:** Preserve exact commands, exit codes, bounded stdout/stderr, timeouts, environment identity, and results. Do not weaken tests or allow a model to change verification policy to obtain a pass.
-- **REV-03:** Offer read-only LLM review of task changes and violations with file/line and rule evidence; retain `PASS`, `WARN`, `BLOCK`, and `INCONCLUSIVE` as distinct outcomes.
-- **REV-04:** Use existing `apatch REV` and evidence mechanisms where compatible, without duplicate review or Git implementations.
-- **REV-05:** At scope boundaries, package initial/final SHA, changed contracts, diff, task logs, check summaries, review findings, and unresolved issues for a strong model and developer.
-- **REV-06:** Human approval is required for completion of the scope; model review is supporting evidence rather than acceptance.
+- **REV-01–02:** Enforce stage-appropriate independent checks, exact evidence, policy isolation and developer-controlled final acceptance. Detailed check timing and gates belong to each active sub-specification.
+- **REV-03–04:** Support read-only review with explicit findings and reuse compatible external `apatch` review facilities without replacing their owners.
+- **REV-05–06:** Summarize checked source identities, contracts, changes and unresolved decisions for periodic strong-model/developer review; no model verdict alone accepts a scope.
 
 ## 13. Queue, scheduling, and multiple projects
 
@@ -332,14 +211,11 @@ Meaningful SDD decisions belong in the non-normative `docs/specs/archive/enginee
 
 ## 19. State machines and recovery
 
-Maintain distinct provisional state sets:
-
-- Job/Run: `PENDING`, `RUNNING`, `SUCCEEDED`, `FAILED`, `INTERRUPTED`, `UNKNOWN`.
-- Task: `READY`, `IN_PROGRESS`, `VALIDATING`, `REVIEW_REQUIRED`, `BLOCKED`, `ACCEPTED`.
-- Scope: `READY`, `RUNNING`, `REVIEW_REQUIRED`, `HUMAN_APPROVAL_REQUIRED`, `COMPLETED`, `BLOCKED`, `PAUSED`.
-- Documentation sync: `NOT_REQUIRED`, `PENDING`, `IN_PROGRESS`, `VERIFIED`, `BLOCKED`.
-
-State transitions must be explicit and persisted around external effects. Following a crash, re-read actual `apatch STS` and relevant Git/GitHub evidence before resuming. Never blindly repeat operations with side effects.
+Orchestrator runs, SDD tasks, sub-specification scopes and documentation sync
+have **distinct** state machines. Every transition requires attributable evidence;
+external changes must be journaled before side effects and reconciled after
+interruptions. Unknown outcomes cannot silently become success. Exact states,
+retry rules and user-visible operations belong to the applicable sub-specification.
 
 ## 20. Delivery stages
 
@@ -367,20 +243,11 @@ Insufficient context can produce locally plausible but architecturally invalid c
 
 ## 23. Open decisions before authorizing MVP-01
 
-1. Can the installed Codex CLI provide genuinely tool-free, structured controlled execution?
-2. Is unified diff or a structured edit operation format more reliable for the selected models?
-3. What exact task and task-plan metadata conventions will target projects support?
-4. Which verified Git/`apatch` checkpoint advances the target SDD state?
-5. What exact local commit and remote publish permissions are allowed by default?
-6. What process/file/network isolation is available on the developer's operating system?
-7. Which installed `apatch` commands, result files, registry, and `REV` features are stable integration points?
-8. What retry, context-request, time, and token limits are appropriate?
-9. What checks and review gates are required for an individual task versus the complete scope?
-10. How are `api.py` and `contract.md` synchronized before dependent tasks?
-11. When will documentation sync packages become available?
-12. Which token/cache metrics can Codex CLI actually report under subscription authentication?
-13. When may a task escalate from controlled to agent mode?
-14. Does each task require independent LLM review before committing in MVP-01?
-15. When and how should fresh concatenated repository snapshots be prepared for stronger-model work?
-
-The questions above require evidence and developer decisions. Their presence in this draft is not permission to implement the unresolved feature.
+The active [MVP-01 task definition](active/task-execution-loop/subspec.md)
+and [T01 feasibility plan](active/task-execution-loop/task_impl_plan_01_cli_feasibility.md)
+track the outstanding installed Codex/`apatch` behavior and safety evidence.
+Broader future-stage decisions remain open: supported isolation and executor
+models; trusted context and task metadata; verification and review costs;
+operational budgets, retry limits and caching evidence; and permissioned
+scheduling, documentation sync and publication. These questions do not
+implicitly authorize an implementation or alter an existing approval.

@@ -9,18 +9,18 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from sddorchestrator.m_changes.api import ChangeAction, ChangeSet, FileChange
-from sddorchestrator.m_context.api import ContextBundle
-from sddorchestrator.m_handoff.api import HandoffError, HandoffLimits, HandoffRequest
-from sddorchestrator.m_handoff.verify import verify_archive
-from sddorchestrator.m_handoff.zip_producer import ChangeSetZipProducer
-from sddorchestrator.m_sdd.api import GitSnapshot
+from sddorchestrator.mo_changes.api import ChangeAction, ChangeSet, FileChange
+from sddorchestrator.mo_context.api import ContextBundle
+from sddorchestrator.mo_handoff.api import HandoffError, HandoffLimits, HandoffRequest
+from sddorchestrator.mo_handoff.verify import verify_archive
+from sddorchestrator.mo_handoff.zip_producer import ChangeSetZipProducer
+from sddorchestrator.mo_sdd.api import GitSnapshot
 
 _HEAD = "a" * 40
 _BRANCH = "feature/work"
-_OLD = "src/demo/m_owner/service.py"
-_DELETE = "src/demo/m_owner/deleted.py"
-_ADD = "src/demo/m_owner/extra.py"
+_OLD = "src/demo/mo_owner/service.py"
+_DELETE = "src/demo/mo_owner/deleted.py"
+_ADD = "src/demo/mo_owner/extra.py"
 _MESSAGE = "Package a task edit\n\nInclude only verified source bytes and tracked deletions."
 
 
@@ -165,8 +165,8 @@ class ZipHandoffTests(TestCase):
                 "../elsewhere.py",
                 "src/demo/../escaped.py",
                 "src/demo/.apatch/params.json",
-                "src/demo/m_owner/AGENTS.md",
-                "src/demo/m_owner/private.key",
+                "src/demo/mo_owner/AGENTS.md",
+                "src/demo/mo_owner/private.key",
             )
             for index, path in enumerate(paths):
                 with self.subTest(path=path):
@@ -189,7 +189,7 @@ class ZipHandoffTests(TestCase):
             with self.assertRaises(HandoffError) as rejected:
                 producer.produce(request)
             self.assertEqual("SYMLINK_DENIED", rejected.exception.code)
-            colliding = "src/demo/m_owner/EXTRA.py"
+            colliding = "src/demo/mo_owner/EXTRA.py"
             request = _request(
                 root,
                 workspace / "duplicate.zip",

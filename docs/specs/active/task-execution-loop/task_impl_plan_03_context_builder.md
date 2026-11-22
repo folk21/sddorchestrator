@@ -1,32 +1,29 @@
 ---
 type: GEN_CODE
-title: MVP01-T03 — Task Implementation Plan (Draft)
+title: MVP01-T03 — Task Implementation Plan (Advisory)
 description: Advisory technical plan and test inventory for MVP01-T03.
 area: CODE
 runType: DEVELOP
 ---
-# MVP01-T03 — Task Implementation Plan (Draft)
+# MVP01-T03 — Task Implementation Plan (Advisory)
 
-- **Status:** DRAFT — proposal only; implementation NOT GRANTED.
 - **Normative task:** [MVP01-T03](subspec.md#mvp01-t03).
-- **Normative sub-spec:** [subspec.md](subspec.md).
-- **Acceptance IDs:** `MVP01-T03-A01`, `MVP01-T03-A02`, `MVP01-T03-A03`.
 
 ## Implementation design and file scope
 
 ### Existing and proposed paths
 
-**Inspect:** the one selected task section/plan, `m_sdd/{api.py,contract.md}`,
-`m_project/{api.py,contract.md}`, applicable `AGENTS.md`, and the selected
+**Inspect:** the one selected task section/plan, `mo_sdd/{api.py,contract.md}`,
+`mo_project/{api.py,contract.md}`, applicable `AGENTS.md`, and the selected
 feature mappings in `docs/specs/feature-cross-ref.yaml`. **Implement:**
-`src/sddorchestrator/m_context/{__init__.py,api.py,builder.py,policy.py,exporter.py,contract.md}`
-and `tests/test_context_builder.py`. `m_cli` will expose a convenient operator
+`src/sddorchestrator/mo_context/{__init__.py,api.py,builder.py,policy.py,exporter.py,contract.md}`
+and `tests/test_context_builder.py`. `mo_cli` will expose a convenient operator
 command in T09; do not couple the builder to Codex CLI or any model API.
 
 ### Contract and selection
 
 `ContextBuilder.build(repository, ContextRequest)` consumes a trusted, previously
-selected `m_sdd.api.SelectedTask` and a deterministic scoped read policy.
+selected `mo_sdd.api.SelectedTask` and a deterministic scoped read policy.
 `ContextBundle` carries ordered `ContextFile` entries, file/content hashes, a
 manifest digest, Git HEAD, area, feature IDs and an **independently supplied**
 candidate change scope. `ManualContextExporter.render(bundle)` returns a compact
@@ -66,8 +63,7 @@ provider-neutral context representation for later Codex/other adapters.
 | `::test_extra_context_requires_allowlist_and_bounded_rounds` | `A02`: repeated probing is bounded |
 | `::test_manual_export_is_private_and_cannot_overwrite` | `A03`: external output without model calls or repo writes |
 
-Document the tests as deterministic assertions, but do not execute or debug
-them in this DEVELOP task. Full test execution belongs to MVP01-T11.
+Use disposable source fixtures for these assertions and link failures to their selected file identities.
 
 ## Proposed v2 context and session extension (inactive)
 
@@ -84,12 +80,3 @@ Test concepts: deterministic block identity, no duplicate policy instructions,
 correct invalidation after source/contract edits, and denial of implicit
 cross-module edits. Never assume that apparent prompt reuse proves a provider
 cache hit.
-
-## Deferred execution rule
-
-Write the tests listed above as real deterministic assertions during this DEVELOP task,
-but do **not** execute, debug or tune them to implementation results. Do not run
-`run-tests.sh`, pytest, unittest or canonical `apatch CHK`; the final GEN_TESTS
-task MVP01-T11 owns verification. When a prerequisite cannot be established
-without an executable local feasibility probe, record it as BLOCKED and request
-explicit authorization for that bounded research probe (not a test-suite run).

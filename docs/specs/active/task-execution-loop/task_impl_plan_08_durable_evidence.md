@@ -1,22 +1,19 @@
 ---
 type: GEN_CODE
-title: MVP01-T08 — Task Implementation Plan (Draft)
+title: MVP01-T08 — Task Implementation Plan (Advisory)
 description: Advisory technical plan and test inventory for MVP01-T08.
 area: CODE
 runType: DEVELOP
 ---
-# MVP01-T08 — Task Implementation Plan (Draft)
+# MVP01-T08 — Task Implementation Plan (Advisory)
 
-- **Status:** DRAFT — proposal only; implementation NOT GRANTED.
 - **Normative task:** [MVP01-T08](subspec.md#mvp01-t08).
-- **Normative sub-spec:** [subspec.md](subspec.md).
-- **Acceptance IDs:** `MVP01-T08-A01`, `MVP01-T08-A02`.
 
 ## Implementation design and file scope
 
 ### Files and persistence boundary
 
-**Inspect:** `m_logging/{api.py,contract.md,stderr.py}`, `m_project/api.py`, `pyproject.toml`, `docs/TESTS.md`. **Propose:** `src/sddorchestrator/m_storage/{api.py,contract.md,sqlite_store.py,schema.py}` and `src/sddorchestrator/m_artifacts/{api.py,contract.md,local_store.py}` only when separate artifact ownership has real consumers. Add `tests/test_run_persistence.py` and `tests/test_artifact_store.py`.
+**Inspect:** `mo_logging/{api.py,contract.md,stderr.py}`, `mo_project/api.py`, `pyproject.toml`, `docs/TESTS.md`. **Propose:** `src/sddorchestrator/mo_storage/{api.py,contract.md,sqlite_store.py,schema.py}` and `src/sddorchestrator/mo_artifacts/{api.py,contract.md,local_store.py}` only when separate artifact ownership has real consumers. Add `tests/test_run_persistence.py` and `tests/test_artifact_store.py`.
 
 ### Minimal persistence schema (provisional)
 
@@ -57,26 +54,6 @@ Store bounded JSON events with project/task/run/attempt IDs, timestamps, state a
 | `::test_secrets_redacted_and_output_bounded` | `A02`: private data absent from routine logs |
 | `::test_missing_usage_remains_null` | `A02`: absent counts not reported as zero |
 
-Do not invoke `run-tests.sh` or canonical `CHK` in this DEVELOP task; T11 owns execution.
-
-## T08 implementation evidence (partial, verification deferred)
-
-The local T08 increment adds `m_storage` (`api.py`, `schema.py`,
-`sqlite_store.py`, `contract.md`) and `m_artifacts` (`api.py`,
-`local_store.py`, `contract.md`) plus deferred regression tests
-`tests/test_run_persistence.py` and `tests/test_artifact_store.py`.
-The SQLite adapter stores versioned run/attempt/operation records, typed
-nullable usage, bounded identifier-only events, a change-path index and
-private artifact references. An external operation is `UNKNOWN` from the
-moment its intent is persisted, and an explicit separately verified result
-is required before it is `CONFIRMED`.
-
-The artifact adapter creates owner-only files, verifies bytes and digests,
-and supports explicit expiration cleanup. The two stores are not a single
-transaction; T09 must coordinate artifact registration, runtime locks, intent
-persistence, live `apatch STS` reconciliation and external execution.
-No CLI wiring, local model invocation, automatic recovery, or SDD acceptance is
-claimed. Tests and canonical CHK remain deferred by the effective policy.
 
 ## Proposed v2 durable execution economics (inactive)
 
@@ -91,12 +68,3 @@ as API dollars. Preserve external operation intent before invoking `apatch`.
 Proposed tests: process restart with unknown cached-token fields; repeated
 attempt records; invalidated context session after a public contract change;
 and stable accounting per successfully accepted task.
-
-## Deferred execution rule
-
-Write the tests listed above as real deterministic assertions during this DEVELOP task,
-but do **not** execute, debug or tune them to implementation results. Do not run
-`run-tests.sh`, pytest, unittest or canonical `apatch CHK`; the final GEN_TESTS
-task MVP01-T11 owns verification. When a prerequisite cannot be established
-without an executable local feasibility probe, record it as BLOCKED and request
-explicit authorization for that bounded research probe (not a test-suite run).

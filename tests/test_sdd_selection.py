@@ -7,8 +7,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from sddorchestrator.m_sdd.api import GitSnapshot, TaskAuthorization, TaskSelectionError
-from sddorchestrator.m_sdd.selection import LocalGitRevisionReader, TaskSelector
+from sddorchestrator.mo_sdd.api import GitSnapshot, TaskAuthorization, TaskSelectionError
+from sddorchestrator.mo_sdd.selection import LocalGitRevisionReader, TaskSelector
 
 ROOT = Path(__file__).resolve().parents[1]
 HEAD = "a" * 40

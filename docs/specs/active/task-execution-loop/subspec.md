@@ -176,14 +176,14 @@ blocks task selection; these fields never grant execution or publication authori
 
 ## Existing baseline and implementation boundaries
 
-The initial scaffold exposes `m_cli` (`doctor` entrypoint), `m_project`
-(read-only inspection) and `m_logging` (structured stderr events). Subsequent
-partial T02 work adds `m_sdd` task selection, and T03 introduces a provider-neutral
-`m_context` builder/manual exporter. Their existence is not proof of task
-acceptance or end-to-end verification. The original [CLI contract](../../../../src/sddorchestrator/m_cli/contract.md),
-[project contract](../../../../src/sddorchestrator/m_project/contract.md) and
-[logging contract](../../../../src/sddorchestrator/m_logging/contract.md) remain
-public dependencies. Every immediate `src/sddorchestrator/m_*` module must have
+The initial scaffold exposes `mo_cli` (`doctor` entrypoint), `mo_project`
+(read-only inspection) and `mo_logging` (structured stderr events). Subsequent
+partial T02 work adds `mo_sdd` task selection, and T03 introduces a provider-neutral
+`mo_context` builder/manual exporter. Their existence is not proof of task
+acceptance or end-to-end verification. The original [CLI contract](../../../../src/sddorchestrator/mo_cli/contract.md),
+[project contract](../../../../src/sddorchestrator/mo_project/contract.md) and
+[logging contract](../../../../src/sddorchestrator/mo_logging/contract.md) remain
+public dependencies. Every immediate `src/sddorchestrator/mo_*` module must have
 `api.py` and `contract.md`.
 
 The only approved executor candidate is Codex CLI through the existing ChatGPT login.
@@ -372,9 +372,9 @@ Turn a validated `ChangeSet` into exactly one safe incremental archive accepted 
 
 #### Normative constraints
 
-- Use one target-repository root and one `params.json`, exact ZIP basename, verified branch/provenance and final SHA-256.
-- Never package unchanged files, secrets, symlinks, runtime directories or placeholder deletions.
-- Preserve registry ordering only when complete local history is verified.
+- Use one target-repository root with regular-file ZIP members for complete added/modified files; never package unchanged files, secrets, symlinks, runtime directories or deletion placeholders.
+- The reserved `.apatch/params.json` uses schema version 1 and contains `repository`, `feature_branch`, exact `patch_file` basename and full `commit_message`. Optional `base_commit` requires verified Git identity; optional `delete_paths` names only verified tracked regular-file removals or moves. Never include the ZIP's own final `patch_sha256` inside it.
+- Verify safe paths, exact file bytes, the archive's final external SHA-256 and registry ordering. Include `created_patches.txt` only with a completely verified creation history; never invent or reset the local registry.
 
 #### Non-goals
 

@@ -2,6 +2,7 @@
 
 import re
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest import TestCase
 
 import yaml
@@ -10,13 +11,21 @@ ROOT = Path(__file__).resolve().parents[1]
 SCOPE = ROOT / "docs/specs/active/task-execution-loop"
 FIELDS = {"type", "title", "description"}
 PLAN_FIELDS = FIELDS | {"area", "runType"}
+IGNORED_DIRECTORIES = {".apatch", ".git", ".venv", "build", "dist", ".sddorchestrator-runtime"}
+
+
+def source_markdown_paths(root: Path) -> list[Path]:
+    """List repository Markdown without external tool backups or runtime data."""
+    return [
+        path
+        for path in root.rglob("*.md")
+        if not any(part in IGNORED_DIRECTORIES for part in path.relative_to(root).parts)
+    ]
 
 
 class DocumentFrontmatterTests(TestCase):
     def test_documents_have_minimal_headers_and_plans_have_execution_fields(self) -> None:
-        for path in ROOT.rglob("*.md"):
-            if any(part in {".venv", ".git", "build", "dist"} for part in path.parts):
-                continue
+        for path in source_markdown_paths(ROOT):
             with self.subTest(path=path.relative_to(ROOT).as_posix()):
                 text = path.read_text(encoding="utf-8")
                 self.assertTrue(text.startswith("---\n"))
@@ -37,6 +46,17 @@ class DocumentFrontmatterTests(TestCase):
                     line[2:].strip() for line in body.splitlines() if line.startswith("# ")
                 )
                 self.assertEqual(heading, metadata["title"])
+
+    def test_external_apatch_backups_are_not_source_documents(self) -> None:
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "docs/specs/active/task-execution-loop/task_impl_plan_04.md"
+            backup = root / ".apatch/backups/overlap-fixture/docs/specs/task_impl_plan_04.md"
+            runtime = root / ".sddorchestrator-runtime/task.md"
+            for path in (source, backup, runtime):
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("fixture", encoding="utf-8")
+            self.assertEqual([source], source_markdown_paths(root))
 
     def test_task_plan_classification_matches_subspec(self) -> None:
         subspec = (SCOPE / "subspec.md").read_text(encoding="utf-8")

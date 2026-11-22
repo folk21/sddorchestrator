@@ -4,21 +4,21 @@ import json
 from unittest import TestCase
 from unittest.mock import Mock
 
-from sddorchestrator.m_context.api import ContextBundle
-from sddorchestrator.m_models.api import (
+from sddorchestrator.mo_context.api import ContextBundle
+from sddorchestrator.mo_models.api import (
     ModelProtocolError,
     ModelRequest,
     ReplyKind,
     RunStatus,
 )
-from sddorchestrator.m_models.codec import (
+from sddorchestrator.mo_models.codec import (
     TransportCapture,
     TransportStatus,
     decode_capture,
     decode_model_reply,
     reported_usage,
 )
-from sddorchestrator.m_models.codex_cli import CodexCliExecutor
+from sddorchestrator.mo_models.codex_cli import CodexCliExecutor
 
 _BASE = "a" * 40
 

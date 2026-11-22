@@ -21,8 +21,8 @@ placeholder deletion members. `base_commit` is optional and must never be
 guessed. The ZIP's final SHA-256 is reported separately, not embedded in
 `params.json`.
 
-`m_changes` validates a proposed ChangeSet against source identity, allowed
-paths and complete file contents. `m_handoff` creates and verifies the
+`mo_changes` validates a proposed ChangeSet against source identity, allowed
+paths and complete file contents. `mo_handoff` creates and verifies the
 incremental ZIP; it does **not** apply it or prove that a model or developer
 accepted the task. The installed `apatch` version and existing local registry
 remain authoritative; absence of `.apatch/created_patches.txt` in a ZIP is not
@@ -58,13 +58,13 @@ prompts, **not** safety checks or publication authorization.
 
 ## What the partial programmatic adapter can do
 
-`m_apatch` has a typed client for status inspection, guarded follow-up
+`mo_apatch` has a typed client for status inspection, guarded follow-up
 `APL` and restricted local `FMT`/`CHK`/`CMT` continuation, plus a bounded
 subprocess transport. Its `STS` parser handles a known **human-readable**
 status format, not a stable machine API. Exact compatibility with a local
 installed `apatch` build has not been established in this project.
 
-The dependency-injected `m_orchestration.TaskLoop` can optionally record an
+The dependency-injected `mo_orchestration.TaskLoop` can optionally record an
 operation intent in SQLite **before** invoking authorized local follow-up
 stages. A missing or contradictory result is `UNKNOWN`, blocks further
 actions and must be reconciled against actual `STS` and Git state after
@@ -86,4 +86,4 @@ Do not overwrite existing `.apatch/config.yaml` keys blindly. The optional
 `scripts/enable-apatch-fmt.py` helper updates a compatible, inspected local
 configuration but does not create unknown settings. See
 [verification policy](TESTS.md), [installation](INSTALLATION.md) and the
-[`m_apatch` contract](../src/sddorchestrator/m_apatch/contract.md).
+[`mo_apatch` contract](../src/sddorchestrator/mo_apatch/contract.md).

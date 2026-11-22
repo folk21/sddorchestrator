@@ -142,7 +142,7 @@ def main() -> int:
     try:
         for path in ROOT.rglob("*.md"):
             if any(
-                part in {".git", ".venv", "build", "dist"}
+                part in {".apatch", ".git", ".venv", "build", "dist", ".sddorchestrator-runtime"}
                 for part in path.relative_to(ROOT).parts
             ):
                 continue
