@@ -147,3 +147,43 @@ features:
       - docs/specs/active/task-execution-loop/subspec.md
     owners: []
     test_files: []
+  - feature_id: EXECUTION.PLUGINS
+    implementation_status: planned
+    stages:
+      - MVP-02
+    spec_paths:
+      - docs/specs/active/task-execution-loop/subspec.md
+    owners: []
+    test_files: []
+  - feature_id: EXECUTION.MODEL_ROUTING
+    implementation_status: planned
+    stages:
+      - MVP-02
+    spec_paths:
+      - docs/specs/active/task-execution-loop/subspec.md
+    owners: []
+    test_files: []
+  - feature_id: EXECUTION.BOUNDED_REPAIR
+    implementation_status: planned
+    stages:
+      - MVP-02
+    spec_paths:
+      - docs/specs/active/task-execution-loop/subspec.md
+    owners: []
+    test_files: []
+  - feature_id: CONTEXT.SESSIONS
+    implementation_status: planned
+    stages:
+      - MVP-02
+    spec_paths:
+      - docs/specs/active/task-execution-loop/subspec.md
+    owners: []
+    test_files: []
+  - feature_id: CHECKS.ADAPTIVE
+    implementation_status: planned
+    stages:
+      - MVP-02
+    spec_paths:
+      - docs/specs/active/task-execution-loop/subspec.md
+    owners: []
+    test_files: []

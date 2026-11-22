@@ -41,6 +41,19 @@ runType: ACCEPT
 
 Run `sh ./run-tests.sh`, targeted integration tests and independent schema/ZIP checks. A green suite provides evidence, not scope acceptance. The developer controls final state/feature acceptance records; this task must not write false `verified` statuses.
 
+## Proposed v2 acceptance matrix (inactive)
+
+After approval of the new task/run policy, add controlled fixture tests for
+plugin capability probes and failures, complexity routing, deterministic
+context/session invalidation, multi-owner read/write separation, independent
+Codex calls receiving full current context, staged FAST/SCOPED/FULL candidate
+verification, bounded repair, accurate usage provenance and unchanged `apatch`
+final gates. Real model/tool-isolation assertions need separately approved local
+canaries; mock adapters are not proof of a live installed Codex capability.
+Do not replace or weaken existing MVP01-A01-A06 tests. Until policy activation,
+this addendum is future coverage planning only; the current final task retains
+its original full `CHK` responsibility and current T01 blocker.
+
 ## Final verification and merge gate
 
 1. Inventory tests written during T02–T09 without executing them earlier. Review assertions against normative acceptance oracles, remove only objectively obsolete/redundant cases and fill integration gaps. Keep unit tests in CODE ownership: reopen an owning GEN_CODE task if they need changes for application bugs.

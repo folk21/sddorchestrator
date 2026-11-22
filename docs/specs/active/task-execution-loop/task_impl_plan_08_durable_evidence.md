@@ -59,6 +59,20 @@ Store bounded JSON events with project/task/run/attempt IDs, timestamps, state a
 
 Do not invoke `run-tests.sh` or canonical `CHK` in this DEVELOP task; T11 owns execution.
 
+## Proposed v2 durable execution economics (inactive)
+
+Extend the approved persistence contract only after the target runtime exists:
+record plugin identifier and version, effective model ID, logical Luna/Sol
+profile, architect-assigned complexity, chosen minimum/effective verification,
+context strategy and manifest, session identity where real, token/cache usage
+with measured/estimated/unknown provenance, attempts and repair reasons.
+Avoid persisting raw prompts, access tokens, or source files in ordinary logs.
+Treat ChatGPT subscription usage as a separate quota signal, not automatically
+as API dollars. Preserve external operation intent before invoking `apatch`.
+Proposed tests: process restart with unknown cached-token fields; repeated
+attempt records; invalidated context session after a public contract change;
+and stable accounting per successfully accepted task.
+
 ## Deferred execution rule
 
 Write the tests listed above as real deterministic assertions during this DEVELOP task,

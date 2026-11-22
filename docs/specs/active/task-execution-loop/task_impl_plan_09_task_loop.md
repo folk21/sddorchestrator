@@ -52,6 +52,23 @@ Only the final acceptance task may run canonical `CHK`; its success is not devel
 
 Prepare fake external executors and disposable Git fixtures; defer architecture, module and full canonical checks to T11. Live smoke is opt-in; never invoke unapproved model or remote Git effects.
 
+## Proposed v2 cost-aware routing and bounded repair (inactive)
+
+A future approved orchestration revision should compose deterministic steps:
+validate the selected task and complexity; resolve a verified executor profile;
+choose scoped module context; probe the installed CLI and its permitted mode;
+request a bounded candidate; independently validate `ChangeSet`; perform only
+explicitly approved candidate checks; and hand off to the existing external
+`apatch` workflow. Keep manual `context export` provider-independent and
+available even when the Codex plugin is blocked. Defaults: one worker attempt
+plus at most one same-profile repair; an escalation to Sol is separately
+budgeted and authorized, not an automatic response to a nonzero exit code.
+Inspect `apatch STS` before any retry with possible side effects. Model-supplied
+code cannot change the execution policy or task complexity. New tests should
+exercise normal->Luna/high->Sol decisions, missing model entitlement,
+independent full-context calls versus confirmed session continuation,
+quota exhaustion, risk-raised checks and no unauthorized remote operations.
+
 ## Deferred execution rule
 
 Write the tests listed above as real deterministic assertions during this DEVELOP task,

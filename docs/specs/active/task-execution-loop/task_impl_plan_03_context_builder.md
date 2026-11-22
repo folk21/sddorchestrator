@@ -69,6 +69,22 @@ provider-neutral context representation for later Codex/other adapters.
 Document the tests as deterministic assertions, but do not execute or debug
 them in this DEVELOP task. Full test execution belongs to MVP01-T11.
 
+## Proposed v2 context and session extension (inactive)
+
+Retain the existing `ContextBundle` and manual UTF-8 export as stable inputs.
+A future approved extension can build content-addressed reusable blocks for
+`FULL_OWNER`, optional `FOCUSED` files and explicit `MULTI_OWNER` selections;
+other modules contribute only verified public `api.py`/`contract.md` unless
+separately granted owner scope. Keep stable ordering, file/selection-policy
+hashes, task suffix, read scope and change scope distinct. Bind each task to
+observed Git HEAD even when cached blocks are reused. For a new/ephemeral
+Codex process always send a complete current context. Delta-only transmission
+requires a verified surviving provider session and a full-refresh fallback.
+Test concepts: deterministic block identity, no duplicate policy instructions,
+correct invalidation after source/contract edits, and denial of implicit
+cross-module edits. Never assume that apparent prompt reuse proves a provider
+cache hit.
+
 ## Deferred execution rule
 
 Write the tests listed above as real deterministic assertions during this DEVELOP task,

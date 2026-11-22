@@ -71,3 +71,10 @@ Future entries should summarize meaningful decisions, not raw diffs, copied draf
 - **Reason:** Allow a context builder and apatch workflow planner to read task classification directly from the selected plan without parsing the normative task table for every routing decision.
 - **Consistency rule:** `subspec.md` remains normative for classification and authorization. Reject mismatches rather than silently trusting one of two conflicting copies. Do not restore redundant IDs, feature lists or lifecycle-status fields in YAML.
 - **Authoritative source:** [`../active/task-execution-loop/subspec.md`](../active/task-execution-loop/subspec.md) and [`../AGENTS.md`](../AGENTS.md).
+
+## 2026-11-22 — Proposed cost-aware plugin execution design (not approved)
+
+- **Scope:** Future revision of MVP-01 and the draft wider execution roadmap.
+- **Proposal:** Keep a deterministic SDD/controller core; add a trusted Codex CLI executor plugin, architect-assigned task complexity with Luna/Sol logical profiles, reproducible module-context reuse, adaptive candidate verification and bounded repair. Preserve the existing ChangeSet and external `apatch` authority.
+- **Governance:** Existing T01-T11 approval and DEVELOP test deferral remain operative. The proposal cannot become effective without explicit requirements approval and separately authorized changes to protected `AGENTS.md` rules, validators and acceptance coverage. No existing model, sandbox, cache hit or checks are asserted to be verified.
+- **Sources:** [Umbrella design](../umbrella_spec_sddorchestrator.md#10a-proposed-cost-aware-plugin-oriented-execution-design-draft) and [v2 amendment](../active/task-execution-loop/subspec.md#proposed-v2-amendment-cost-aware-execution-draft-not-operative).

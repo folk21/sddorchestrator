@@ -25,6 +25,23 @@ The flat directory holds **one** normative `subspec.md` and one `task_impl_plan_
 
 **One-branch rule:** the first task creates the feature branch, all later tasks use incremental `followup=true` without merge. `DEVELOP` writes tests but does not execute or debug them. The penultimate T10 synchronizes DOCS; the final T11 reconciles tests, runs all checks and gates any later authorized publication. If checks fail, return to the owning task on the same branch, then repeat final verification.
 
+## Proposed execution design revision (not operative)
+
+The [umbrella plugin/cost-aware proposal](umbrella_spec_sddorchestrator.md#10a-proposed-cost-aware-plugin-oriented-execution-design-draft)
+and [MVP-01 v2 amendment](active/task-execution-loop/subspec.md#proposed-v2-amendment-cost-aware-execution-draft-not-operative)
+describe a **draft**, not an update to the approved task/check policy. Candidate
+requirements cover trusted Codex CLI plugins, Luna/Sol profile routing, reusable
+module context sessions, bounded repairs and risk-aware FAST/SCOPED/FULL checks.
+Nine affected advisory task plans contain matching future technical notes.
+No new feature is implemented or accepted by this design revision; all new feature
+IDs remain `planned` in the cross-reference.
+
+Activation requires a separate developer requirements decision and an **explicit
+request to change** protected root/spec `AGENTS.md` guidance, affected validators,
+and acceptance tests. In particular, the present `DEVELOP` test-deferral rule
+continues to apply. Existing T01-T06 code and local Git history are preserved;
+there is no automatic switch to agent mode, Codex model entitlement or push.
+
 ## History and archive
 
 [`archive/engineering-history.md`](archive/engineering-history.md) records important dated design decisions; Git records exact file history. No superseded draft snapshot is created by default. After explicit developer acceptance, retired workstream documentation may move together under `archive/workstreams/<scope-name>/`; the task/plan pairs remain flat.

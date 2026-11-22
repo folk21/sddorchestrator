@@ -46,6 +46,19 @@ Return a structured operation result with `operation`, `observed_state`, `exit_c
 
 Use fake apatch CLI for deterministic tests; live smoke only on disposable checkout and with explicit operator approval. Never claim actual remote state from fixture output.
 
+## Proposed v2 verification and external-effect boundary (inactive)
+
+Once guidance is explicitly revised, the controller can run developer-approved
+FAST/SCOPED candidate checks in a disposable workspace **before** final handoff,
+while retaining canonical `apatch` operation ownership and final clean-HEAD CHK.
+Never run a repository test script in an unreviewed worker sandbox: build and
+test commands can execute arbitrary code. Record per-check command, isolation,
+Git/source SHA, elapsed time and actual result. `apatch STS` remains authoritative
+for recovery; a failed candidate check cannot justify reapplying a confirmed APL.
+Suggested future tests cover a formatter changing bytes after prechecks, a
+late failed CHK reopening a CODE task, stale STS, and an unverified executable.
+No test execution is authorized in the current DEVELOP stage.
+
 ## Deferred execution rule
 
 Write the tests listed above as real deterministic assertions during this DEVELOP task,

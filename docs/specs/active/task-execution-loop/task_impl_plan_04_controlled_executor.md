@@ -69,6 +69,23 @@ installed-version compatibility and proof of strict tool denial remain
 
 Record the proposed tests without executing or debugging them in this `DEVELOP` task; full verification belongs to MVP01-T11.
 
+## Proposed v2 executor plugin contract (inactive)
+
+Refactor only through a separately approved CODE task: preserve the public
+`m_models` response data boundary while introducing a narrow trusted plugin
+protocol (`probe`, `execute`) and explicit `codex_cli` implementation. The
+adapter must distinguish final message, machine-readable event stream,
+structured PATCH schema, actual isolated-workspace edits and unknown effects.
+`--json` alone is not schema validation; `--ephemeral` is not evidence of token
+savings. Plugin-owned capabilities are probed on the installed executable;
+profiles `luna` and `sol` resolve to independently verified model identifiers.
+`CONTROLLED_PROPOSAL` remains blocked pending demonstrated no-tools mode;
+`ISOLATED_AGENT` requires a new authorization and a reviewed execution sandbox.
+No direct API or second executor plugin is part of the first implementation.
+Proposed fixtures cover unavailable models, malformed JSONL/schema, process
+interruption, duplicate root instructions, tool-attempt detection and a blocked
+agent workspace without granting new privilege to the current T04 task.
+
 ## Deferred execution rule
 
 Write the tests listed above as real deterministic assertions during this DEVELOP task,
