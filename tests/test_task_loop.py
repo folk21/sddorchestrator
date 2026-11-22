@@ -327,7 +327,7 @@ class TaskLoopTests(TestCase):
 
     def test_approval_file_is_git_pinned_and_private(self) -> None:
         location = self.private / "approval.json"
-        data = {
+        data: dict[str, object] = {
             "schema_version": 1,
             "workstream_id": "mvp-01-task-loop",
             "task_id": "MVP01-T09",

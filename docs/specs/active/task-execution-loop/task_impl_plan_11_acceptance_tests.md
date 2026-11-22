@@ -41,6 +41,14 @@ runType: ACCEPT
 
 Run `sh ./run-tests.sh`, targeted integration tests and independent schema/ZIP checks. A green suite provides evidence, not scope acceptance. The developer controls final state/feature acceptance records; this task must not write false `verified` statuses.
 
+## Observed local fixture evidence (not final acceptance)
+
+The [T11 local acceptance evidence](acceptance_evidence.md) records the
+source/test manifest, disposable Git integration tests under
+`tests/integration/`, observed unittest/pytest results, and remaining live
+Codex, installed apatch and final clean-HEAD check gates. This is a partial
+verification report and does not change task authorization or completion.
+
 ## Proposed v2 acceptance matrix (inactive)
 
 After approval of the new task/run policy, add controlled fixture tests for
