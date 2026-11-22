@@ -1,17 +1,22 @@
 ---
 type: Reference Guide
 title: Local Installation
-description: 'INSTALLATION: current repository reference and usage guidance.'
+description: Python setup, available CLI commands and guarded manual context export.
 ---
 # Local Installation
 
-## Requirements
+## Prerequisites
 
-- Python 3.12 or newer.
-- Git for future repository workflows; the unpacked starter itself does not contain a `.git` directory.
-- External `apatch` and Codex CLI only when an approved later-stage capability needs them. Neither is required by the bootstrap `doctor` command.
+- Python 3.12+ and a local checkout when using Git-pinned task selection.
+- Git for clean-HEAD task selection; `doctor` also accepts a non-Git scaffold.
+- Developer dependencies for SDD selection/context export (`PyYAML` and
+  `jsonschema`) and repository checks (`pytest`, `ruff`, `pyright`).
+- External `apatch` only for separately authorized handoffs and Git operations.
+  Codex CLI is **not** required for the currently supported CLI commands.
 
-From the extracted `sddorchestrator/` directory:
+Use an isolated Python environment so `run-format.sh` and `run-tests.sh` do
+not accidentally select a system interpreter without the required packages.
+From the repository root:
 
 ```sh
 python3 -m venv .venv
@@ -19,15 +24,83 @@ python3 -m venv .venv
 python -m pip install -e '.[dev]'
 python -m sddorchestrator --version
 python -m sddorchestrator doctor .
+python -m sddorchestrator doctor . --json
 ```
 
-The package has no required runtime third-party dependencies in the scaffold. `.[dev]` installs the format, type, schema, and test tools.
+The console-script equivalent is `sddorchestrator`. `doctor` checks the
+scaffold and discovers optional external tools; it neither runs a coding
+model nor changes Git or the selected SDD task. Runtime imports for manual
+SDD selection use `PyYAML` and `jsonschema`, currently installed by `.[dev]`.
 
-## Project checks
+## Guarded manual context export
+
+The supported command is:
 
 ```sh
-sh ./run-tests.sh
-sh ./run-format.sh
+sddorchestrator context export /path/to/checkout /private/task-context.txt \
+  --authorization-file /private/task-approval.json \
+  --owner src/sddorchestrator/m_context \
+  --dependency src/sddorchestrator/m_sdd \
+  --change-path src/sddorchestrator/m_context/builder.py
 ```
 
-`run-format.sh` modifies source formatting; `run-tests.sh` is read-only. External `apatch` setup is described in [APATCH](APATCH.md). No Git branch, commit, remote, or credentials are created by extraction.
+This is **syntax illustration only**, not authorization for the current task.
+`--owner`, `--dependency`, `--focused-test` and `--change-path` are repeatable;
+`--no-feature-discovery` disables feature-index owner discovery. The selected
+task always comes from `docs/specs/STATE.json` and the normative sub-spec, not
+from the command-line owner or approval-file task ID.
+
+The approval file must be independently supplied by the operator, be an
+absolute path **outside the repository**, be a regular non-symlink file with
+owner-only access (for example mode `0600`) and at most 4096 bytes, and contain
+exactly the following JSON fields:
+
+```json
+{
+  "schema_version": 1,
+  "workstream_id": "mvp-01-task-loop",
+  "task_id": "MVP01-T01",
+  "base_commit": "REPLACE_WITH_CURRENT_40_CHARACTER_GIT_SHA",
+  "requirements_approved": true,
+  "implementation_authorized": true,
+  "verified_dependencies": []
+}
+```
+
+The `base_commit` placeholder is intentionally **not** a valid SHA. Replace
+values with independently verified authorization and current clean Git HEAD;
+do not copy this sample as a claim of approval. The implementation checks the
+record, file permissions, exact HEAD and cleanliness, task status and
+prerequisites. **A valid-looking file cannot authorize a DRAFT task.** With
+the current normative T01 checkpoint, the illustrative T03 owner scope is not
+an executable example.
+
+Exported snapshots must use an unused `.txt` or `.md` destination outside the
+checkout, in an existing writable directory. The command never overwrites a
+file; the new snapshot has owner-only permissions and contains potentially
+confidential full file contents. Review it before external sharing. Missing
+approval, stale Git, invalid scopes and unsafe destinations return a `BLOCKED`
+code, normally with exit status 2. No model, tests or `apatch` run during
+export.
+
+## Other interfaces and limitations
+
+`m_orchestration.TaskLoop` is a **library** composition point for trusted,
+injected model/validator/handoff/store adapters. It is not exposed as a live
+CLI task runner; the concrete Codex adapter is currently blocked by an
+unverified tool-free isolation capability. Luna/Sol routing and other v2
+plugin features are proposed, not selectable CLI options. The SQLite evidence
+store and private artifact store require caller-chosen private runtime paths;
+there is no default public CLI to manage them yet.
+
+## Developer checks
+
+```sh
+sh ./run-format.sh
+sh ./run-tests.sh
+```
+
+`run-format.sh` mutates formatting; `run-tests.sh` is intended to be read-only.
+The SDD workflow's `DEVELOP` stages defer tests and canonical `CHK` until
+final acceptance, even though operators can separately investigate failures.
+See [verification policy](TESTS.md) and [external apatch](APATCH.md).

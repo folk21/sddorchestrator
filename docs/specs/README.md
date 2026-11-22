@@ -21,7 +21,11 @@ The only active sub-spec is [`MVP-01 — Single Task Execution Loop`](active/tas
 
 The flat directory holds **one** normative `subspec.md` and one `task_impl_plan_<nn>_<slug>.md` per task, without separate `task_*.md` or an aggregate implementation plan. Each advisory plan exposes `type`, `area` and `runType` in its YAML header for deterministic task routing; the structural validator requires them to agree with the normative task table. The [task table](active/task-execution-loop/subspec.md#task-boundaries) maps eleven stable task IDs to types, areas, advisory plans and dependencies. Load only the selected task section and its individual plan as worker context.
 
-`STATE.json.selectedTaskId: MVP01-T01` selects [the T01 task section](active/task-execution-loop/subspec.md#mvp01-t01) and its [advisory plan](active/task-execution-loop/task_impl_plan_01_cli_feasibility.md). T02–T11 remain DRAFT and unauthorized; selecting a task does not itself establish completion or acceptance.
+`STATE.json.selectedTaskId: MVP01-T01` selects [the T01 task section](active/task-execution-loop/subspec.md#mvp01-t01) and its [advisory plan](active/task-execution-loop/task_impl_plan_01_cli_feasibility.md). T02–T11 remain DRAFT and unauthorized **in the normative specification**;
+source modules through the T09 design have been authored as unaccepted partial
+implementations. The committed code and the developer-controlled checkpoint are
+separate evidence channels. Selecting a task does not itself establish
+completion, authorization or acceptance.
 
 **One-branch rule:** the first task creates the feature branch, all later tasks use incremental `followup=true` without merge. `DEVELOP` writes tests but does not execute or debug them. The penultimate T10 synchronizes DOCS; the final T11 reconciles tests, runs all checks and gates any later authorized publication. If checks fail, return to the owning task on the same branch, then repeat final verification.
 
@@ -33,8 +37,9 @@ describe a **draft**, not an update to the approved task/check policy. Candidate
 requirements cover trusted Codex CLI plugins, Luna/Sol profile routing, reusable
 module context sessions, bounded repairs and risk-aware FAST/SCOPED/FULL checks.
 Nine affected advisory task plans contain matching future technical notes.
-No new feature is implemented or accepted by this design revision; all new feature
-IDs remain `planned` in the cross-reference.
+The new v2 features remain proposals (their implementation status is `planned`);
+partial T01-T09 source modules do not constitute their implementation or
+acceptance. See the [current CLI boundary](../../README.md#available-cli-workflow).
 
 Activation requires a separate developer requirements decision and an **explicit
 request to change** protected root/spec `AGENTS.md` guidance, affected validators,
