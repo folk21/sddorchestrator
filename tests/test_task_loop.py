@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
@@ -259,6 +260,67 @@ class TaskLoopTests(TestCase):
         self.assertEqual(LoopStatus.REVIEW_REQUIRED, report.status)
         self.assertEqual([0, 1], self.contexts.rounds)
         self.assertEqual((allowed,), self.contexts.extras[1])
+
+    def test_stale_needs_context_reply_cannot_expand_scope(self) -> None:
+        allowed = "src/sample/mo_dep/api.py"
+        scope = TaskContextScope(
+            owning_modules=("src/sample/mo_doc",),
+            change_paths=(PATH,),
+            allowed_extra_paths=(allowed,),
+        )
+        model = FakeModel(
+            [ModelReply(ReplyKind.NEEDS_CONTEXT, json.dumps({"paths": [allowed]}), "f" * 40)]
+        )
+        report = self.loop(model).run(self.request(scope=scope))
+        self.assertEqual(LoopStatus.FAILED, report.status)
+        self.assertEqual("INVALID_REPLY_BASE", report.error_code)
+        self.assertEqual(1, model.calls)
+        self.assertEqual([0], self.contexts.rounds)
+        self.assertFalse(self.store.list_changes(run_id(report)))
+
+    def test_refreshed_context_cannot_rebind_selected_source(self) -> None:
+        class DriftingContext(FakeContext):
+            def build(self, repository: Path, request: ContextRequest) -> ContextBundle:
+                bundle = super().build(repository, request)
+                if request.extra_round:
+                    return replace(bundle, branch="feature/other")
+                return bundle
+
+        allowed = "src/sample/mo_dep/api.py"
+        scope = TaskContextScope(
+            owning_modules=("src/sample/mo_doc",),
+            change_paths=(PATH,),
+            allowed_extra_paths=(allowed,),
+        )
+        self.contexts = DriftingContext()
+        self.service = TaskContextService(
+            FakeSelection(self.repository), self.contexts, self.exporter
+        )
+        model = FakeModel(
+            [ModelReply(ReplyKind.NEEDS_CONTEXT, json.dumps({"paths": [allowed]}), BASE)]
+        )
+        report = self.loop(model).run(self.request(scope=scope))
+        self.assertEqual(LoopStatus.BLOCKED, report.status)
+        self.assertEqual("CONTEXT_IDENTITY_INVALID", report.error_code)
+        self.assertEqual([0, 1], self.contexts.rounds)
+        self.assertEqual(1, model.calls)
+        self.assertFalse(self.store.list_changes(run_id(report)))
+
+    def test_initial_context_cannot_expand_write_scope(self) -> None:
+        class BroadenedScopeContext(FakeContext):
+            def build(self, repository: Path, request: ContextRequest) -> ContextBundle:
+                bundle = super().build(repository, request)
+                return replace(bundle, change_paths=(PATH, "src/sample/mo_other/private.py"))
+
+        self.contexts = BroadenedScopeContext()
+        self.service = TaskContextService(
+            FakeSelection(self.repository), self.contexts, self.exporter
+        )
+        model = FakeModel([])
+        with self.assertRaises(LoopError) as failure:
+            self.loop(model).run(self.request())
+        self.assertEqual("CONTEXT_IDENTITY_INVALID", failure.exception.code)
+        self.assertEqual(0, model.calls)
 
     def test_attempt_budget_exhaustion_blocks(self) -> None:
         model = FakeModel(

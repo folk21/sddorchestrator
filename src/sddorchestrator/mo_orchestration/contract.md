@@ -13,7 +13,12 @@ description: Bounded selected-task composition, context export, and durable loca
 injected authorized `mo_sdd.api.TaskSourceProtocol`, `mo_context.api.ContextBuilderProtocol`,
 and `ManualContextExporterProtocol` for either manual export or worker execution.
 Every model receives the **same** pinned selected task, plan, source scope and
-Git SHA; optional source reads cannot grant additional change rights.
+Git SHA; optional source reads cannot grant additional change rights. Initial
+and refreshed context bundles must preserve the selected task, branch, area,
+run type, feature identity and normalized write scope. A model response whose
+base SHA differs from the selected task is rejected before context expansion
+or ChangeSet processing. A drifted context fails closed without another model
+call or artifact handoff.
 
 `TaskLoop` accepts injected provider-neutral model, change-validator, ZIP-producer,
 run-store and optional `mo_apatch.api.ApatchClientProtocol` ports. It never
