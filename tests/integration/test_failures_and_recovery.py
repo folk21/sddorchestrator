@@ -2,21 +2,28 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import shutil
+import zipfile
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
 from sddorchestrator.mo_apatch.api import (
     ApatchStatus,
+    CommandResult,
     LocalWorkflowRequest,
     StepOutcome,
     StepResult,
 )
+from sddorchestrator.mo_apatch.client import LocalApatchClient
+from sddorchestrator.mo_apatch.transport import LocalGitStateReader
 from sddorchestrator.mo_changes.source import LocalGitIndexReader
 from sddorchestrator.mo_changes.validate import ChangeSetValidator
 from sddorchestrator.mo_context.builder import ContextBuilder
 from sddorchestrator.mo_context.exporter import ManualContextExporter
+from sddorchestrator.mo_handoff.api import HandoffResult
 from sddorchestrator.mo_handoff.zip_producer import ChangeSetZipProducer
 from sddorchestrator.mo_models.api import ModelRequest, ModelResult, RunStatus
 from sddorchestrator.mo_orchestration.api import (
@@ -27,7 +34,13 @@ from sddorchestrator.mo_orchestration.api import (
 )
 from sddorchestrator.mo_orchestration.runner import TaskContextService, TaskLoop
 from sddorchestrator.mo_sdd.selection import LocalGitRevisionReader, TaskSelector
-from sddorchestrator.mo_storage.api import OperationOutcome
+from sddorchestrator.mo_storage.api import (
+    AttemptRecord,
+    OperationIntent,
+    OperationOutcome,
+    OperationRecord,
+    RunRecord,
+)
 from sddorchestrator.mo_storage.sqlite_store import SqliteRunStore
 
 from .fixture_repo import CHANGE, OWNER, FixtureApproval, ProposedFileModel, prepare_repository
@@ -49,6 +62,45 @@ class IndeterminateApatch:
     def continue_local(self, request: LocalWorkflowRequest, operation: str) -> StepResult:
         self.actions.append(operation)
         raise AssertionError("Unconfirmed APL must stop all subsequent operations")
+
+
+class CheckFailureTransport:
+    """Simulate one failed CHK followed by a status-reviewed retry."""
+
+    def __init__(self, patch_name: str, branch: str) -> None:
+        self.patch_name = patch_name
+        self.branch = branch
+        self.phase = "patch_applied"
+        self.fail_next = True
+        self.commands: list[tuple[str, ...]] = []
+
+    def run(
+        self,
+        repository: Path,
+        args: tuple[str, ...],
+        timeout_seconds: int,
+        max_output_bytes: int,
+    ) -> CommandResult:
+        self.commands.append(args)
+        if args[0] == "op=STS":
+            return CommandResult(
+                0,
+                "==> PATCH STATUS 10 [STS]\n"
+                f"Patch: {self.patch_name}\n"
+                f"Planned branch: {self.branch}\n"
+                f"Recorded phase: {self.phase}\n"
+                f"Current branch: {self.branch} [VERIFIED]\n"
+                f"Actual patch branch: {self.branch} [VERIFIED]\n"
+                "Patch applied: YES [RECORDED]\n",
+                "",
+            )
+        if args[0] == "op=CHK":
+            if self.fail_next:
+                self.fail_next = False
+                return CommandResult(1, "==> RESULT 4 [CHK]: ERROR (0.01s)", "")
+            self.phase = "verified"
+            return CommandResult(0, "==> RESULT 4 [CHK]: SUCCESS (0.01s)", "")
+        raise AssertionError("Neither a failed check nor recovery may replay APL")
 
 
 class ToolIsolationBlockedModel:
@@ -149,6 +201,98 @@ class RecoveryAcceptanceTests(TestCase):
             self.assertEqual("UNKNOWN", saved_run.status)
         self.assertEqual(["APL"], apatch.actions)
         self.assertTrue(self.git.inspect(self.root).clean)
+
+    def test_failed_chk_not_reapplied_after_restart(self) -> None:
+        git = LocalGitStateReader().inspect(self.root)
+        name = "sddorchestrator-PATCH-acceptance-check.zip"
+        archive = self.private / name
+        params = {
+            "schema_version": 1,
+            "repository": "sddorchestrator",
+            "feature_branch": git.branch,
+            "patch_file": name,
+            "base_commit": git.head,
+            "commit_message": "Exercise check recovery\n\nDo not replay applied changes.",
+        }
+        with zipfile.ZipFile(archive, "w") as output:
+            output.writestr("sddorchestrator/.apatch/params.json", json.dumps(params))
+            output.writestr("sddorchestrator/src/example.py", "value = 1\n")
+        handoff = HandoffResult(
+            destination=archive,
+            sha256=hashlib.sha256(archive.read_bytes()).hexdigest(),
+            size_bytes=archive.stat().st_size,
+            files=("src/example.py",),
+            delete_paths=(),
+            base_commit=git.head,
+            feature_branch=git.branch,
+            includes_registry=False,
+        )
+        request = LocalWorkflowRequest(
+            repository=self.root,
+            handoff=handoff,
+            run_type="ACCEPT",
+            authorize_local_operations=True,
+        )
+        (self.root / "applied-change.txt").write_text("pending patch\n", encoding="utf-8")
+        transport = CheckFailureTransport(name, git.branch)
+        run_id = "acceptance-check-failure"
+        when = "2026-11-23T10:00:00+00:00"
+        self.store.start_run(
+            RunRecord(run_id, "fixture", "MVP01-T11", "f" * 64, git.head, git.branch, when)
+        )
+        self.store.begin_attempt(AttemptRecord(run_id, 1, when))
+        intent = OperationIntent(run_id, 1, 1, "CHK", name, git.branch, when)
+        self.store.record_intent(intent)
+
+        first = LocalApatchClient(transport, LocalGitStateReader()).continue_local(request, "CHK")
+        self.assertEqual(StepOutcome.UNKNOWN, first.outcome)
+        self.assertEqual(1, first.exit_code)
+        self.store.observe_operation(
+            OperationRecord(intent, OperationOutcome.FAILED, exit_code=1, error_code="CHECK_FAILED")
+        )
+        self.store.finish_attempt(run_id, 1, "FAILED", when, "CHECK_FAILED")
+        self.store.close()
+
+        reopened = SqliteRunStore(self.store_path)
+        self.addCleanup(reopened.close)
+        observed = reopened.get_operation(run_id, 1, 1)
+        self.assertIsNotNone(observed)
+        if observed is None:
+            self.fail("Failed check evidence must survive a restart")
+        self.assertEqual(OperationOutcome.FAILED, observed.outcome)
+        self.assertEqual(1, observed.exit_code)
+        persisted_attempt = reopened.get_attempt(run_id, 1)
+        self.assertIsNotNone(persisted_attempt)
+        if persisted_attempt is not None:
+            self.assertEqual("FAILED", persisted_attempt.status)
+
+        client = LocalApatchClient(transport, LocalGitStateReader())
+        status = client.inspect(self.root, name)
+        self.assertEqual("patch_applied", status.phase)
+        reopened.begin_attempt(AttemptRecord(run_id, 2, when))
+        retry_intent = OperationIntent(run_id, 2, 1, "CHK", name, git.branch, when)
+        reopened.record_intent(retry_intent)
+        retry = client.continue_local(request, "CHK")
+        self.assertEqual(StepOutcome.CONFIRMED, retry.outcome)
+        self.assertIsNotNone(retry.status)
+        if retry.status is None:
+            self.fail("Successful retry requires observed STS")
+        reopened.observe_operation(
+            OperationRecord(
+                retry_intent,
+                OperationOutcome.CONFIRMED,
+                exit_code=0,
+                status_sha256=retry.status.output_sha256,
+            )
+        )
+        self.assertEqual(
+            ["CHK", "CHK"],
+            [cmd[0].removeprefix("op=") for cmd in transport.commands if cmd[0] != "op=STS"],
+        )
+        retry_evidence = reopened.get_operation(run_id, 2, 1)
+        self.assertIsNotNone(retry_evidence)
+        if retry_evidence is not None:
+            self.assertEqual(OperationOutcome.CONFIRMED, retry_evidence.outcome)
 
     def test_no_remote_or_sdd_acceptance_without_gate(self) -> None:
         model = ToolIsolationBlockedModel()
