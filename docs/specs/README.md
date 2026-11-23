@@ -47,6 +47,20 @@ and acceptance tests. In particular, the present `DEVELOP` test-deferral rule
 continues to apply. Existing T01-T06 code and local Git history are preserved;
 there is no automatic switch to agent mode, Codex model entitlement or push.
 
+## Planned executor foundation (draft only)
+
+[**MVP-02 — Executor Foundation**](planned/executor-foundation/subspec.md) is a
+separate, unselected **DRAFT** focused on `ExecutorPlugin`, installation/capability
+evidence and fail-closed selection. It proposes five task boundaries but does
+not yet include advisory plans or an executable task index. The existing
+`MVP-01 v2` amendment remains a candidate, not silently replaced by this draft.
+
+The active MVP-01 checkpoint and all authorization/acceptance statuses are
+unchanged. Before this future workstream can be selected, its requirements
+must be approved separately and its task/plan documents, validators and
+traceability reconciled. The current `feature-cross-ref.yaml` schema does not
+accept `planned/` spec paths, so no feature status or owner is promoted here.
+
 ## History and archive
 
 [`archive/engineering-history.md`](archive/engineering-history.md) records durable design decisions and the historical MVP-01 implementation/T11 verification snapshots. It is not a current acceptance report or part of routine worker context; Git and the installed check tools own exact revisions and check results. No superseded draft snapshot is created by default. After explicit developer acceptance, retired workstream documentation may move together under `archive/workstreams/<scope-name>/`; the task/plan pairs remain flat.
