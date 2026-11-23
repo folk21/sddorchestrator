@@ -113,6 +113,63 @@ class RunPersistenceTests(TestCase):
             self.assertEqual("OPERATION_UNRESOLVED", invalid.exception.code)
             store.close()
 
+    def test_failed_or_blocked_operations_cannot_complete_attempt(self) -> None:
+        for outcome in (OperationOutcome.FAILED, OperationOutcome.BLOCKED):
+            with self.subTest(outcome=outcome), TemporaryDirectory() as folder:
+                store = SqliteRunStore(Path(folder) / "evidence.sqlite3")
+                store.start_run(_run())
+                store.begin_attempt(_attempt())
+                store.record_intent(_intent())
+                store.observe_operation(
+                    OperationRecord(
+                        _intent(),
+                        outcome,
+                        exit_code=1 if outcome == OperationOutcome.FAILED else None,
+                        error_code="APATCH_REFUSED",
+                    )
+                )
+                with self.assertRaises(EvidenceError) as rejected:
+                    store.finish_attempt("run-1", 1, "COMPLETED", LATER)
+                self.assertEqual("OPERATION_NOT_CONFIRMED", rejected.exception.code)
+                attempt = store.get_attempt("run-1", 1)
+                self.assertIsNotNone(attempt)
+                assert attempt is not None
+                self.assertEqual("RUNNING", attempt.status)
+                store.finish_attempt("run-1", 1, "FAILED", LATER, "APATCH_REFUSED")
+                store.finish_run("run-1", "FAILED", LATER)
+                store.close()
+
+    def test_review_required_rejects_unresolved_or_unfinished_attempts(self) -> None:
+        with TemporaryDirectory() as folder:
+            database = Path(folder) / "evidence.sqlite3"
+            store = SqliteRunStore(database)
+            store.start_run(_run())
+            with self.assertRaises(EvidenceError) as missing:
+                store.finish_run("run-1", "REVIEW_REQUIRED", LATER)
+            self.assertEqual("RUN_REVIEW_UNVERIFIED", missing.exception.code)
+            store.begin_attempt(_attempt())
+            with self.assertRaises(EvidenceError) as active:
+                store.finish_run("run-1", "REVIEW_REQUIRED", LATER)
+            self.assertEqual("RUN_REVIEW_UNVERIFIED", active.exception.code)
+            store.record_intent(_intent())
+            store.finish_attempt("run-1", 1, "UNKNOWN", LATER, "APATCH_UNKNOWN")
+            store.begin_attempt(AttemptRecord(run_id="run-1", sequence=2, started_at=LATER))
+            store.finish_attempt("run-1", 2, "COMPLETED", LATER)
+            with self.assertRaises(EvidenceError) as unresolved:
+                store.finish_run("run-1", "REVIEW_REQUIRED", LATER)
+            self.assertEqual("RUN_REVIEW_UNVERIFIED", unresolved.exception.code)
+            store.close()
+            reopened = SqliteRunStore(database)
+            record = reopened.get_run("run-1")
+            self.assertIsNotNone(record)
+            assert record is not None
+            self.assertEqual("RUNNING", record.status)
+            operation = reopened.get_operation("run-1", 1, 1)
+            self.assertIsNotNone(operation)
+            assert operation is not None
+            self.assertEqual(OperationOutcome.UNKNOWN, operation.outcome)
+            reopened.close()
+
     def test_duplicate_apl_name_across_attempts_is_denied(self) -> None:
         with TemporaryDirectory() as folder:
             store = SqliteRunStore(Path(folder) / "evidence.sqlite3")

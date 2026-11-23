@@ -93,6 +93,15 @@ plugin features are proposed, not selectable CLI options. The SQLite evidence
 store and private artifact store require caller-chosen private runtime paths;
 there is no default public CLI to manage them yet.
 
+In the injected library workflow, `NEEDS_CONTEXT` can request bounded,
+allowlisted source context, but the resulting bundle must preserve the selected
+task, Git revision, branch and authorized write scope. The SQLite store refuses
+`REVIEW_REQUIRED` when the latest attempt is unfinished or external operations
+are unresolved or unconfirmed. These are library-level safeguards, not CLI
+commands or proof of live task execution. See the
+[orchestration contract](../src/sddorchestrator/mo_orchestration/contract.md)
+and [storage contract](../src/sddorchestrator/mo_storage/contract.md).
+
 ## Developer checks
 
 ```sh

@@ -19,6 +19,10 @@ are present. The public CLI supports `doctor`, `--version` and guarded manual
 executor deliberately returns `TOOL_FREE_ISOLATION_UNVERIFIED` without launching
 Codex. The proposed Luna/Sol routing, executor plugin registry, context sessions
 and adaptive checks are **draft design**, not operational features.
+The injected library loop pins task identity and authorized write scope when
+additional context is requested. Its SQLite evidence store blocks successful
+review transitions when external operation outcomes remain unresolved; these
+guards do not establish live executor or `apatch` compatibility.
 
 Implementation is not the same as acceptance. The normative
 [active sub-specification](docs/specs/active/task-execution-loop/subspec.md)

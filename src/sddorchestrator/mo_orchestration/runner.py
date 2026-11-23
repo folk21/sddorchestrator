@@ -84,6 +84,23 @@ def _scope_request(
     )
 
 
+def _assert_context_identity(
+    task: SelectedTask, bundle: ContextBundle, scope: TaskContextScope
+) -> None:
+    """Reject context builder output that changes the selected task or write scope."""
+    if (
+        bundle.task_id != task.task_id
+        or bundle.base_commit != task.base_commit
+        or bundle.branch != task.branch
+        or bundle.area != task.area
+        or bundle.task_type != task.task_type
+        or bundle.run_type != task.run_type
+        or bundle.feature_ids != task.feature_ids
+        or bundle.change_paths != tuple(sorted(set(scope.change_paths)))
+    ):
+        raise LoopError("CONTEXT_IDENTITY_INVALID")
+
+
 class TaskContextService:
     """Share the exact selector and builder between preview and worker execution."""
 
@@ -102,8 +119,7 @@ class TaskContextService:
     ) -> tuple[SelectedTask, ContextBundle]:
         task = self.tasks.select(repository)
         bundle = self.contexts.build(repository, _scope_request(task, scope))
-        if bundle.task_id != task.task_id or bundle.base_commit != task.base_commit:
-            raise LoopError("CONTEXT_IDENTITY_INVALID")
+        _assert_context_identity(task, bundle, scope)
         return task, bundle
 
     def prepare(self, repository: Path, scope: TaskContextScope) -> ContextBundle:
@@ -269,6 +285,17 @@ class TaskLoop:
                         error_code=reason,
                     )
                 reply = result.reply
+                if reply.base_commit != task.base_commit:
+                    self._finish(run_id, attempt, LoopStatus.FAILED, "INVALID_REPLY_BASE")
+                    return TaskRunReport(
+                        LoopStatus.FAILED,
+                        run_id,
+                        task.task_id,
+                        task.base_commit,
+                        original_manifest,
+                        model_calls=attempt,
+                        error_code="INVALID_REPLY_BASE",
+                    )
                 if reply.kind == ReplyKind.NEEDS_CONTEXT:
                     if (
                         extra_round >= request.max_context_rounds
@@ -296,6 +323,7 @@ class TaskLoop:
                             request.repository,
                             _scope_request(task, request.scope, extra_paths, extra_round),
                         )
+                        _assert_context_identity(task, bundle, request.scope)
                     except (LoopError, ValueError) as exc:
                         code = exc.code if isinstance(exc, LoopError) else "CONTEXT_DENIED"
                         self._finish(run_id, attempt, LoopStatus.BLOCKED, code)

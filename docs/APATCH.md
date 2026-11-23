@@ -62,13 +62,21 @@ prompts, **not** safety checks or publication authorization.
 `APL` and restricted local `FMT`/`CHK`/`CMT` continuation, plus a bounded
 subprocess transport. Its `STS` parser handles a known **human-readable**
 status format, not a stable machine API. Exact compatibility with a local
-installed `apatch` build has not been established in this project.
+installed `apatch` build has not been established in this project. A terminal
+`synced` STS report may show `Current branch: main` while retaining its original
+`Actual patch branch: feature/...`; a verified applied `synced` status is
+readable for inspection, **not** eligible for another `APL` or local continuation.
+Local `STS` output is not independent verification of GitHub publication.
 
 The dependency-injected `mo_orchestration.TaskLoop` can optionally record an
 operation intent in SQLite **before** invoking authorized local follow-up
 stages. A missing or contradictory result is `UNKNOWN`, blocks further
 actions and must be reconciled against actual `STS` and Git state after
 restart. SQLite persistence alone does not provide automated safe retries.
+The store refuses an attempt marked `COMPLETED` after a failed, blocked or
+unresolved external operation. `REVIEW_REQUIRED` requires a completed latest
+attempt and no unconfirmed external operations; neither database state is
+proof of a successful remote action or developer acceptance.
 The library does not expose an initial-branch creation runner, final CHK
 pipeline or remote publication controller. The user-facing CLI has **no**
 `apatch` execution command.

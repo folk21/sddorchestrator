@@ -161,6 +161,27 @@ class SingleTaskAcceptanceTests(TestCase):
             self.assertEqual(hashlib.sha256(file.content.encode()).hexdigest(), file.sha256)
         self.assertEqual(bundle, self.service().prepare(self.root, self.scope()))
 
+    def test_offline_manual_snapshot_matches_provider_context(self) -> None:
+        bundle = self.service().prepare(self.root, self.scope())
+        exporter = ManualContextExporter()
+        expected = exporter.render(bundle).encode("utf-8")
+        destination = self.private / "manual-context.txt"
+
+        exported = exporter.export(bundle, destination)
+
+        self.assertEqual(destination, exported)
+        self.assertEqual(expected, destination.read_bytes())
+        self.assertEqual(bundle.byte_count, len(expected))
+        self.assertEqual(0, destination.stat().st_mode & 0o077)
+        self.assertEqual([], self.model.contexts)
+        self.assertTrue(self.git.inspect(self.root).clean)
+        self.assertIn(f"manifest_sha256: {bundle.manifest_sha256}", expected.decode("utf-8"))
+        self.assertNotIn(b"src/sample/mo_other/private.py", expected)
+        self.assertEqual(
+            expected,
+            exporter.render(self.service().prepare(self.root, self.scope())).encode("utf-8"),
+        )
+
     def test_scope_edits_rejected(self) -> None:
         self.model.change_path = "src/sample/mo_dep/private.py"
         report = self.loop().run(self.request())
