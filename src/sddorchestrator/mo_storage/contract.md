@@ -31,10 +31,19 @@ layer cannot validate remote or tool-specific claims itself.
 
 Duplicate identical run-attempt introductions and operation intents are idempotent;
 conflicting records, previously reconciled operations and incompatible status
-transitions are rejected. An attempt cannot become `COMPLETED` while its
-external operation evidence is `UNKNOWN` or `INTERRUPTED`. One PATCH basename can have only one recorded `APL`
-intent across the database, including attempts that have no confirmed result. A reopened process can query pending intents as `UNKNOWN`
-and must reconcile with external STS before permitting another side effect.
+transitions are rejected. An attempt cannot become `COMPLETED` while any of its
+external operations is `UNKNOWN`, `INTERRUPTED`, `FAILED`, or `BLOCKED`. The latter
+two outcomes produce `OPERATION_NOT_CONFIRMED`; unresolved effects retain the
+`OPERATION_UNRESOLVED` refusal. One PATCH basename can have only one recorded
+`APL` intent across the database, including attempts that have no confirmed
+result. A reopened process can query pending intents as `UNKNOWN` and must
+reconcile with external STS before permitting another side effect.
+
+`REVIEW_REQUIRED` requires a completed latest attempt, no active attempts, no
+unresolved operation in the run, and only confirmed external operations in the
+latest attempt. Otherwise `finish_run` refuses with `RUN_REVIEW_UNVERIFIED` and
+keeps the run open. Earlier explicitly failed attempts may precede a successful
+bounded correction; their `UNKNOWN` or `INTERRUPTED` effects still block review.
 `run` and `attempt` statuses are distinct from developer acceptance; no API
 marks a scope or feature accepted. `REVIEW_REQUIRED` is a local run outcome only.
 

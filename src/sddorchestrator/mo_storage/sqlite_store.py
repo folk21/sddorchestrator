@@ -209,6 +209,30 @@ class SqliteRunStore:
                 return
             if row.status != "RUNNING":
                 raise EvidenceError("RUN_ALREADY_FINISHED")
+            if status == "REVIEW_REQUIRED":
+                latest = self._db.execute(
+                    "SELECT sequence, status FROM attempt WHERE run_id = ? "
+                    "ORDER BY sequence DESC LIMIT 1",
+                    (run_id,),
+                ).fetchone()
+                if latest is None or latest["status"] != "COMPLETED":
+                    raise EvidenceError("RUN_REVIEW_UNVERIFIED")
+                active = self._db.execute(
+                    "SELECT 1 FROM attempt WHERE run_id = ? AND status = 'RUNNING' LIMIT 1",
+                    (run_id,),
+                ).fetchone()
+                unresolved = self._db.execute(
+                    "SELECT 1 FROM operation WHERE run_id = ? "
+                    "AND outcome IN ('UNKNOWN', 'INTERRUPTED') LIMIT 1",
+                    (run_id,),
+                ).fetchone()
+                latest_failed = self._db.execute(
+                    "SELECT 1 FROM operation WHERE run_id = ? AND attempt = ? "
+                    "AND outcome != 'CONFIRMED' LIMIT 1",
+                    (run_id, int(latest["sequence"])),
+                ).fetchone()
+                if active is not None or unresolved is not None or latest_failed is not None:
+                    raise EvidenceError("RUN_REVIEW_UNVERIFIED")
             self._db.execute(
                 "UPDATE run SET status = ?, finished_at = ? WHERE run_id = ?",
                 (status, finished, run_id),
@@ -283,6 +307,13 @@ class SqliteRunStore:
                 ).fetchone()
                 if unresolved is not None:
                     raise EvidenceError("OPERATION_UNRESOLVED")
+                not_confirmed = self._db.execute(
+                    "SELECT 1 FROM operation WHERE run_id = ? AND attempt = ? "
+                    "AND outcome != 'CONFIRMED' LIMIT 1",
+                    (run_id, sequence),
+                ).fetchone()
+                if not_confirmed is not None:
+                    raise EvidenceError("OPERATION_NOT_CONFIRMED")
             self._db.execute(
                 "UPDATE attempt SET status = ?, finished_at = ?, error_code = ? "
                 "WHERE run_id = ? AND sequence = ?",
