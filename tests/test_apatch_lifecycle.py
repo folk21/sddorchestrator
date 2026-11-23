@@ -202,3 +202,34 @@ class ApatchLifecycleTests(unittest.TestCase):
                 parse_status(report(PATCH_NEW, "applying"), PATCH_NEW), "FMT", "DEVELOP"
             )
         )
+
+    def test_synced_main_status_is_readable_but_never_actionable(self) -> None:
+        synced_output = report(PATCH_OLD, "synced").replace(
+            f"Current branch: {BRANCH} [VERIFIED]", "Current branch: main [VERIFIED]"
+        )
+        status = parse_status(synced_output, PATCH_OLD)
+        self.assertEqual("synced", status.phase)
+        self.assertEqual("main", status.current_branch)
+        self.assertEqual(BRANCH, status.actual_branch)
+        self.assertTrue(status.patch_applied)
+        self.assertFalse(status.conflicts)
+        for operation in ("APL", "FMT", "CHK", "CMT", "PSH"):
+            self.assertFalse(permitted_continuation(status, operation, "ACCEPT"))
+
+    def test_main_status_requires_completed_sync_and_applied_patch(self) -> None:
+        for phase in ("patch_applied", "verified", "committed", "merged"):
+            output = report(PATCH_OLD, phase).replace(
+                f"Current branch: {BRANCH} [VERIFIED]", "Current branch: main [VERIFIED]"
+            )
+            with self.subTest(phase=phase):
+                with self.assertRaisesRegex(ApatchError, "STS_UNVERIFIABLE"):
+                    parse_status(output, PATCH_OLD)
+        unapplied = report(PATCH_OLD, "synced")
+        unapplied = unapplied.replace(
+            f"Current branch: {BRANCH} [VERIFIED]", "Current branch: main [VERIFIED]"
+        )
+        unapplied = unapplied.replace(
+            "Patch applied: YES [RECORDED]", "Patch applied: PENDING [RECORDED]"
+        )
+        with self.assertRaisesRegex(ApatchError, "STS_UNVERIFIABLE"):
+            parse_status(unapplied, PATCH_OLD)

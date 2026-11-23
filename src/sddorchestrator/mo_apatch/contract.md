@@ -51,9 +51,13 @@ unknown source identity and unapproved operations all fail closed.
 
 `STS` is a human-readable display in the inspected reference version, not a
 versioned JSON API. Parsing requires exactly one recognizable status block,
-matching PATCH identity, known phase and verified current/actual feature branch;
-unknown shapes are rejected. The adapter should be version-probed on the
-operator installation before being enabled in a real task loop.
+matching PATCH identity, known phase and verified current/actual feature branch.
+A terminal `synced` report may identify the verified current checkout as `main`
+while retaining the verified original feature branch, provided the patch is
+recorded as applied. This permits read-only inspection only: a different current
+branch still blocks all local continuations. Unknown shapes are rejected. The
+adapter should be version-probed on the operator installation before being
+enabled in a real task loop.
 
 An action is `CONFIRMED` only when process exit, explicit operation-success
 marker and observed post-operation STS all agree. Otherwise the result is

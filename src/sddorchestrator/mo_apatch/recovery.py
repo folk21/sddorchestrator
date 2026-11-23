@@ -66,11 +66,12 @@ def parse_status(output: str, expected_patch: str) -> ApatchStatus:
     current, current_proof = _fact(_required(lines, "Current branch"))
     actual, actual_proof = _fact(_required(lines, "Actual patch branch"))
     applied, applied_proof = _fact(_required(lines, "Patch applied"))
+    synced_on_main = phase == "synced" and current == "main" and applied in {"YES", "ADOPTED"}
     if (
         patch != expected_patch
         or phase not in _PHASES
         or not valid_branch(planned)
-        or not valid_branch(current)
+        or not (valid_branch(current) or synced_on_main)
         or not valid_branch(actual)
         or current_proof != "VERIFIED"
         or actual_proof != "VERIFIED"
