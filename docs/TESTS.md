@@ -54,6 +54,15 @@ calling an actual model. There is no live `task run` CLI to test yet. Live
 Codex CLI tool-free isolation, model entitlement, and the proposed v2
 Luna/Sol profiles are **not verified** by these unit tests.
 
+Additional focused regressions have been authored for the terminal `synced`
+`apatch STS` read-only case (`tests/test_apatch_lifecycle.py`), rejection of
+unfinished or unconfirmed SQLite attempt/review transitions
+(`tests/test_run_persistence.py`), and stale or rebinding `NEEDS_CONTEXT`
+responses (`tests/test_task_loop.py`). Their presence is not a passing check:
+these follow-up changes have not received final clean-HEAD canonical `CHK`
+evidence. The acceptance task must reconcile and execute these tests before
+publication.
+
 ## Active SDD-stage testing policy
 
 - `GEN_CODE/CODE` (`DEVELOP`) authors focused regression tests but does not
