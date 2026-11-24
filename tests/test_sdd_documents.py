@@ -109,6 +109,28 @@ class SddDocumentTests(TestCase):
                 self.assertIn("## Implementation design and file scope", plan_text)
                 self.assertNotIn("**Status:** APPROVED", plan_text)
 
+    def test_live_pilot_draft_has_matching_advisory_plans(self) -> None:
+        draft = SPEC / "planned/codex-live-pilot"
+        source = (draft / "subspec.md").read_text(encoding="utf-8")
+        self.assertIn("**Requirements approval:** NOT GRANTED", source)
+        self.assertIn("**Implementation authorization:** NOT GRANTED", source)
+        self.assertIn("**Acceptance:** PENDING", source)
+        self.assertNotIn("planned/codex-live-pilot", (SPEC / "STATE.json").read_text())
+        self.assertNotIn("**Status:** APPROVED", source)
+        self.assertFalse(list(draft.glob("task_[0-9][0-9]_*.md")))
+        self.assertFalse((draft / "impl_plan.md").exists())
+        plans = sorted(draft.glob("task_impl_plan_*.md"))
+        self.assertEqual(5, len(plans))
+        for index, plan in enumerate(plans, 1):
+            with self.subTest(plan=plan.name):
+                task_id = f"MVP02-LP-T{index:02d}"
+                self.assertIn(f"### {task_id}\n", source)
+                self.assertIn(f"[Plan]({plan.name})", source)
+                plan_text = plan.read_text(encoding="utf-8")
+                self.assertIn(f"(subspec.md#{task_id.lower()})", plan_text)
+                self.assertIn("## Implementation design and file scope", plan_text)
+                self.assertNotIn("**Status:** APPROVED", plan_text)
+
     def test_obsolete_folders_may_remain_empty(self) -> None:
         obsolete = (
             SCOPE / "tasks",

@@ -122,29 +122,106 @@ fallback, model-initiated mode changes and unattended publication are excluded.
   records the clean-HEAD canonical `apatch CHK` outcome before a separate
   developer acceptance decision.
 
-## Proposed work sequence (not formal tasks)
+## Proposed task sequence (not selected or authorized)
 
-1. **Security and CLI feasibility:** Reconcile predecessor acceptance, record
-   installed Codex version and machine-readable behavior, evaluate containment
-   and authentication boundary, and obtain a developer decision on isolated
-   execution. No live task run is authorized by this research.
-2. **Bounded isolated transport:** Add a replaceable Codex process adapter and
-   disposable workspace lifecycle, with fake subprocesses and explicit refusal
-   for unverified containment or credentials.
-3. **Guarded single-task integration:** Wire an approved, pinned task/context
-   to transport and independent ChangeSet/ZIP review gates; no direct target
-   checkout changes or external publication.
-4. **Documentation sync:** Update operator guidance only after implementation
-   evidence exists.
-5. **Acceptance:** Reconcile security and integration tests, run complete checks,
-   and record exact evidence for a developer-controlled decision.
+The following task definitions and plans are **DRAFT**. They do not select an SDD
+checkpoint, authorize live Codex execution, approve an isolation boundary or
+accept the Executor Foundation predecessor. Each candidate must receive a
+separate developer authorization before implementation.
 
-Before implementation, refine these steps into one normative task section and
-one adjacent advisory `task_impl_plan_<nn>_<slug>.md` per task, with explicit
-`type`/`area`/`rtype`, dependency and feature mappings. Align validation and
-state-selection rules only after a developer-authorized activation decision.
-The existing `DEVELOP` test deferral and final `ACCEPT` check policy remain in
-force. No task in this sequence is active or authorized yet.
+| Task | Type | Area | Run type | Advisory plan | Dependencies | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| [MVP02-LP-T01](#mvp02-lp-t01) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_01_security_feasibility.md) | Executor Foundation acceptance decision | DRAFT |
+| [MVP02-LP-T02](#mvp02-lp-t02) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_02_bounded_transport.md) | MVP02-LP-T01 | DRAFT |
+| [MVP02-LP-T03](#mvp02-lp-t03) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_03_guarded_integration.md) | MVP02-LP-T01, MVP02-LP-T02 | DRAFT |
+| [MVP02-LP-T04](#mvp02-lp-t04) | `UPD_DOCS` | `DOCS` | `DEVELOP` | [Plan](task_impl_plan_04_documentation_sync.md) | MVP02-LP-T01, MVP02-LP-T02, MVP02-LP-T03 | DRAFT |
+| [MVP02-LP-T05](#mvp02-lp-t05) | `GEN_TESTS` | `E2E_TESTS` | `ACCEPT` | [Plan](task_impl_plan_05_acceptance_tests.md) | MVP02-LP-T01, MVP02-LP-T02, MVP02-LP-T03, MVP02-LP-T04 | DRAFT |
+
+### MVP02-LP-T01
+
+**Task:** Security and Codex CLI feasibility · **type:** `GEN_CODE` · **area:** `CODE` · **rtype:** `DEVELOP` · **Status:** DRAFT.
+
+**Dependencies:** Independent Executor Foundation acceptance and developer-approved pilot prerequisites. · **Requirements:** `LP-R01`, `LP-R02`, `LP-R03`, `LP-R04`. · **Advisory plan:** [task_impl_plan_01_security_feasibility.md](task_impl_plan_01_security_feasibility.md).
+
+**Feature IDs:** `EXECUTION.PLUGINS`, `OBS.USAGE`.
+
+**Acceptance oracles:** `LP-A01`, `LP-A02`, `LP-A03`.
+
+#### Required outcome
+
+Establish evidence requirements for the exact CLI and independently enforced
+workspace, credential and network boundary. Without demonstrable containment,
+return a pre-execution refusal; no live model process is authorized by this task.
+
+### MVP02-LP-T02
+
+**Task:** Bounded isolated Codex transport · **type:** `GEN_CODE` · **area:** `CODE` · **rtype:** `DEVELOP` · **Status:** DRAFT.
+
+**Dependencies:** `MVP02-LP-T01`. · **Requirements:** `LP-R02`, `LP-R03`, `LP-R04`, `LP-R07`. · **Advisory plan:** [task_impl_plan_02_bounded_transport.md](task_impl_plan_02_bounded_transport.md).
+
+**Feature IDs:** `EXECUTION.PLUGINS`, `OBS.USAGE`.
+
+**Acceptance oracles:** `LP-A01`, `LP-A03`, `LP-A05`.
+
+#### Required outcome
+
+Expose an injectable bounded transport and disposable-workspace lifecycle that
+refuse to spawn a model without valid independent containment and credentials.
+Represent malformed, partial and indeterminate CLI outcomes without fallback.
+
+### MVP02-LP-T03
+
+**Task:** Guarded single-task proposal integration · **type:** `GEN_CODE` · **area:** `CODE` · **rtype:** `DEVELOP` · **Status:** DRAFT.
+
+**Dependencies:** `MVP02-LP-T01`, `MVP02-LP-T02`. · **Requirements:** `LP-R01`, `LP-R05`, `LP-R06`, `LP-R07`. · **Advisory plan:** [task_impl_plan_03_guarded_integration.md](task_impl_plan_03_guarded_integration.md).
+
+**Feature IDs:** `EXECUTION.TASK_LOOP`, `CHANGES.VALIDATION`, `CHANGES.ZIP_HANDOFF`.
+
+**Acceptance oracles:** `LP-A01`, `LP-A04`, `LP-A05`.
+
+#### Required outcome
+
+Connect only an independently authorized and source-pinned candidate to the
+existing validation and review-only handoff. Agent workspace changes and CLI
+messages cannot write the target checkout, invoke `apatch` or accept a task.
+
+### MVP02-LP-T04
+
+**Task:** Pilot operator documentation sync · **type:** `UPD_DOCS` · **area:** `DOCS` · **rtype:** `DEVELOP` · **Status:** DRAFT.
+
+**Dependencies:** `MVP02-LP-T01`, `MVP02-LP-T02`, `MVP02-LP-T03`. · **Requirements:** `LP-R01`, `LP-R02`, `LP-R07`, `LP-R08`. · **Advisory plan:** [task_impl_plan_04_documentation_sync.md](task_impl_plan_04_documentation_sync.md).
+
+**Feature IDs:** `EXECUTION.PLUGINS`, `EXECUTION.TASK_LOOP`.
+
+**Acceptance oracles:** `LP-A04`, `LP-A06`.
+
+#### Required outcome
+
+Document only observed and reviewed pilot capabilities, their refusal codes,
+containment and credential prerequisites, review-only output and verification
+steps. Do not describe an unapproved live runner as available.
+
+### MVP02-LP-T05
+
+**Task:** Isolation and integration acceptance · **type:** `GEN_TESTS` · **area:** `E2E_TESTS` · **rtype:** `ACCEPT` · **Status:** DRAFT.
+
+**Dependencies:** `MVP02-LP-T01`, `MVP02-LP-T02`, `MVP02-LP-T03`, `MVP02-LP-T04`. · **Requirements:** `LP-R01`, `LP-R02`, `LP-R03`, `LP-R04`, `LP-R05`, `LP-R06`, `LP-R07`, `LP-R08`. · **Advisory plan:** [task_impl_plan_05_acceptance_tests.md](task_impl_plan_05_acceptance_tests.md).
+
+**Feature IDs:** `EXECUTION.PLUGINS`, `EXECUTION.TASK_LOOP`, `CHANGES.VALIDATION`, `CHANGES.ZIP_HANDOFF`, `OBS.USAGE`.
+
+**Acceptance oracles:** `LP-A01`, `LP-A02`, `LP-A03`, `LP-A04`, `LP-A05`, `LP-A06`.
+
+#### Required outcome
+
+Reconcile independent containment evidence, fake-process regressions and any
+separately approved disposable canary; perform the full checks and final
+clean-HEAD `apatch CHK` before a distinct developer acceptance decision.
+Unknown containment or authorization is a blocking result, not a waiver.
+
+This proposed sequence does not alter the active MVP-01 checkpoint, feature
+traceability status, the existing Codex refusal gates or the `DEVELOP` test
+deferral. Stage-aware selection and activation are separate developer-approved
+changes; this draft is not executable through task selection.
 
 ## Explicit non-goals
 

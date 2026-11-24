@@ -1,0 +1,27 @@
+---
+type: UPD_DOCS
+title: MVP02-LP-T04 — Pilot Documentation Sync (Advisory)
+description: Document observed pilot gates and limitations without advertising an unauthorized runner.
+area: DOCS
+runType: DEVELOP
+---
+# MVP02-LP-T04 — Pilot Documentation Sync (Advisory)
+
+- **Normative task:** [MVP02-LP-T04](subspec.md#mvp02-lp-t04).
+
+## Implementation design and file scope
+
+**Inspect:** `README.md`, `docs/{INSTALLATION.md,TESTS.md,APATCH.md}`, `docs/specs/README.md`, source module contracts and actual CLI/operator evidence. **Candidate changes after authorization:** only general operator-facing documentation, links and navigation in those guides. Changes to module `contract.md` belong to CODE tasks, not this plan.
+
+### Sync procedure
+
+Write the actual supported command syntax only after it has been verified on the installed CLI and authorized host boundary. Clearly separate library fixtures, non-executing capability discovery, independently attested isolated execution and final review-only ZIP handoff. Describe how the operator observes refusal, sanitizes private evidence and stops after unknown effects; avoid implying supported local `task run`, automatic retries, accepted SDD state or remote Git actions where none exist. Add troubleshooting for missing isolation and credentials without teaching a bypass.
+
+### Review inventory
+
+| Guide | Focus |
+| --- | --- |
+| `README.md` | Current capability and explicit unsupported paths |
+| `docs/INSTALLATION.md` | Verified preflight and optional private runtime setup |
+| `docs/TESTS.md` | Actual check coverage, deferred versus run tests |
+| `docs/APATCH.md` | Continued separation of handoff and Git lifecycle |

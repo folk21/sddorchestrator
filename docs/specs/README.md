@@ -69,10 +69,10 @@ accept `planned/` spec paths, so no feature status or owner is promoted here.
 [**MVP-02 — Live Codex Pilot**](planned/codex-live-pilot/subspec.md) is an
 unselected **DRAFT** for a first bounded Codex invocation through an
 independently isolated disposable workspace. It defines candidate security,
-transport, authorization and review-only handoff requirements, with a
-preliminary five-step sequence awaiting formal task sections and advisory
-plans. It does not authorize Agent Mode, claim tool-free Controlled Mode,
-activate a CLI task run, or change the current checkpoint.
+transport, authorization and review-only handoff requirements, with five
+draft task sections and five matching advisory plans. These documents do
+not authorize Agent Mode, claim tool-free Controlled Mode, activate a CLI
+task run, or change the current checkpoint.
 
 The pilot requires a separate developer acceptance decision for its Executor
 Foundation predecessor, verified branch/SDD transition, approval of workspace
