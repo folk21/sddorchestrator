@@ -26,6 +26,125 @@ stderr. `reported_usage` understands documented `turn.completed.usage` fields
 when supplied by a future verified adapter. Missing or malformed usage stays
 `unknown` with null counts; unknown tokens are never treated as zero.
 
+## Executor plugin foundation (MVP02-EF-T01 candidate)
+
+`ExecutorPlugin` is a public structural protocol with a read-only `probe()`
+returning `ExecutorCapabilities` and an `execute(ModelRequest)` returning the
+existing `ModelResult`. The protocol is an injection boundary, **not** a
+registry, an execution permission or a new Codex invocation implementation.
+Existing `ModelExecutorProtocol` consumers and all model request/reply/usage
+DTOs remain unchanged.
+
+`ExecutorIdentity` records a plugin ID and optional observed executable path
+and version, with separate `verification` evidence. Unavailable fields stay
+`None`, and unknown installation verification stays `UNKNOWN`. Each
+`CapabilityEvidence` carries an explicit `CapabilityState`, observation source,
+optional stable reason code and optional numeric limit. Relevant observations
+cover controlled proposal, isolated agent, tool-free isolation, structured
+output, usage reporting and exact model IDs. The states are `SUPPORTED`,
+`UNSUPPORTED` and `UNKNOWN`; they cannot be used implicitly as booleans.
+Absent or conflicting model entries return `UNKNOWN` through
+`ExecutorCapabilities.model_evidence()`. `mode_evidence()` returns only a
+mode observation, never a runnable-mode decision. An observed version or a supported
+sandbox setting is never by itself tool-free-isolation proof.
+
+Capability DTOs are descriptions of observations, not independently verified
+permissions. Their creation does not authorize an executor, bless its evidence,
+permit use of a model ID or change task scope/budgets. Installation probing,
+evidence freshness, trust registration and fail-closed executor selection remain
+separate future tasks. A fake plugin can implement the public protocol in tests
+without invoking any process or implying that a real provider is available.
+
+
+## Local Codex discovery (MVP02-EF-T02 candidate)
+
+`mo_models.codex_probe.CodexCliProbe.probe()` inspects only the locally resolved
+`codex` executable through fixed `--version` and `exec --help` arguments. It
+accepts an injected `ProbeTransportProtocol`, executable locator and UTC clock
+for deterministic fixtures. The default `LocalCodexProbeTransport` uses no
+shell, no model request, no repository working directory and no interactive
+input; it starts in a disposable private directory with a reduced environment
+without inherited credentials or user configuration paths. It captures private
+stdout/stderr up to a fixed combined limit, enforces a short timeout and
+terminates the subprocess group when needed. Commands are metadata probes,
+not evidence that the executable itself is harmless or unable to use tools.
+
+`ExecutorIdentity` additionally records a stat-based installation fingerprint
+and an observed UTC time. The fingerprint covers the resolved path, device,
+inode, size and modification time; it **is not** a digest of executable contents
+or a code-signature assertion. The probe checks the fingerprint before, between
+and after commands, invalidating all evidence if the observed file changes.
+Neither the timestamp nor the fingerprint independently grants freshness or
+permission; the later selection boundary must revalidate the actual installation.
+Symlinks may resolve to a regular executable, but discovered symlink aliases
+are not trusted indefinitely.
+
+A successful version/help probe verifies only the local CLI identity and its
+observed version. Even help text mentioning `--json` remains `UNKNOWN` for
+structured-output behavior. Model entitlement, `CONTROLLED_PROPOSAL`,
+`ISOLATED_AGENT`, tool-free isolation and usage telemetry remain `UNKNOWN`.
+Missing executable, unrecognized version, timeout, excessive output, failed
+help, invalid clock and executable drift return bounded reason codes with an
+unverified identity and no runnable capability. The private transport additionally
+records an optional `unavailable_reason` containing only a failure phase and
+system errno mnemonic (or `SUBPROCESS_ERROR`), never exception text, paths,
+credentials or CLI output. This diagnostic does not alter capability eligibility. No credential inspection,
+`codex login`, `codex exec` task invocation, network discovery, Git changes,
+`apatch` action, task-state change or automatic fallback is part of probing.
+This is a library adapter, not a new CLI command or a trusted plugin registry.
+
+`tests/test_codex_probe.py` contains deferred fake-transport cases covering
+missing CLI, local version evidence, executable replacement, bounded failures,
+unchanged repository files and disallowed command arguments. Real installation
+compatibility and safe tool-free execution remain unverified by those tests.
+
+
+## Trusted pre-execution selection (MVP02-EF-T03 candidate)
+
+`mo_models.api.ExecutorSelectionRequest` binds an explicit plugin ID and execution
+mode to an existing `ModelRequest`, a previously selected `SelectedTask` and an
+independently obtained `TaskAuthorization`. `ExecutorSelectionResult` is an
+immutable outcome with a bounded refusal code and no executable capability.
+`ExecutorSelectionProtocol` is a selection-only composition port; it cannot
+execute a model or grant a new task, scope, privilege or budget.
+
+`mo_models.registry.TrustedExecutorRegistry` is constructed by trusted application
+code with at most one explicitly injected `codex_cli` plugin. There is no
+runtime registration method, repository-supplied plugin loading, dynamic imports
+or provider fallback. The default `CodexCliPlugin` composes a new metadata-only
+`CodexCliProbe` and the existing blocked `CodexCliExecutor`. The registry first
+requires a matching approved task and operator decision, verified prerequisite
+IDs, and matching pinned task/context identity. Unknown plugin IDs and Agent
+Mode are refused before a probe runs. A fresh `probe()` is required for each
+controlled-mode decision; cached caller claims are never accepted as evidence.
+
+The selector requires a recognized installation ID and version, a UTC observation
+no older than 60 seconds and not in the future, and a rechecked stat fingerprint
+of the exact resolved executable path, using the probe module's shared
+`fingerprint_executable()` helper. A changed path, changed file, malformed
+observation, failed probe or ambiguous identity is blocked. The fingerprint is
+only stat-based drift detection, not content signing or a trust attestation.
+Even for a trusted plugin, exact requested-model support, mode support and
+structured-output evidence must each explicitly be `SUPPORTED`; absent or
+contradictory fields are refused. Merely listing a model or setting `--sandbox
+read-only` does not establish entitlement or tool-free execution.
+
+The **current selector has no live eligibility success path**. Even a test fake
+reporting every capability as `SUPPORTED` receives
+`CONTROLLED_PROOF_NOT_AUTHORIZED`: there is no independent, approved
+installation-specific tool-isolation attestation yet. No API method in this
+module invokes a model through selection. Making a mode eligible or enabling
+actual dispatch requires a new approved task and verified isolation policy.
+Selection does not change the current `STATE.json`, publish artifacts, run
+checks, invoke Git, or replace independent ChangeSet/apatch gates. This draft
+implementation does not activate the planned workstream or mark it accepted.
+
+`tests/test_executor_selection.py` contains deferred fake-plugin and fake CLI
+observations for unknown plugins, absent authorization, stale observations,
+install drift, unverified model/mode/output evidence, forbidden Agent Mode and
+refusal even with forged positive isolation evidence. The final acceptance task
+must run these tests and canonical checks on the exact final intended HEAD.
+
 ## Codex CLI safety gate
 
 `CodexCliExecutor.execute` currently returns `BLOCKED` with

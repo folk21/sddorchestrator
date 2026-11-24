@@ -12,6 +12,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 SPEC = ROOT / "docs/specs"
 ACTIVE = SPEC / "active/task-execution-loop"
+PLANNED_EXECUTOR = SPEC / "planned/executor-foundation"
 HEADER_KEYS = {"type", "title", "description"}
 PLAN_KEYS = HEADER_KEYS | {"area", "runType"}
 PLAN_NAME = re.compile(r"task_impl_plan_([0-9]{2})_([a-z0-9_]+)\.md")
@@ -20,6 +21,17 @@ TASK_SECTION = re.compile(
 )
 TASK_ROW = re.compile(
     r"(?m)^\| \[(MVP01-T[0-9]{2})\]\(#mvp01-t[0-9]{2}\)"
+    r" \| `(GEN_CODE|UPD_DOCS|GEN_TESTS)`"
+    r" \| `(CODE|DOCS|E2E_TESTS)`"
+    r" \| `(DEVELOP|ACCEPT)`"
+    r" \| \[Plan\]\((task_impl_plan_[0-9]{2}_[a-z0-9_]+\.md)\)"
+    r" \|"
+)
+DRAFT_TASK_SECTION = re.compile(
+    r"(?ms)^### (MVP02-EF-T[0-9]{2})[ \t]*\n(.*?)(?=^### |^## |\Z)"
+)
+DRAFT_TASK_ROW = re.compile(
+    r"(?m)^\| \[(MVP02-EF-T[0-9]{2})\]\(#mvp02-ef-t[0-9]{2}\)"
     r" \| `(GEN_CODE|UPD_DOCS|GEN_TESTS)`"
     r" \| `(CODE|DOCS|E2E_TESTS)`"
     r" \| `(DEVELOP|ACCEPT)`"
@@ -43,7 +55,10 @@ def document(path: Path) -> tuple[dict[str, Any], str]:
     if len(parts) != 2:
         raise ValueError(f"{path.relative_to(ROOT)}: unterminated front matter")
     header = yaml.safe_load(parts[0][4:])
-    is_plan = PLAN_NAME.fullmatch(path.name) is not None and path.parent == ACTIVE
+    is_plan = (
+        PLAN_NAME.fullmatch(path.name) is not None
+        and path.parent.parent in {SPEC / "active", SPEC / "planned"}
+    )
     required = PLAN_KEYS if is_plan else HEADER_KEYS
     if (
         not isinstance(header, dict)
@@ -138,6 +153,91 @@ def validate_task_links(body: str) -> tuple[int, int]:
     return len(sections), len(plans)
 
 
+
+def validate_planned_executor() -> tuple[int, int]:
+    """Validate draft task-to-plan links without treating the draft as active."""
+    metadata, body = document(PLANNED_EXECUTOR / "subspec.md")
+    if (
+        metadata["type"] != "Specification"
+        or "- **Status:** DRAFT" not in body
+        or "- **Requirements approval:** NOT GRANTED" not in body
+        or "- **Implementation authorization:** NOT GRANTED" not in body
+        or "- **Acceptance:** PENDING" not in body
+    ):
+        raise ValueError("Executor foundation draft must remain unauthorized")
+    rows = DRAFT_TASK_ROW.findall(body)
+    sections = DRAFT_TASK_SECTION.findall(body)
+    expected = [f"MVP02-EF-T{number:02d}" for number in range(1, 6)]
+    if [row[0] for row in rows] != expected or [item[0] for item in sections] != expected:
+        raise ValueError("Executor foundation draft task table and sections differ")
+    if any(PLANNED_EXECUTOR.glob("task_[0-9][0-9]_*.md")) or (
+        PLANNED_EXECUTOR / "impl_plan.md"
+    ).exists():
+        raise ValueError("Executor foundation must not duplicate normative task files")
+    plans = sorted(PLANNED_EXECUTOR.glob("task_impl_plan_*.md"))
+    if len(plans) != len(expected):
+        raise ValueError("Executor foundation needs one advisory plan per draft task")
+    known_features = set(
+        re.findall(
+            r"(?m)^\| `([A-Z][A-Z0-9]*(?:\.[A-Z][A-Z0-9_]*)+)` \|",
+            (ROOT / "docs/FEATURES.md").read_text(encoding="utf-8"),
+        )
+    )
+    mapping = yaml.safe_load((SPEC / "feature-cross-ref.yaml").read_text(encoding="utf-8"))
+    tracked_features = {feature["feature_id"] for feature in mapping["features"]}
+    for index, (row, section, plan) in enumerate(zip(rows, sections, plans, strict=True), 1):
+        task_id, task_type, area, run_type, plan_name = row
+        section_id, task_body = section
+        expected_type = "GEN_CODE" if index <= 3 else "UPD_DOCS" if index == 4 else "GEN_TESTS"
+        if (
+            section_id != task_id
+            or task_id != expected[index - 1]
+            or plan_name != plan.name
+            or task_type != expected_type
+            or (task_type, area, run_type) not in ALLOWED
+            or PLAN_NAME.fullmatch(plan.name) is None
+        ):
+            raise ValueError(f"Invalid executor foundation task row: {task_id}")
+        if not all(
+            f"**{field}:** `{value}`" in task_body
+            for field, value in (("type", task_type), ("area", area), ("rtype", run_type))
+        ) or "**Status:** DRAFT" not in task_body:
+            raise ValueError(f"Draft task metadata mismatch: {task_id}")
+        if set(re.findall(r"task_impl_plan_[0-9]{2}_[a-z0-9_]+\.md", task_body)) != {
+            plan.name
+        }:
+            raise ValueError(f"Draft task plan link mismatch: {task_id}")
+        if not re.search(r"\*\*Dependencies:\*\* .+?\. · \*\*Requirements:\*\*", task_body):
+            raise ValueError(f"Draft task lacks dependencies: {task_id}")
+        requirements = set(re.findall(r"`(EF-R[0-9]{2})`", task_body))
+        oracles = set(re.findall(r"`(EF-A[0-9]{2})`", task_body))
+        if (
+            not requirements
+            or not oracles
+            or not requirements <= {f"EF-R{i:02d}" for i in range(1, 9)}
+            or not oracles <= {f"EF-A{i:02d}" for i in range(1, 6)}
+        ):
+            raise ValueError(f"Invalid draft requirement or oracle mapping: {task_id}")
+        features = re.findall(r"(?m)^\*\*Feature IDs:\*\* (.+)$", task_body)
+        if len(features) != 1:
+            raise ValueError(f"Missing unique draft feature list: {task_id}")
+        feature_ids = re.findall(r"`([^`]+)`", features[0])
+        if (
+            not feature_ids
+            or len(set(feature_ids)) != len(feature_ids)
+            or not set(feature_ids) <= known_features & tracked_features
+        ):
+            raise ValueError(f"Unknown draft feature mapping: {task_id}")
+        plan_meta, plan_body = document(plan)
+        if (
+            (plan_meta["type"], plan_meta["area"], plan_meta["runType"])
+            != (task_type, area, run_type)
+            or f"(subspec.md#{task_id.lower()})" not in plan_body
+        ):
+            raise ValueError(f"Draft advisory plan disagrees with task: {task_id}")
+    return len(sections), len(plans)
+
+
 def main() -> int:
     try:
         for path in ROOT.rglob("*.md"):
@@ -155,10 +255,14 @@ def main() -> int:
         ):
             raise ValueError("Active sub-spec approval must be explicit in its normative body")
         task_count, plan_count = validate_task_links(body)
+        draft_count, draft_plans = validate_planned_executor()
         umbrella_meta, _ = document(SPEC / "umbrella_spec_sddorchestrator.md")
         if umbrella_meta["type"] != "Specification":
             raise ValueError("Invalid umbrella specification document type")
-        print(f"Markdown metadata: PASS; active tasks: {task_count}; advisory plans: {plan_count}")
+        print(
+            f"Markdown metadata: PASS; active tasks: {task_count}; advisory plans: {plan_count}; "
+            f"draft tasks: {draft_count}; draft plans: {draft_plans}"
+        )
         return 0
     except (ValueError, KeyError, TypeError, OSError, yaml.YAMLError) as exc:
         print(f"Documentation validation FAILED: {exc}", file=sys.stderr)

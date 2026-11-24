@@ -17,8 +17,10 @@ structured model replies, ChangeSet validation, ZIP handoff, guarded local
 are present. The public CLI supports `doctor`, `--version` and guarded manual
 `context export`. **It does not offer a live `task run` command.** The Codex CLI
 executor deliberately returns `TOOL_FREE_ISOLATION_UNVERIFIED` without launching
-Codex. The proposed Luna/Sol routing, executor plugin registry, context sessions
-and adaptive checks are **draft design**, not operational features.
+Codex. The library also contains draft `ExecutorPlugin`/capability DTOs,
+a metadata-only `CodexCliProbe` and a trusted, refusal-only executor registry.
+These do not add a CLI command or authorize running a model. Luna/Sol routing,
+context sessions and adaptive checks remain proposals, not operational features.
 The injected library loop pins task identity and authorized write scope when
 additional context is requested. Its SQLite evidence store blocks successful
 review transitions when external operation outcomes remain unresolved; these
@@ -60,6 +62,24 @@ to export.
 For syntax, scope selectors, approval-file requirements and limitations see
 [installation and manual export](docs/INSTALLATION.md) and the
 [CLI contract](src/sddorchestrator/mo_cli/contract.md).
+
+## Optional Codex installation discovery (library only)
+
+`mo_models.codex_probe.CodexCliProbe` can inspect an optional local `codex`
+installation by running only `codex --version` and `codex exec --help` in a
+private temporary directory with a restricted environment. It records the
+observed version and a stat-based executable fingerprint, but leaves model
+entitlement, structured output, usage reporting and tool-free isolation
+`UNKNOWN`. The pre-execution `TrustedExecutorRegistry` checks trusted selection,
+SDD authorization and installation evidence, then still refuses live execution;
+`CodexCliExecutor` does not spawn Codex. A successful manual Codex smoke test
+or `--sandbox read-only` does not establish tool-free isolation. See the
+[optional inspection procedure](docs/INSTALLATION.md#optional-codex-discovery).
+
+These components belong to the unselected
+[Executor Foundation draft](docs/specs/planned/executor-foundation/subspec.md).
+Their presence in source code is not workstream activation, acceptance or
+permission for an automated run.
 
 ## Implementation boundaries
 
