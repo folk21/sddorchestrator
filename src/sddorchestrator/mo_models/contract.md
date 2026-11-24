@@ -161,3 +161,31 @@ implement `ModelExecutorProtocol`, but none inherits privileges from the
 existence of a context bundle or an SDD task plan. No direct API, Agent Mode,
 `apatch` invocation, Git operation, tool execution, test execution, or remote
 publication is performed here.
+
+
+## Live Codex Pilot feasibility boundary (MVP02-LP-T01 candidate)
+
+`PilotContainmentAttestation`, `PilotSecurityRequest` and
+`PilotSecurityResult` are immutable public data contracts for examining a
+**claimed** independent host containment policy. `PilotSecurityPreflight` is a
+pure, refusal-only inspector; it never launches Codex, reads ambient credentials,
+performs Git operations or changes executor selection. The inspection requires
+an already authorized and source-bound task, an `ISOLATED_AGENT` selection, a
+SHA-256 workspace identity, and short-lived attestation metadata naming an
+issuer, policy, workspace and evidence digest. The maximum evidence lifetime
+for this candidate is 60 seconds.
+
+An attestation's issuer/policy fields and digests are untrusted input, not
+signatures or proof of containment. Configuring expected identifiers only
+checks claim consistency; it does not verify the issuer, the filesystem,
+network, process or credential boundary. Even a well-formed, fresh claim yields
+`PILOT_EXECUTION_NOT_AUTHORIZED`. Missing approval, stale evidence, mismatched
+workspace or unsupported mode yields stable refusal codes. Future host-side
+verification requires independent developer approval, actual isolation evidence,
+and a separately reviewed launch gate; it cannot be inferred from this DTO.
+
+`TrustedExecutorRegistry` still refuses Agent Mode, and `CodexCliExecutor`
+still returns `TOOL_FREE_ISOLATION_UNVERIFIED`. The draft pilot specification
+and selected MVP-01 checkpoint are unchanged. The focused regressions in
+`tests/test_codex_pilot_security.py` are **authored but not run** under the
+`DEVELOP` test-deferral policy.

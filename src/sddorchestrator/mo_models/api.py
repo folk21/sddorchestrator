@@ -215,3 +215,32 @@ class ModelExecutorProtocol(Protocol):
     """Provider adapters cannot implicitly gain source or shell permissions."""
 
     def execute(self, request: ModelRequest) -> ModelResult: ...
+
+
+@dataclass(frozen=True)
+class PilotContainmentAttestation:
+    """Claimed host containment identity; never an executable permission token."""
+
+    issuer: str
+    policy_id: str
+    workspace_sha256: str
+    evidence_sha256: str
+    observed_at_utc: str
+    expires_at_utc: str
+
+
+@dataclass(frozen=True)
+class PilotSecurityRequest:
+    """A proposed agent-mode task and external containment claim for inspection."""
+
+    selection: ExecutorSelectionRequest
+    workspace_sha256: str
+    attestation: PilotContainmentAttestation | None = None
+
+
+@dataclass(frozen=True)
+class PilotSecurityResult:
+    """Refusal-only feasibility result; never a launch authorization."""
+
+    status: RunStatus
+    error_code: str
