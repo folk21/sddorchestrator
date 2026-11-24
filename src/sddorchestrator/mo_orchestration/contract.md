@@ -100,7 +100,9 @@ change the target checkout, execute `apatch` or update SDD acceptance.
 
 The reviewer requires independently injected read-only Git inspection,
 `ChangeSetValidatorProtocol`, `HandoffProducerProtocol` and a security
-inspector. Its default `PilotSecurityPreflight` always returns `BLOCKED`:
+inspector conforming to `mo_models.api.PilotSecurityInspectorProtocol`. Its
+default is acquired through the public `default_pilot_security_inspector()`
+factory, not a cross-module private implementation import. Its default `PilotSecurityPreflight` always returns `BLOCKED`:
 there is no production authorizing host verifier or live pilot route. A
 positive security inspector exists only as an explicitly injected, trusted
 fixture in deferred tests; neither `PilotTransportObservation`, a Codex

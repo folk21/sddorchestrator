@@ -112,7 +112,7 @@ class CodexPilotTransportTests(TestCase):
         self.assertEqual("PILOT_ISOLATION_UNVERIFIED", observed.error_code)
 
     def test_rejects_overflow_or_malformed_jsonl(self) -> None:
-        limits = PilotTransportLimits(max_output_bytes=1024)
+        limits = PilotTransportLimits(max_output_bytes=1024, max_event_bytes=1024)
         overflow = inspect_pilot_capture(_capture(b"x" * 1025), limits=limits)
         self.assertEqual(PilotCaptureStatus.FAILED, overflow.status)
         self.assertEqual("PILOT_OUTPUT_LIMIT_EXCEEDED", overflow.error_code)

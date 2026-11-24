@@ -316,6 +316,19 @@ class PilotTransportObservation:
     usage: TokenUsage = TokenUsage()
 
 
+class PilotSecurityInspectorProtocol(Protocol):
+    """Inspect a proposed launch; this protocol cannot itself grant execution."""
+
+    def inspect(self, request: PilotSecurityRequest) -> PilotSecurityResult: ...
+
+
+def default_pilot_security_inspector() -> PilotSecurityInspectorProtocol:
+    """Provide the refusal-only production gate through the public module API."""
+    from sddorchestrator.mo_models.pilot_security import PilotSecurityPreflight
+
+    return PilotSecurityPreflight()
+
+
 class PilotWorkspaceLifecycleProtocol(Protocol):
     """Future trusted host adapter for independently constrained workspaces."""
 

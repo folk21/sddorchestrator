@@ -165,6 +165,12 @@ publication is performed here.
 
 ## Live Codex Pilot feasibility boundary (MVP02-LP-T01 candidate)
 
+`mo_models.api.PilotSecurityInspectorProtocol` and
+`default_pilot_security_inspector()` expose the default refusal-only gate
+through the public module boundary; other modules do not import the private
+`pilot_security` implementation. The factory does not authenticate host
+containment or authorize a model invocation.
+
 `PilotContainmentAttestation`, `PilotSecurityRequest` and
 `PilotSecurityResult` are immutable public data contracts for examining a
 **claimed** independent host containment policy. `PilotSecurityPreflight` is a

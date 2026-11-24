@@ -16,10 +16,11 @@ from sddorchestrator.mo_handoff.api import (
 from sddorchestrator.mo_models.api import (
     ExecutionMode,
     PilotCaptureStatus,
+    PilotSecurityInspectorProtocol,
     ReplyKind,
     RunStatus,
+    default_pilot_security_inspector,
 )
-from sddorchestrator.mo_models.pilot_security import PilotSecurityPreflight
 from sddorchestrator.mo_orchestration.api import (
     LoopStatus,
     PilotProposalReviewRequest,
@@ -108,12 +109,12 @@ class PilotProposalReviewer:
         changes: ChangeSetValidatorProtocol,
         handoffs: HandoffProducerProtocol,
         *,
-        preflight: PilotSecurityPreflight | None = None,
+        preflight: PilotSecurityInspectorProtocol | None = None,
     ) -> None:
         self._git = git
         self._changes = changes
         self._handoffs = handoffs
-        self._preflight = preflight if preflight is not None else PilotSecurityPreflight()
+        self._preflight = preflight if preflight is not None else default_pilot_security_inspector()
 
     def review(self, request: PilotProposalReviewRequest) -> PilotProposalReviewResult:
         """Never execute a model, copy an agent tree, modify Git or call apatch."""
