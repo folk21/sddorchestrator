@@ -89,3 +89,51 @@ for candidate handoffs, allowlisted additional context, blocked Codex,
 budget exhaustion, the private Git-pinned authorization file, concurrent locks,
 and durable UNKNOWN external intents. These tests are authored but NOT RUN under
 the current `DEVELOP` policy. No acceptance oracle is implied to pass.
+
+## Offline pilot proposal review (MVP02-LP-T03 candidate)
+
+`mo_orchestration.api` also defines immutable `PilotProposalReviewRequest` and
+`PilotProposalReviewResult` for reviewing **already captured** pilot output.
+`mo_orchestration.pilot_review.PilotProposalReviewer` is not wired into the
+public CLI or `TaskLoop` and cannot invoke a model, create a host workspace,
+change the target checkout, execute `apatch` or update SDD acceptance.
+
+The reviewer requires independently injected read-only Git inspection,
+`ChangeSetValidatorProtocol`, `HandoffProducerProtocol` and a security
+inspector conforming to `mo_models.api.PilotSecurityInspectorProtocol`. Its
+default is acquired through the public `default_pilot_security_inspector()`
+factory, not a cross-module private implementation import. Its default `PilotSecurityPreflight` always returns `BLOCKED`:
+there is no production authorizing host verifier or live pilot route. A
+positive security inspector exists only as an explicitly injected, trusted
+fixture in deferred tests; neither `PilotTransportObservation`, a Codex
+message nor a claimed containment attestation grants execution privileges.
+
+Before consulting an injected security inspector, the reviewer checks the
+exact selected task and operator authorization, all dependencies, the pinned
+context identity and manifest, approved change paths, repository identity,
+clean Git HEAD and feature branch, and an external non-overwriting ZIP
+destination. Both the returned destination and the expected target are
+canonicalized after handoff to accept equivalent parent-directory aliases;
+a final-component symlink or a different output target is still rejected.
+The destination must remain outside the repository, and the ZIP producer must
+confirm it.
+A completed capture must contain consistent terminal/usage evidence, and
+its already obtained `ModelResult` must be a matching Codex
+PATCH for the pinned base and model. Unknown or failed transport outcomes do
+not become successful proposals.
+
+Only an independently validated `ChangeSet` with exact approved paths can
+reach the existing ZIP producer. Git/SDD metadata edits and paths outside the
+trusted change scope are refused even if an injected validator is defective.
+The repository revision is rechecked before and after production; unconfirmed
+post-handoff effects return `UNKNOWN`, never `REVIEW_REQUIRED`. A valid
+handoff is merely an external review candidate, not applied, tested, committed,
+merged or accepted code. No ordinary log contains model or workspace content.
+The pilot adapter does not replace durable `TaskLoop` evidence, host credential
+controls or the final acceptance gates.
+
+`tests/test_task_loop.py` includes deferred fake-gate regression scenarios for
+preflight denial, task/manifest rebinding, source drift, unapproved changes,
+unsafe output paths and review-only handoff. These tests are authored but
+**not run** during the `DEVELOP` stage. The Live Pilot remains unselected and
+unauthorized in `docs/specs/STATE.json`.

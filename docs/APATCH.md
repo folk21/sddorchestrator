@@ -81,6 +81,28 @@ The library does not expose an initial-branch creation runner, final CHK
 pipeline or remote publication controller. The user-facing CLI has **no**
 `apatch` execution command.
 
+## Live Pilot review-only handoff (draft)
+
+The [Live Codex Pilot draft](specs/planned/codex-live-pilot/subspec.md)
+adds only **offline candidate review** boundaries. Its built-in security
+preflight and process transport refuse live execution; no installed
+`apatch` command is invoked by these pilot interfaces. The JSONL decoder
+classifies already captured private data; it does not make an agent output
+or workspace tree trusted.
+
+`PilotProposalReviewer` can call the established independent ChangeSet
+validator and ZIP producer only after a separately trusted positive security
+gate and pinned task/source checks. The built-in gate always blocks; positive
+fake gates exist for test isolation only. If a future authorized pilot emits
+a ZIP, its result is `REVIEW_REQUIRED`, not applied, checked, committed,
+published or accepted. The operator must validate the actual ZIP, its source
+identity and the installed `apatch STS` before any separate `APL` decision.
+
+If a subprocess, cleanup, ZIP, Git or `apatch` effect is uncertain, keep the
+outcome `UNKNOWN`, preserve private evidence, reconcile the actual local
+status and **do not replay a side-effecting operation blindly**. Neither
+pilot observations nor the `--json` CLI flag grant Git or GitHub permissions.
+
 ## Publication and acceptance
 
 Push, PR, merge and sync are **not** automatically performed by the current

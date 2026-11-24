@@ -64,6 +64,28 @@ must be approved separately and its task/plan validation, activation gates and
 traceability reconciled. The current `feature-cross-ref.yaml` schema does not
 accept `planned/` spec paths, so no feature status or owner is promoted here.
 
+## Planned live Codex pilot (draft only)
+
+[**MVP-02 — Live Codex Pilot**](planned/codex-live-pilot/subspec.md) is an
+unselected **DRAFT** for a first bounded Codex invocation through an
+independently isolated disposable workspace. It defines candidate security,
+transport, authorization and review-only handoff requirements, with five
+draft task sections and five matching advisory plans. These documents do
+not authorize Agent Mode, claim tool-free Controlled Mode, activate a CLI
+task run, or change the current checkpoint.
+
+The developer chose to publish the independently checked **offline
+foundation only** as a scoped deliverable, subject to checks on its final
+release HEAD and the separate `apatch` publication lifecycle. The
+[scope boundary](planned/codex-live-pilot/subspec.md#scoped-offline-foundation-release-decision-2026-11-24)
+keeps the full Live Pilot in `DRAFT`; this does not select or accept an SDD
+workstream, activate a live runner or promote any feature status.
+
+The pilot still requires a separate developer acceptance decision for its
+Executor Foundation predecessor, verified branch/SDD transition, approval of
+workspace containment and explicit live-execution authorization. A successful
+manual Codex smoke test or final Python checks do not satisfy those gates.
+
 ## History and archive
 
 [`archive/engineering-history.md`](archive/engineering-history.md) records durable design decisions and the historical MVP-01 implementation/T11 verification snapshots. It is not a current acceptance report or part of routine worker context; Git and the installed check tools own exact revisions and check results. No superseded draft snapshot is created by default. After explicit developer acceptance, retired workstream documentation may move together under `archive/workstreams/<scope-name>/`; the task/plan pairs remain flat.

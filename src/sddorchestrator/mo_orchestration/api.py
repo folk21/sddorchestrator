@@ -6,6 +6,12 @@ from pathlib import Path
 from typing import Protocol
 
 from sddorchestrator.mo_context.api import ContextBundle
+from sddorchestrator.mo_handoff.api import HandoffResult
+from sddorchestrator.mo_models.api import (
+    ModelResult,
+    PilotSecurityRequest,
+    PilotTransportObservation,
+)
 
 
 class LoopError(ValueError):
@@ -81,3 +87,27 @@ class ContextPreparationProtocol(Protocol):
     def prepare(self, repository: Path, scope: TaskContextScope) -> ContextBundle: ...
 
     def export(self, repository: Path, scope: TaskContextScope, destination: Path) -> Path: ...
+
+
+@dataclass(frozen=True)
+class PilotProposalReviewRequest:
+    """Trusted review inputs for an already-captured candidate, never a launch request."""
+
+    security: PilotSecurityRequest
+    transport: PilotTransportObservation
+    candidate: ModelResult
+    repository: Path
+    expected_manifest_sha256: str
+    approved_change_paths: tuple[str, ...]
+    destination: Path
+    commit_message: str
+
+
+@dataclass(frozen=True)
+class PilotProposalReviewResult:
+    """An offline review outcome; a ZIP is never accepted code or a Git action."""
+
+    status: LoopStatus
+    error_code: str | None = None
+    handoff: HandoffResult | None = None
+    changed_paths: tuple[str, ...] = ()

@@ -86,6 +86,40 @@ on the final clean HEAD. No real Codex invocation, entitlement test or
 independent tool-free isolation proof is provided by the mock fixtures.
 The active MVP-01 checkpoint and its existing acceptance rules are unchanged.
 
+## Live Codex Pilot regression inventory (draft)
+
+The unselected [Live Codex Pilot](specs/planned/codex-live-pilot/subspec.md)
+adds candidate `DEVELOP` fixtures, not operational or accepted coverage:
+
+- `tests/test_codex_pilot_security.py` exercises missing/expired containment
+  claims, policy mismatch, task/mode authorization and refusal even when
+  credential-like evidence is supplied.
+- `tests/test_codex_pilot_transport.py` exercises bounded **offline** JSONL
+  captures, invalid/contradictory events, terminal states, incomplete output,
+  usage limits and refusal-only transport behavior. No live subprocess is run.
+- `tests/test_task_loop.py` includes pilot review fixtures that inject
+  a fake security result to exercise source/scope revalidation, including
+  canonical filesystem-path equivalence, without granting live authority.
+- `tests/integration/test_codex_live_pilot.py` exercises offline refusal,
+  interruption, source drift, output limits and review-only handoff with a
+  disposable Git fixture and real ChangeSet/ZIP validators.
+
+These fixtures were authored during deferred `DEVELOP` work and checked later
+in the acceptance pass. On 2026-11-24 the operator reported a successful
+post-commit canonical `apatch CHK` for commit `42bc44fe4d5a` on
+`feature/mvp02-codex-live-pilot-spec`; the accompanying `STS` reported phase
+`committed` and a saved successful verification checkpoint. This is evidence
+for that revision, **not** independent host containment or proof of live CLI
+execution. This documentation update requires another final clean-HEAD `CHK`
+before scoped offline publication.
+
+The developer elected to release the offline foundation separately; the
+[Live Pilot draft](specs/planned/codex-live-pilot/subspec.md#scoped-offline-foundation-release-decision-2026-11-24)
+retains open isolation, authenticated CLI canary and full workstream acceptance
+gates. Missing evidence remains `UNKNOWN` / `BLOCKED`. No live canary may be
+started merely to complete the Python suite, and successful tests do not
+approve the full workstream or SDD feature acceptance.
+
 ## Active SDD-stage testing policy
 
 - `GEN_CODE/CODE` (`DEVELOP`) authors focused regression tests but does not
