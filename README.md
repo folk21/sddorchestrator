@@ -104,7 +104,14 @@ showing `--json` does not verify safe execution, structured event compatibility
 or model entitlement. Any future live attempt requires separate developer
 authorization, independently attested disposable containment and task-pinned
 review gates. See [installation and pilot boundaries](docs/INSTALLATION.md#draft-live-codex-pilot-boundaries)
-and [deferred pilot checks](docs/TESTS.md#live-codex-pilot-regression-inventory-draft).
+and [pilot verification](docs/TESTS.md#live-codex-pilot-regression-inventory-draft).
+
+The developer chose a **separate offline-only foundation release** following
+operator-reported successful post-commit checks. The full Live Codex Pilot is
+still `DRAFT`, and publishing this bounded library subset does not approve
+live execution, SDD tasks or feature acceptance. The
+[scoped release boundary](docs/specs/planned/codex-live-pilot/subspec.md#scoped-offline-foundation-release-decision-2026-11-24)
+requires final checks on the release commit before external publication.
 
 ## Implementation boundaries
 

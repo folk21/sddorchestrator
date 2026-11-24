@@ -97,20 +97,28 @@ adds candidate `DEVELOP` fixtures, not operational or accepted coverage:
 - `tests/test_codex_pilot_transport.py` exercises bounded **offline** JSONL
   captures, invalid/contradictory events, terminal states, incomplete output,
   usage limits and refusal-only transport behavior. No live subprocess is run.
-- `tests/test_task_loop.py` includes candidate pilot review fixtures that
-  inject a fake security result to exercise source/scope revalidation and
-  `REVIEW_REQUIRED` handoff without granting production execution authority.
+- `tests/test_task_loop.py` includes pilot review fixtures that inject
+  a fake security result to exercise source/scope revalidation, including
+  canonical filesystem-path equivalence, without granting live authority.
+- `tests/integration/test_codex_live_pilot.py` exercises offline refusal,
+  interruption, source drift, output limits and review-only handoff with a
+  disposable Git fixture and real ChangeSet/ZIP validators.
 
-These candidate tests have been **authored but not run in the LP `DEVELOP`
-stages**. Their existence cannot prove independent host containment, a
-credential boundary, correct parsing of the installed CLI's actual JSONL,
-or a working live runner. `MVP02-LP-T05` must reconcile deferred tests with
-all existing regression tests, run the full canonical checks on the final
-clean HEAD and report any missing isolation, CLI or canary evidence as
-`UNKNOWN` / `BLOCKED`. A live disposable canary requires a separate explicit
-operator authorization and independent host-side containment evidence; do
-not start one merely to complete the Python suite. Passing tests and `CHK`
-do not themselves approve the workstream or authorize remote publication.
+These fixtures were authored during deferred `DEVELOP` work and checked later
+in the acceptance pass. On 2026-11-24 the operator reported a successful
+post-commit canonical `apatch CHK` for commit `42bc44fe4d5a` on
+`feature/mvp02-codex-live-pilot-spec`; the accompanying `STS` reported phase
+`committed` and a saved successful verification checkpoint. This is evidence
+for that revision, **not** independent host containment or proof of live CLI
+execution. This documentation update requires another final clean-HEAD `CHK`
+before scoped offline publication.
+
+The developer elected to release the offline foundation separately; the
+[Live Pilot draft](specs/planned/codex-live-pilot/subspec.md#scoped-offline-foundation-release-decision-2026-11-24)
+retains open isolation, authenticated CLI canary and full workstream acceptance
+gates. Missing evidence remains `UNKNOWN` / `BLOCKED`. No live canary may be
+started merely to complete the Python suite, and successful tests do not
+approve the full workstream or SDD feature acceptance.
 
 ## Active SDD-stage testing policy
 

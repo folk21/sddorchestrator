@@ -74,10 +74,17 @@ draft task sections and five matching advisory plans. These documents do
 not authorize Agent Mode, claim tool-free Controlled Mode, activate a CLI
 task run, or change the current checkpoint.
 
-The pilot requires a separate developer acceptance decision for its Executor
-Foundation predecessor, verified branch/SDD transition, approval of workspace
-containment and explicit live-execution authorization. A successful manual
-Codex smoke test or final Python checks do not satisfy those gates.
+The developer chose to publish the independently checked **offline
+foundation only** as a scoped deliverable, subject to checks on its final
+release HEAD and the separate `apatch` publication lifecycle. The
+[scope boundary](planned/codex-live-pilot/subspec.md#scoped-offline-foundation-release-decision-2026-11-24)
+keeps the full Live Pilot in `DRAFT`; this does not select or accept an SDD
+workstream, activate a live runner or promote any feature status.
+
+The pilot still requires a separate developer acceptance decision for its
+Executor Foundation predecessor, verified branch/SDD transition, approval of
+workspace containment and explicit live-execution authorization. A successful
+manual Codex smoke test or final Python checks do not satisfy those gates.
 
 ## History and archive
 

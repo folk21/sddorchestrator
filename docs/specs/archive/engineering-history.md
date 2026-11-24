@@ -171,3 +171,24 @@ successful checks. Feature acceptance, authorization and publication still
 require explicit current evidence and developer decisions; the inactive v2
 proposal was not part of this test snapshot. No new routine evidence file is
 required to preserve a future check result.
+
+## 2026-11-24 — Offline Codex foundation scoped release decision
+
+- **Developer decision:** Publish the verified offline-only library foundation as
+  a separately bounded deliverable rather than representing the Live Codex Pilot
+  as complete. This is a scope/publication decision, not requirements approval,
+  SDD task authorization, full workstream acceptance or feature acceptance.
+- **Observed evidence:** The operator reported a successful post-commit canonical
+  `apatch CHK` on the `feature/mvp02-codex-live-pilot-spec` branch at abbreviated
+  commit `42bc44fe4d5a`. The `STS` recorded a committed, applied PATCH with
+  checks passed; remote publication and sync were still pending. This check
+  predates the present release-documentation change.
+- **Boundary:** Refusal-only security preflight, offline JSONL classification,
+  synthetic review-only handoff and regression coverage are in scope. Actual
+  Codex execution, host isolation, restricted credentials/network, live canary
+  and formal Live Pilot acceptance remain unverified and unauthorized.
+- **Release condition:** Verify the exact new clean HEAD, rerun canonical checks
+  after the release-documentation update, review the scoped result and use only
+  the separately authorized `apatch` publication lifecycle. The active MVP-01
+  checkpoint and `featureAcceptances` stay unchanged.
+- **Normative source:** [Live Pilot draft](../planned/codex-live-pilot/subspec.md#scoped-offline-foundation-release-decision-2026-11-24).

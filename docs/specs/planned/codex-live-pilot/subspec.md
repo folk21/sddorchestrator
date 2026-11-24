@@ -36,6 +36,32 @@ The existing `CodexCliExecutor` and `TrustedExecutorRegistry` deliberately
 block live execution. The pilot must never bypass or remove those blocks merely
 because CLI metadata discovery or a manual smoke test succeeded.
 
+## Scoped offline foundation release decision (2026-11-24)
+
+The developer chose to release the **offline-only foundation** separately from
+this proposed live pilot. This is a scoped publication decision, not approval
+of the requirements below, authorization of any `MVP02-LP` task, acceptance
+of the entire workstream, or acceptance of the associated feature IDs.
+
+The bounded offline deliverable consists of refusal-only containment preflight,
+inspection of previously captured bounded JSONL, and independent source/scope
+validation followed by review-only ChangeSet/ZIP handoff in synthetic fixtures.
+The built-in security gate still blocks every live invocation; test-injected
+positive decisions are not production containment evidence. Operator-reported
+post-commit checks for this offline subset are recorded in the
+[engineering history](../../archive/engineering-history.md#2026-11-24--offline-codex-foundation-scoped-release-decision).
+
+**Still open:** independent host filesystem/process/network isolation and
+credential controls (`LP-A02`), authorized real CLI transport/canary evidence
+(`LP-A03`), the predecessor's acceptance, and complete `LP-A06` workstream
+acceptance. A release of the offline subset cannot waive these requirements.
+The original five candidate tasks remain `DRAFT`; `STATE.json` and feature
+acceptance are unchanged. Final publication of the scoped subset requires a
+new successful canonical `apatch CHK` on the exact clean HEAD **after** this
+release-documentation change, followed by developer review and the separate
+`apatch` push/PR/merge/sync lifecycle. Any later live work requires its own
+SDD approvals, independently verified containment and a fresh source baseline.
+
 ## Candidate operating mode
 
 Use **`ISOLATED_AGENT` only after separate approval** of an independently
