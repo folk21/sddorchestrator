@@ -86,6 +86,32 @@ on the final clean HEAD. No real Codex invocation, entitlement test or
 independent tool-free isolation proof is provided by the mock fixtures.
 The active MVP-01 checkpoint and its existing acceptance rules are unchanged.
 
+## Live Codex Pilot regression inventory (draft)
+
+The unselected [Live Codex Pilot](specs/planned/codex-live-pilot/subspec.md)
+adds candidate `DEVELOP` fixtures, not operational or accepted coverage:
+
+- `tests/test_codex_pilot_security.py` exercises missing/expired containment
+  claims, policy mismatch, task/mode authorization and refusal even when
+  credential-like evidence is supplied.
+- `tests/test_codex_pilot_transport.py` exercises bounded **offline** JSONL
+  captures, invalid/contradictory events, terminal states, incomplete output,
+  usage limits and refusal-only transport behavior. No live subprocess is run.
+- `tests/test_task_loop.py` includes candidate pilot review fixtures that
+  inject a fake security result to exercise source/scope revalidation and
+  `REVIEW_REQUIRED` handoff without granting production execution authority.
+
+These candidate tests have been **authored but not run in the LP `DEVELOP`
+stages**. Their existence cannot prove independent host containment, a
+credential boundary, correct parsing of the installed CLI's actual JSONL,
+or a working live runner. `MVP02-LP-T05` must reconcile deferred tests with
+all existing regression tests, run the full canonical checks on the final
+clean HEAD and report any missing isolation, CLI or canary evidence as
+`UNKNOWN` / `BLOCKED`. A live disposable canary requires a separate explicit
+operator authorization and independent host-side containment evidence; do
+not start one merely to complete the Python suite. Passing tests and `CHK`
+do not themselves approve the workstream or authorize remote publication.
+
 ## Active SDD-stage testing policy
 
 - `GEN_CODE/CODE` (`DEVELOP`) authors focused regression tests but does not

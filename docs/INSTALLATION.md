@@ -119,6 +119,52 @@ plugin-reported capabilities cannot authorize Controlled Mode without an
 independent, approved proof of tool-free isolation. There is no public
 executor-selection or live `task run` CLI command.
 
+## Draft Live Codex Pilot boundaries
+
+The current [Live Codex Pilot draft](specs/planned/codex-live-pilot/subspec.md)
+adds library-level preflight, offline JSONL classification and proposal review
+interfaces, but no executable pilot command. For metadata-only inspection of
+an independently installed Codex CLI, an operator can run:
+
+```sh
+codex --version
+codex exec --help
+```
+
+An operator observation of `codex-cli 0.171.0` showed the `--json`,
+`--output-schema`, `--ephemeral`, `--ignore-user-config`, `--sandbox` and `--cd`
+options. This is CLI **help evidence only**; neither an actual JSONL session
+nor the installed host's isolation or model entitlement has been validated.
+These commands must not be confused with an authorized live pilot.
+
+`mo_models.pilot_security.PilotSecurityPreflight` checks an authorized task's
+claimed workspace hash, trusted issuer/policy labels and short-lived evidence.
+It refuses with codes such as `PILOT_TASK_NOT_AUTHORIZED`,
+`PILOT_ISOLATION_UNVERIFIED`, `PILOT_POLICY_NOT_APPROVED`,
+`PILOT_WORKSPACE_CHANGED` or `PILOT_EXECUTION_NOT_AUTHORIZED`.
+Even complete-looking evidence returns `BLOCKED`: the attestation is not
+cryptographically authenticated and does not establish containment.
+
+A future live boundary must independently verify the disposable workspace,
+filesystem permissions, network and process constraints, executable identity,
+credential isolation and cleanup. No host-side adapter or credential setup
+procedure is provided. Never use an unrestricted `codex exec`, a prompt-only
+policy, or Codex's `--sandbox read-only` flag as a substitute for this proof.
+Missing isolation or usable credentials is a **blocking prerequisite**, not a
+reason to relax permissions, inherit arbitrary environment variables or retry
+outside containment.
+
+`mo_models.pilot_transport.inspect_pilot_capture` accepts only **previously
+captured private bytes** and classifies bounded events, terminal state and
+reported usage. It never spawns Codex. The corresponding
+`RefusalOnlyCodexPilotTransport` refuses before creating a workspace/process.
+`mo_orchestration.pilot_review.PilotProposalReviewer` defaults to that same
+refusal-only security boundary. A positive injected gate in tests does not
+make it safe for production: only an independently approved host verifier
+could become a trusted composition dependency. Preserve raw prompts, CLI output
+and any credentials outside routine logs; normal diagnostics use bounded
+codes and source-independent evidence. No live `task run` is supported.
+
 ## Other interfaces and limitations
 
 `mo_orchestration.TaskLoop` is a **library** composition point for trusted,

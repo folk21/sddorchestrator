@@ -81,6 +81,31 @@ These components belong to the unselected
 Their presence in source code is not workstream activation, acceptance or
 permission for an automated run.
 
+## Draft Live Codex Pilot (offline library only)
+
+The [Live Codex Pilot draft](docs/specs/planned/codex-live-pilot/subspec.md)
+has candidate T01-T03 library interfaces, not an approved live runner:
+
+- `PilotSecurityPreflight` inspects task and claimed containment evidence, but
+  **always returns `BLOCKED`**. Its shape and freshness checks are not
+  independent proof of filesystem, network, process or credential isolation.
+- `inspect_pilot_capture` classifies **already captured** Codex JSONL events
+  with bounded limits and explicit unknown/failure outcomes.
+  `RefusalOnlyCodexPilotTransport` does not start a process or workspace.
+- `PilotProposalReviewer` checks task/source identity and can pass a validated
+  candidate to the existing review-only ZIP producer **only after** an
+  independently trusted, successful security decision. The built-in preflight
+  never grants that decision; fake positive gates are test seams, not an
+  operational execution path.
+
+There is no approved live workspace adapter, credential injection, isolated
+`codex exec` invocation, or public `task run` command. Codex CLI metadata help
+showing `--json` does not verify safe execution, structured event compatibility
+or model entitlement. Any future live attempt requires separate developer
+authorization, independently attested disposable containment and task-pinned
+review gates. See [installation and pilot boundaries](docs/INSTALLATION.md#draft-live-codex-pilot-boundaries)
+and [deferred pilot checks](docs/TESTS.md#live-codex-pilot-regression-inventory-draft).
+
 ## Implementation boundaries
 
 The provider-neutral library can compose an authorized selected task, context,
