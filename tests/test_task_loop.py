@@ -551,6 +551,69 @@ class PilotProposalReviewTests(TestCase):
         self.assertEqual(1, self.handoffs.calls)
         self.assertEqual([], list(self.repository.iterdir()))
 
+    def test_canonical_handoff_destination_accepts_parent_alias(self) -> None:
+        """Match the verified destination when its parent has a filesystem alias."""
+        alias = self.destination.parent / "output-alias"
+        try:
+            alias.symlink_to(self.destination.parent, target_is_directory=True)
+        except (OSError, NotImplementedError) as exc:
+            self.skipTest(f"Directory symlinks unavailable: {exc}")
+        aliased = alias / self.destination.name
+
+        class NormalizingHandoff(FakeHandoff):
+            def produce(self, request: HandoffRequest) -> HandoffResult:
+                result = super().produce(request)
+                return replace(result, destination=request.destination.resolve(strict=False))
+
+        reviewer = PilotProposalReviewer(
+            self.git,
+            self.changes,
+            NormalizingHandoff(),
+            preflight=FixturePilotPreflight(),
+        )
+        observed = reviewer.review(replace(self.request, destination=aliased))
+        self.assertEqual(LoopStatus.REVIEW_REQUIRED, observed.status)
+        self.assertEqual((PATH,), observed.changed_paths)
+        self.assertIsNotNone(observed.handoff)
+        if observed.handoff is not None:
+            self.assertEqual(self.destination.resolve(), observed.handoff.destination)
+
+    def test_raw_handoff_destination_accepts_parent_alias(self) -> None:
+        """An injected handoff may preserve the caller's equivalent path spelling."""
+        alias = self.destination.parent / "raw-output-alias"
+        try:
+            alias.symlink_to(self.destination.parent, target_is_directory=True)
+        except (OSError, NotImplementedError) as exc:
+            self.skipTest(f"Directory symlinks unavailable: {exc}")
+        aliased = alias / self.destination.name
+        observed = self._reviewer(allow_fixture=True).review(
+            replace(self.request, destination=aliased)
+        )
+        self.assertEqual(LoopStatus.REVIEW_REQUIRED, observed.status, observed.error_code)
+        self.assertEqual((PATH,), observed.changed_paths)
+        self.assertIsNotNone(observed.handoff)
+        if observed.handoff is not None:
+            self.assertEqual(aliased, observed.handoff.destination)
+        self.assertEqual(1, self.handoffs.calls)
+
+    def test_handoff_with_different_destination_stays_unknown(self) -> None:
+        """Canonical path equivalence must not accept a different output target."""
+
+        class MisdirectedHandoff(FakeHandoff):
+            def produce(self, request: HandoffRequest) -> HandoffResult:
+                result = super().produce(request)
+                return replace(result, destination=request.destination.parent / "wrong.zip")
+
+        reviewer = PilotProposalReviewer(
+            self.git,
+            self.changes,
+            MisdirectedHandoff(),
+            preflight=FixturePilotPreflight(),
+        )
+        observed = reviewer.review(self.request)
+        self.assertEqual(LoopStatus.UNKNOWN, observed.status)
+        self.assertEqual("PILOT_REVIEW_HANDOFF_UNVERIFIED", observed.error_code)
+
     def test_task_and_manifest_rebinding_blocks_before_review(self) -> None:
         changed_context = replace(
             self.request.security.selection.model_request.context,

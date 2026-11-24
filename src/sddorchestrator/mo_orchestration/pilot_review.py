@@ -207,11 +207,16 @@ class PilotProposalReviewer:
             return PilotProposalReviewResult(LoopStatus.UNKNOWN, "PILOT_REVIEW_SOURCE_UNVERIFIED")
         if not _git_matches(current, request):
             return PilotProposalReviewResult(LoopStatus.UNKNOWN, "PILOT_REVIEW_SOURCE_DRIFT")
+        try:
+            observed_destination = handoff.destination.resolve(strict=False)
+        except (OSError, RuntimeError):
+            return PilotProposalReviewResult(LoopStatus.UNKNOWN, "PILOT_REVIEW_HANDOFF_UNVERIFIED")
         if (
             handoff.base_commit != context.base_commit
             or handoff.feature_branch != context.branch
             or set(handoff.files).union(handoff.delete_paths) != set(paths)
-            or handoff.destination != request.destination
+            or handoff.destination.is_symlink()
+            or observed_destination != destination
         ):
             return PilotProposalReviewResult(LoopStatus.UNKNOWN, "PILOT_REVIEW_HANDOFF_UNVERIFIED")
         return PilotProposalReviewResult(

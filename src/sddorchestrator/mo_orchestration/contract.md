@@ -112,8 +112,13 @@ Before consulting an injected security inspector, the reviewer checks the
 exact selected task and operator authorization, all dependencies, the pinned
 context identity and manifest, approved change paths, repository identity,
 clean Git HEAD and feature branch, and an external non-overwriting ZIP
-destination. A completed capture must contain consistent terminal/usage
-evidence, and its already obtained `ModelResult` must be a matching Codex
+destination. Both the returned destination and the expected target are
+canonicalized after handoff to accept equivalent parent-directory aliases;
+a final-component symlink or a different output target is still rejected.
+The destination must remain outside the repository, and the ZIP producer must
+confirm it.
+A completed capture must contain consistent terminal/usage evidence, and
+its already obtained `ModelResult` must be a matching Codex
 PATCH for the pinned base and model. Unknown or failed transport outcomes do
 not become successful proposals.
 
