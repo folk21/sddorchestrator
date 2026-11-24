@@ -244,3 +244,97 @@ class PilotSecurityResult:
 
     status: RunStatus
     error_code: str
+
+
+class PilotCaptureStatus(str, Enum):
+    """Observed transport outcome, never a permission to run or apply changes."""
+
+    BLOCKED = "BLOCKED"
+    COMPLETED = "COMPLETED"
+    FAILED = "FAILED"
+    TIMED_OUT = "TIMED_OUT"
+    CANCELLED = "CANCELLED"
+    UNKNOWN = "UNKNOWN"
+
+
+@dataclass(frozen=True)
+class PilotTransportLimits:
+    """Finite limits for one isolated CLI attempt and its captured event stream."""
+
+    timeout_seconds: int = 120
+    max_output_bytes: int = 65536
+    max_event_bytes: int = 8192
+    max_events: int = 128
+    max_attempts: int = 1
+    max_workspace_bytes: int = 1048576
+    max_input_tokens: int = 100000
+    max_output_tokens: int = 10000
+
+
+@dataclass(frozen=True)
+class PilotWorkspaceLease:
+    """Opaque claimed disposable workspace; not proof of containment or permission."""
+
+    workspace_sha256: str
+    manifest_sha256: str
+    containment_evidence_sha256: str
+
+
+@dataclass(frozen=True)
+class PilotTransportRequest:
+    """Candidate isolated-model call, retaining independent security inspection."""
+
+    security: PilotSecurityRequest
+    limits: PilotTransportLimits = PilotTransportLimits()
+
+
+@dataclass(frozen=True)
+class PilotCapturedProcess:
+    """Private, already-observed CLI bytes and independent process/cleanup facts."""
+
+    stdout: bytes = b""
+    stderr_size_bytes: int = 0
+    exit_code: int | None = None
+    process_started: bool = False
+    timed_out: bool = False
+    cancelled: bool = False
+    output_exceeded: bool = False
+    cleanup_confirmed: bool = False
+    attempts: int = 0
+    elapsed_ms: int | None = None
+    workspace_bytes: int | None = None
+
+
+@dataclass(frozen=True)
+class PilotTransportObservation:
+    """Sanitized synthetic or captured outcome; no raw text or launch authority."""
+
+    status: PilotCaptureStatus
+    error_code: str | None = None
+    event_count: int = 0
+    terminal_event: str | None = None
+    usage: TokenUsage = TokenUsage()
+
+
+class PilotWorkspaceLifecycleProtocol(Protocol):
+    """Future trusted host adapter for independently constrained workspaces."""
+
+    def prepare(self, request: PilotTransportRequest) -> PilotWorkspaceLease | None: ...
+
+    def cleanup(self, lease: PilotWorkspaceLease) -> bool: ...
+
+
+class PilotProcessCaptureProtocol(Protocol):
+    """Future host-authorized process capture; not implemented by this pilot."""
+
+    def capture(
+        self,
+        request: PilotTransportRequest,
+        lease: PilotWorkspaceLease,
+    ) -> PilotCapturedProcess: ...
+
+
+class PilotEventTransportProtocol(Protocol):
+    """Conservative pilot entry point, distinct from a live executor plugin."""
+
+    def execute(self, request: PilotTransportRequest) -> PilotTransportObservation: ...
