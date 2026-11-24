@@ -63,6 +63,29 @@ these follow-up changes have not received final clean-HEAD canonical `CHK`
 evidence. The acceptance task must reconcile and execute these tests before
 publication.
 
+## Executor Foundation regression inventory (draft, not yet accepted)
+
+The proposed Stage 2 foundation has deferred, mock-based test files:
+
+- `tests/test_executor_plugins.py` for typed capability evidence, unknown states,
+  terminal outcomes and fake plugin compatibility.
+- `tests/test_codex_probe.py` for missing executables, version/help observations,
+  executable drift, subprocess stream capture, output limits, timeout and
+  restricted metadata-probe environment.
+- `tests/test_executor_selection.py` for unregistered plugins, absent task
+  authorization, stale evidence, installation drift, unsupported model/mode,
+  forbidden Agent Mode and refusal even with forged positive capability claims.
+- Existing `tests/test_codex_executor.py` and task-loop/integration regressions
+  remain required to demonstrate that no unapproved live path was enabled.
+
+These files have been authored as `DEVELOP`-stage candidates; their existence
+is **not** a passing test result. `MVP02-EF-T05` is the proposed final `ACCEPT`
+task for reconciling these regressions, running focused and full checks,
+recording actual versions/outcomes and obtaining canonical `apatch CHK`
+on the final clean HEAD. No real Codex invocation, entitlement test or
+independent tool-free isolation proof is provided by the mock fixtures.
+The active MVP-01 checkpoint and its existing acceptance rules are unchanged.
+
 ## Active SDD-stage testing policy
 
 - `GEN_CODE/CODE` (`DEVELOP`) authors focused regression tests but does not

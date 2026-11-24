@@ -83,14 +83,52 @@ approval, stale Git, invalid scopes and unsafe destinations return a `BLOCKED`
 code, normally with exit status 2. No model, tests or `apatch` run during
 export.
 
+## Optional Codex discovery
+
+Codex CLI is not required for offline development, `doctor`, manual context
+export or the Executor Foundation regression fixtures. If an independently
+installed `codex` is present, the *library* can inspect its local version and
+CLI help without asking the coding model to generate anything:
+
+```sh
+python3 - <<'PY'
+from sddorchestrator.mo_models.codex_probe import CodexCliProbe
+
+observed = CodexCliProbe().probe()
+print("reason:", observed.error_code)
+print("version:", observed.identity.version)
+print("installation:", observed.identity.verification.state.value)
+print("tool_free_isolation:", observed.tool_free_isolation.state.value)
+PY
+```
+
+The probe invokes only `codex --version` and `codex exec --help` via a bounded
+subprocess in a private temporary directory with a restricted environment.
+It does **not** run a model, execute repository tests or invoke `apatch`.
+`CODEX_NOT_FOUND` is an expected outcome when Codex is absent. A recognized
+version and stat-based executable fingerprint show what was observed locally,
+not executable authenticity, model entitlement or permission to execute.
+Tool-free isolation remains `UNKNOWN` even when the CLI reports a read-only
+sandbox. User-specific Codex configuration and manual smoke-test results are
+not evidence of a general-purpose safe execution mode.
+
+`mo_models.registry.TrustedExecutorRegistry` is an injectable, refusal-only
+library boundary for the currently proposed `codex_cli` plugin. It requires
+trusted SDD authorization and fresh installation evidence; even fully positive
+plugin-reported capabilities cannot authorize Controlled Mode without an
+independent, approved proof of tool-free isolation. There is no public
+executor-selection or live `task run` CLI command.
+
 ## Other interfaces and limitations
 
 `mo_orchestration.TaskLoop` is a **library** composition point for trusted,
 injected model/validator/handoff/store adapters. It is not exposed as a live
 CLI task runner; the concrete Codex adapter is currently blocked by an
-unverified tool-free isolation capability. Luna/Sol routing and other v2
-plugin features are proposed, not selectable CLI options. The SQLite evidence
-store and private artifact store require caller-chosen private runtime paths;
+unverified tool-free isolation capability. The Executor Foundation plugin
+protocol, metadata-only probe and refusal-only selector exist as library
+components; they are not selectable CLI options or approved live execution.
+Luna/Sol routing is still proposed. The SQLite evidence store and private
+artifact store require caller-chosen private runtime paths;
 there is no default public CLI to manage them yet.
 
 In the injected library workflow, `NEEDS_CONTEXT` can request bounded,

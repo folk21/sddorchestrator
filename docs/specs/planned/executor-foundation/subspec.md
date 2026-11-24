@@ -96,19 +96,90 @@ MVP-01 acceptance evidence and decide how to activate this proposal.
 
 ## Proposed task sequence (not selected or authorized)
 
-| Candidate task | Type | Area | Run type | Dependencies | Required outcome | Status |
-| --- | --- | --- | --- | --- | --- | --- |
-| `MVP02-EF-T01` | `GEN_CODE` | `CODE` | `DEVELOP` | None | Public plugin protocol, typed capability evidence and compatibility contract | DRAFT |
-| `MVP02-EF-T02` | `GEN_CODE` | `CODE` | `DEVELOP` | T01 | Safe Codex CLI installation/capability discovery and evidence classification | DRAFT |
-| `MVP02-EF-T03` | `GEN_CODE` | `CODE` | `DEVELOP` | T01, T02 | Trusted registry and pre-execution fail-closed selection | DRAFT |
-| `MVP02-EF-T04` | `UPD_DOCS` | `DOCS` | `DEVELOP` | T01–T03 | Sync operator-facing guides with observed capability limits | DRAFT |
-| `MVP02-EF-T05` | `GEN_TESTS` | `E2E_TESTS` | `ACCEPT` | T04 and prior tasks | Reconcile regression coverage and final acceptance verification | DRAFT |
+These are complete **draft task definitions** for planning and validation, not
+selected tasks or authorization. Task requirements and acceptance references
+below remain candidates until a separate developer decision.
 
-This is a planning table, **not** an executable SDD task index. Before any task
-is selected, activation must add one matching advisory
-`task_impl_plan_<nn>_<slug>.md` per normative task, formal task sections,
-dependencies and approved acceptance mappings. No placeholder plan links or
-implementation authorization are implied by this draft.
+| Task | Type | Area | Run type | Advisory plan | Dependencies | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| [MVP02-EF-T01](#mvp02-ef-t01) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_01_executor_contract.md) | None | DRAFT |
+| [MVP02-EF-T02](#mvp02-ef-t02) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_02_codex_probe.md) | MVP02-EF-T01 | DRAFT |
+| [MVP02-EF-T03](#mvp02-ef-t03) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_03_fail_closed_selection.md) | MVP02-EF-T01, MVP02-EF-T02 | DRAFT |
+| [MVP02-EF-T04](#mvp02-ef-t04) | `UPD_DOCS` | `DOCS` | `DEVELOP` | [Plan](task_impl_plan_04_documentation_sync.md) | MVP02-EF-T01, MVP02-EF-T02, MVP02-EF-T03 | DRAFT |
+| [MVP02-EF-T05](#mvp02-ef-t05) | `GEN_TESTS` | `E2E_TESTS` | `ACCEPT` | [Plan](task_impl_plan_05_acceptance_tests.md) | MVP02-EF-T01, MVP02-EF-T02, MVP02-EF-T03, MVP02-EF-T04 | DRAFT |
+
+### MVP02-EF-T01
+
+**Task:** Public plugin protocol and typed capabilities · **type:** `GEN_CODE` · **area:** `CODE` · **rtype:** `DEVELOP` · **Status:** DRAFT.
+
+**Dependencies:** None. · **Requirements:** `EF-R01`, `EF-R03`, `EF-R07`. · **Advisory plan:** [task_impl_plan_01_executor_contract.md](task_impl_plan_01_executor_contract.md).
+
+**Feature IDs:** `EXECUTION.PLUGINS`, `EXECUTION.CONTROLLED`.
+
+**Acceptance oracles:** `EF-A01`.
+
+#### Required outcome
+
+Specify a trusted, injectable plugin protocol with typed probe evidence; preserve the current request, result and blocked Codex behavior.
+
+### MVP02-EF-T02
+
+**Task:** Safe local Codex installation discovery · **type:** `GEN_CODE` · **area:** `CODE` · **rtype:** `DEVELOP` · **Status:** DRAFT.
+
+**Dependencies:** `MVP02-EF-T01`. · **Requirements:** `EF-R02`, `EF-R03`, `EF-R04`, `EF-R06`, `EF-R07`. · **Advisory plan:** [task_impl_plan_02_codex_probe.md](task_impl_plan_02_codex_probe.md).
+
+**Feature IDs:** `EXECUTION.PLUGINS`.
+
+**Acceptance oracles:** `EF-A02`, `EF-A03`.
+
+#### Required outcome
+
+Record bounded, installation-specific identity and UNKNOWN capabilities without model invocation or source effects; unavailable Codex remains blocked.
+
+### MVP02-EF-T03
+
+**Task:** Trusted registry and pre-execution selection · **type:** `GEN_CODE` · **area:** `CODE` · **rtype:** `DEVELOP` · **Status:** DRAFT.
+
+**Dependencies:** `MVP02-EF-T01`, `MVP02-EF-T02`. · **Requirements:** `EF-R03`, `EF-R05`, `EF-R06`, `EF-R08`. · **Advisory plan:** [task_impl_plan_03_fail_closed_selection.md](task_impl_plan_03_fail_closed_selection.md).
+
+**Feature IDs:** `EXECUTION.PLUGINS`, `EXECUTION.CONTROLLED`.
+
+**Acceptance oracles:** `EF-A02`, `EF-A04`.
+
+#### Required outcome
+
+Select only explicitly trusted executors when live capability evidence and separate operator authorization permit; unknown modes remain blocked.
+
+### MVP02-EF-T04
+
+**Task:** Operator-facing documentation sync · **type:** `UPD_DOCS` · **area:** `DOCS` · **rtype:** `DEVELOP` · **Status:** DRAFT.
+
+**Dependencies:** `MVP02-EF-T01`, `MVP02-EF-T02`, `MVP02-EF-T03`. · **Requirements:** `EF-R07`, `EF-R08`. · **Advisory plan:** [task_impl_plan_04_documentation_sync.md](task_impl_plan_04_documentation_sync.md).
+
+**Feature IDs:** `EXECUTION.PLUGINS`.
+
+**Acceptance oracles:** `EF-A05`.
+
+#### Required outcome
+
+Describe observed capabilities and limitations without promoting the draft to approved or implying live task execution.
+
+### MVP02-EF-T05
+
+**Task:** Regression reconciliation and acceptance checks · **type:** `GEN_TESTS` · **area:** `E2E_TESTS` · **rtype:** `ACCEPT` · **Status:** DRAFT.
+
+**Dependencies:** `MVP02-EF-T01`, `MVP02-EF-T02`, `MVP02-EF-T03`, `MVP02-EF-T04`. · **Requirements:** `EF-R01`, `EF-R02`, `EF-R03`, `EF-R04`, `EF-R05`, `EF-R06`, `EF-R07`, `EF-R08`. · **Advisory plan:** [task_impl_plan_05_acceptance_tests.md](task_impl_plan_05_acceptance_tests.md).
+
+**Feature IDs:** `EXECUTION.PLUGINS`, `EXECUTION.CONTROLLED`.
+
+**Acceptance oracles:** `EF-A01`, `EF-A02`, `EF-A03`, `EF-A04`, `EF-A05`.
+
+#### Required outcome
+
+Reconcile planned unit and integration assertions, run final configured checks, record evidence and leave acceptance to the developer.
+
+The source and task selection gates stay unchanged while this specification
+is under `planned/`. No task may be executed merely because its plan exists.
 
 ## Out of scope and activation gates
 

@@ -9,6 +9,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 SCOPE = ROOT / "docs/specs/active/task-execution-loop"
+PLANNED_SCOPE = ROOT / "docs/specs/planned/executor-foundation"
 FIELDS = {"type", "title", "description"}
 PLAN_FIELDS = FIELDS | {"area", "runType"}
 IGNORED_DIRECTORIES = {".apatch", ".git", ".venv", "build", "dist", ".sddorchestrator-runtime"}
@@ -33,7 +34,7 @@ class DocumentFrontmatterTests(TestCase):
                 metadata = yaml.safe_load(header)
                 self.assertIsInstance(metadata, dict)
                 is_plan = (
-                    path.parent == SCOPE
+                    path.parent in {SCOPE, PLANNED_SCOPE}
                     and re.fullmatch(r"task_impl_plan_[0-9]{2}_[a-z0-9_]+\.md", path.name)
                     is not None
                 )

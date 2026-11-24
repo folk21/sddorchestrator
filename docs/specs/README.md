@@ -51,13 +51,16 @@ there is no automatic switch to agent mode, Codex model entitlement or push.
 
 [**MVP-02 — Executor Foundation**](planned/executor-foundation/subspec.md) is a
 separate, unselected **DRAFT** focused on `ExecutorPlugin`, installation/capability
-evidence and fail-closed selection. It proposes five task boundaries but does
-not yet include advisory plans or an executable task index. The existing
-`MVP-01 v2` amendment remains a candidate, not silently replaced by this draft.
+evidence and fail-closed selection. It contains five draft task sections and matching
+advisory plans. T01–T03 have candidate library implementations (typed API,
+metadata-only Codex discovery and refusal-only registry), but the task index
+is not selected or authorized and no live executor is enabled. T04 documentation
+is a candidate update; T05 acceptance checks remain a proposed final stage. The existing `MVP-01 v2`
+amendment remains a candidate, not silently replaced by this draft.
 
 The active MVP-01 checkpoint and all authorization/acceptance statuses are
 unchanged. Before this future workstream can be selected, its requirements
-must be approved separately and its task/plan documents, validators and
+must be approved separately and its task/plan validation, activation gates and
 traceability reconciled. The current `feature-cross-ref.yaml` schema does not
 accept `planned/` spec paths, so no feature status or owner is promoted here.
 
