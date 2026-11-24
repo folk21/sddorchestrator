@@ -23,9 +23,12 @@ from sddorchestrator.mo_models.api import (
     ModelReply,
     ModelRequest,
     ModelResult,
+    PilotSecurityRequest,
+    PilotSecurityResult,
     ReplyKind,
     RunStatus,
 )
+from sddorchestrator.mo_models.pilot_security import PilotSecurityPreflight
 from sddorchestrator.mo_orchestration.api import (
     LoopError,
     LoopStatus,
@@ -35,6 +38,7 @@ from sddorchestrator.mo_orchestration.api import (
 )
 from sddorchestrator.mo_orchestration.approval import OperatorApprovalFile
 from sddorchestrator.mo_orchestration.lock import exclusive_run_lock
+from sddorchestrator.mo_orchestration.pilot_review import PilotProposalReviewer
 from sddorchestrator.mo_orchestration.runner import TaskContextService, TaskLoop
 from sddorchestrator.mo_sdd.api import GitSnapshot, SelectedTask, TaskSelectionError
 from sddorchestrator.mo_storage.api import OperationOutcome
@@ -408,3 +412,189 @@ class TaskLoopTests(TestCase):
         os.chmod(location, 0o644)
         with self.assertRaises(TaskSelectionError):
             OperatorApprovalFile(self.repository, location, StableGit())
+
+
+class FixturePilotGit:
+    """Return a pinned clean revision without contacting the actual repository."""
+
+    def __init__(self) -> None:
+        self.clean = True
+        self.head = BASE
+
+    def inspect(self, repository: Path) -> GitSnapshot:
+        return GitSnapshot(self.head, "feature/example", self.clean)
+
+
+class FixturePilotPreflight(PilotSecurityPreflight):
+    """Simulate a separately trusted host verifier only in offline tests."""
+
+    def inspect(self, request: PilotSecurityRequest) -> PilotSecurityResult:
+        return PilotSecurityResult(RunStatus.COMPLETED, "FIXTURE_VERIFIED")
+
+
+class CountingPilotChanges(FakeChangeValidator):
+    def __init__(self, path: str = PATH) -> None:
+        self.calls = 0
+        self.path = path
+
+    def validate(self, context: ContextBundle, reply: ModelReply) -> ChangeSet:
+        self.calls += 1
+        change = FakeChangeValidator().validate(context, reply).files[0]
+        return ChangeSet(context.base_commit, (replace(change, path=self.path),))
+
+
+class CountingPilotHandoff(FakeHandoff):
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def produce(self, request: HandoffRequest) -> HandoffResult:
+        self.calls += 1
+        return FakeHandoff().produce(request)
+
+
+class PilotProposalReviewTests(TestCase):
+    """Deferred MVP02-LP-T03 scenarios; no CLI, process or Git mutation."""
+
+    def setUp(self) -> None:
+        from sddorchestrator.mo_models.api import (
+            ExecutionMode,
+            ExecutorSelectionRequest,
+            PilotCaptureStatus,
+            PilotTransportObservation,
+            TokenUsage,
+        )
+        from sddorchestrator.mo_orchestration.api import PilotProposalReviewRequest
+        from sddorchestrator.mo_sdd.api import TaskAuthorization
+
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.repository = Path(tmp.name) / "source"
+        self.repository.mkdir()
+        self.destination = Path(tmp.name) / "candidate.zip"
+        task = replace(
+            FakeSelection(self.repository).task,
+            task_id="MVP02-LP-T03",
+            workstream_id="mvp-02-codex-live-pilot",
+            dependencies=("MVP02-LP-T01", "MVP02-LP-T02"),
+        )
+        bundle = replace(
+            FakeContext().build(self.repository, ContextRequest(task)),
+            change_paths=(PATH,),
+        )
+        authorization = TaskAuthorization(
+            task.workstream_id,
+            task.task_id,
+            True,
+            True,
+            frozenset(task.dependencies),
+        )
+        security = PilotSecurityRequest(
+            ExecutorSelectionRequest(
+                "codex_cli",
+                ExecutionMode.ISOLATED_AGENT,
+                ModelRequest(bundle, "fixture-model"),
+                task,
+                authorization,
+            ),
+            "c" * 64,
+        )
+        usage = TokenUsage(120, 15, 20, "reported")
+        capture = PilotTransportObservation(
+            PilotCaptureStatus.COMPLETED,
+            event_count=3,
+            terminal_event="turn.completed",
+            usage=usage,
+        )
+        candidate = ModelResult(
+            RunStatus.COMPLETED,
+            "codex-cli",
+            "fixture-model",
+            ModelReply(ReplyKind.PATCH, '{"changes":[]}', BASE),
+            usage,
+        )
+        self.request = PilotProposalReviewRequest(
+            security,
+            capture,
+            candidate,
+            self.repository,
+            bundle.manifest_sha256,
+            (PATH,),
+            self.destination,
+            "Review fixture changes\n\nDo not apply them.",
+        )
+        self.git = FixturePilotGit()
+        self.changes = CountingPilotChanges()
+        self.handoffs = CountingPilotHandoff()
+
+    def _reviewer(self, *, allow_fixture: bool = False) -> PilotProposalReviewer:
+        return PilotProposalReviewer(
+            self.git,
+            self.changes,
+            self.handoffs,
+            preflight=FixturePilotPreflight() if allow_fixture else None,
+        )
+
+    def test_default_security_gate_blocks_before_validation_and_handoff(self) -> None:
+        observed = self._reviewer().review(self.request)
+        self.assertEqual(LoopStatus.BLOCKED, observed.status)
+        self.assertEqual("PILOT_ISOLATION_UNVERIFIED", observed.error_code)
+        self.assertEqual(0, self.changes.calls)
+        self.assertEqual(0, self.handoffs.calls)
+        self.assertFalse(self.destination.exists())
+
+    def test_offline_trusted_fixture_candidate_enters_review_only(self) -> None:
+        observed = self._reviewer(allow_fixture=True).review(self.request)
+        self.assertEqual(LoopStatus.REVIEW_REQUIRED, observed.status)
+        self.assertEqual((PATH,), observed.changed_paths)
+        self.assertIsNotNone(observed.handoff)
+        self.assertEqual(1, self.changes.calls)
+        self.assertEqual(1, self.handoffs.calls)
+        self.assertEqual([], list(self.repository.iterdir()))
+
+    def test_task_and_manifest_rebinding_blocks_before_review(self) -> None:
+        changed_context = replace(
+            self.request.security.selection.model_request.context,
+            manifest_sha256="f" * 64,
+        )
+        selection = replace(
+            self.request.security.selection,
+            model_request=replace(
+                self.request.security.selection.model_request, context=changed_context
+            ),
+        )
+        security = replace(self.request.security, selection=selection)
+        observed = self._reviewer(allow_fixture=True).review(
+            replace(self.request, security=security)
+        )
+        self.assertEqual("PILOT_REVIEW_TASK_MISMATCH", observed.error_code)
+        self.assertEqual(0, self.changes.calls)
+        self.assertEqual(0, self.handoffs.calls)
+
+    def test_unapproved_change_path_rejected_before_handoff(self) -> None:
+        self.changes.path = "docs/specs/STATE.json"
+        observed = self._reviewer(allow_fixture=True).review(self.request)
+        self.assertEqual("PILOT_REVIEW_CHANGES_OUT_OF_SCOPE", observed.error_code)
+        self.assertEqual(1, self.changes.calls)
+        self.assertEqual(0, self.handoffs.calls)
+
+    def test_source_drift_and_uncertain_transport_never_publish(self) -> None:
+        from sddorchestrator.mo_models.api import PilotCaptureStatus
+
+        self.git.clean = False
+        observed = self._reviewer(allow_fixture=True).review(self.request)
+        self.assertEqual("PILOT_REVIEW_SOURCE_DRIFT", observed.error_code)
+        self.git.clean = True
+        unknown = replace(self.request.transport, status=PilotCaptureStatus.UNKNOWN)
+        observed = self._reviewer(allow_fixture=True).review(
+            replace(self.request, transport=unknown)
+        )
+        self.assertEqual(LoopStatus.UNKNOWN, observed.status)
+        self.assertEqual(0, self.changes.calls)
+        self.assertEqual(0, self.handoffs.calls)
+
+    def test_destination_inside_source_is_never_handed_off(self) -> None:
+        changed = replace(self.request, destination=self.repository / "inside.zip")
+        observed = self._reviewer(allow_fixture=True).review(changed)
+        self.assertEqual("PILOT_REVIEW_DESTINATION_UNSAFE", observed.error_code)
+        self.assertEqual(0, self.changes.calls)
+        self.assertEqual(0, self.handoffs.calls)
