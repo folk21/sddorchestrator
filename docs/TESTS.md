@@ -39,6 +39,36 @@ passing application tests or `apatch CHK`. A local `apatch` configuration
 determines the canonical `CHK` commands, which must be verified on the
 installed tool and **final intended HEAD**.
 
+## Manual local Ollama smoke test (explicit opt-in only)
+
+The `tests/integration/ollama_smoke.py` script is intentionally **not** named
+`test_*.py` and is excluded from both default `unittest` discovery and the
+canonical `pytest` collection. Run it separately from the repository root only
+when the developer explicitly wants to contact an installed local model:
+
+```sh
+python3 tests/integration/ollama_smoke.py --help
+python3 tests/integration/ollama_smoke.py \
+  --model qwen2.5:1.5b \
+  --url http://127.0.0.1:11434 \
+  --timeout 90
+```
+
+The equivalent environment defaults are `SDD_OLLAMA_MODEL`, `SDD_OLLAMA_URL`,
+and `SDD_OLLAMA_TIMEOUT`. Only loopback HTTP origins are permitted. The script
+creates an approved **synthetic** Git fixture under a private temporary directory,
+passes a fixed synthetic prompt to Ollama without tools, then uses the actual
+`TaskLoop`, `ChangeSetValidator`, `ChangeSetZipProducer` and SQLite store. A
+correctly scoped proposal may yield `REVIEW_REQUIRED`; its ZIP is verified and
+discarded with the fixture. Failed generation, transport errors and unsupported
+paths are failures, not fallback-to-mock success. The script does not invoke
+`apatch`, publish changes, execute generated code, read the real project as model
+context, or authorize live Codex execution. A successful smoke test is not
+proof of host isolation, accepted SDD state or safe agent tool use.
+
+The real local model is an explicit external dependency; the canonical suite
+remains deterministic and must not start Ollama implicitly.
+
 ## Coverage present in source
 
 Tests exist for CLI/doctor, SDD task and plan selection, context assembly and
