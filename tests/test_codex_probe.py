@@ -9,6 +9,7 @@ from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import Any, cast
 from unittest import TestCase
 from unittest.mock import patch
 
@@ -240,6 +241,41 @@ class ProbeTransportIsolationTests(TestCase):
                 f"unavailable_reason={observed.unavailable_reason}",
             )
             self.assertLessEqual(len(observed.stdout) + len(observed.stderr), 1024)
+
+    def test_group_cleanup_eperm_fails_closed_after_direct_child_reap(self) -> None:
+        with TemporaryDirectory() as directory:
+            script = Path(directory) / "codex"
+            script.write_text(
+                '#!/bin/sh\nprintf "' + "X" * 2048 + '"\nexec sleep 3\n',
+                encoding="utf-8",
+            )
+            script.chmod(0o755)
+            original_popen = subprocess.Popen
+            spawned: list[subprocess.Popen[bytes]] = []
+
+            def track_spawn(*args: Any, **kwargs: Any) -> subprocess.Popen[bytes]:
+                child = cast(subprocess.Popen[bytes], original_popen(*args, **kwargs))
+                spawned.append(child)
+                return child
+
+            with (
+                patch(
+                    "sddorchestrator.mo_models.codex_probe.os.killpg",
+                    side_effect=PermissionError(errno.EPERM, "private-path-in-error"),
+                ) as group_kill,
+                patch(
+                    "sddorchestrator.mo_models.codex_probe.subprocess.Popen",
+                    side_effect=track_spawn,
+                ),
+            ):
+                observed = LocalCodexProbeTransport().run(script, ("--version",), 5, 1024)
+            group_kill.assert_called_once()
+            self.assertTrue(observed.unavailable)
+            self.assertEqual("cleanup:EPERM", observed.unavailable_reason)
+            self.assertFalse(observed.output_exceeded)
+            self.assertEqual(b"", observed.stdout)
+            self.assertEqual(1, len(spawned))
+            self.assertIsNotNone(spawned[0].returncode)
 
     def test_fixed_metadata_flags_use_private_cwd_and_sanitized_env(self) -> None:
         with TemporaryDirectory() as directory:

@@ -66,8 +66,12 @@ shell, no model request, no repository working directory and no interactive
 input; it starts in a disposable private directory with a reduced environment
 without inherited credentials or user configuration paths. It captures private
 stdout/stderr up to a fixed combined limit, enforces a short timeout and
-terminates the subprocess group when needed. Commands are metadata probes,
-not evidence that the executable itself is harmless or unable to use tools.
+terminates the subprocess group when needed. After output overflow, it allows
+a brief bounded wait for a metadata command that is already exiting. If group
+termination is denied, it attempts to reap the direct child and still reports
+a bounded cleanup failure rather than claiming verified process-group cleanup.
+Commands are metadata probes, not evidence that the executable itself is harmless
+or unable to use tools.
 
 `ExecutorIdentity` additionally records a stat-based installation fingerprint
 and an observed UTC time. The fingerprint covers the resolved path, device,
