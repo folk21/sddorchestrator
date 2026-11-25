@@ -159,22 +159,44 @@ class LocalCodexProbeTransport:
                 finally:
                     phase = "cleanup"
                     if process is not None:
-                        if process.poll() is None:
-                            try:
-                                os.killpg(process.pid, signal.SIGKILL)
-                            except ProcessLookupError:
-                                pass
-                            process.wait()
-                        if process.stdout is not None:
-                            process.stdout.close()
-                        if process.stderr is not None:
-                            process.stderr.close()
+                        _cleanup_probe_process(process, output_exceeded=exceeded)
         except (OSError, subprocess.SubprocessError) as error:
             return ProbeCommandResult(
                 exit_code=None,
                 unavailable=True,
                 unavailable_reason=_unavailable_reason(phase, error),
             )
+
+
+def _cleanup_probe_process(process: subprocess.Popen[bytes], *, output_exceeded: bool) -> None:
+    """Reap the probe without hiding a failed process-group cleanup."""
+    try:
+        if output_exceeded and process.poll() is None:
+            # A fast metadata command may have exited before its output was read.
+            try:
+                process.wait(timeout=0.25)
+            except subprocess.TimeoutExpired:
+                pass
+        if process.poll() is None:
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            except OSError:
+                # Reap the direct child even if group termination is denied.
+                # The caller still reports cleanup as unavailable.
+                try:
+                    process.kill()
+                except ProcessLookupError:
+                    pass
+                process.wait(timeout=1)
+                raise
+            process.wait(timeout=1)
+    finally:
+        if process.stdout is not None:
+            process.stdout.close()
+        if process.stderr is not None:
+            process.stderr.close()
 
 
 def fingerprint_executable(path: Path) -> str:

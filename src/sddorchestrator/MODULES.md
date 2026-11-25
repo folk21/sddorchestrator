@@ -1,0 +1,69 @@
+---
+type: Architecture Index
+title: Module Map
+description: Direct dependencies of CODE modules and related test scopes.
+---
+# Module Map
+
+This index lists `CODE` modules and their **direct** internal dependencies,
+not transitive relationships or the complete repository file tree. Tests and
+validators are listed separately for navigation. Module behavior and public
+interfaces remain defined by each module's `api.py` and `contract.md`.
+
+`CODE` is the SDD task area for application and CLI modules; test ownership is
+governed separately by the selected task's `area` (`CODE` or `E2E_TESTS`).
+This index does not assign task ownership or grant read/edit permissions.
+
+## CODE
+
+Production modules are located under `src/sddorchestrator/mo_*`.
+
+`A -> B` means code in module `A` directly imports a public symbol from
+`B.api` (including type-checking-only imports). The table excludes transitive
+imports, standard-library dependencies, test imports and dependencies of the
+package composition root. `None` means no direct `mo_*` imports.
+
+| Module | Responsibility | Direct dependencies |
+| --- | --- | --- |
+| `mo_apatch` | Guarded local `apatch` status, operations and recovery | `mo_handoff` |
+| `mo_artifacts` | Private, integrity-checked evidence artifacts | None |
+| `mo_changes` | Validate proposed file changes against source and task scope | `mo_context`, `mo_models`, `mo_sdd` |
+| `mo_cli` | CLI parsing, diagnostics and guarded context export | `mo_context`, `mo_logging`, `mo_orchestration`, `mo_project`, `mo_sdd` |
+| `mo_context` | Assemble source-pinned, bounded task context | `mo_sdd` |
+| `mo_handoff` | Verify and package review-only `apatch` ZIPs | `mo_changes`, `mo_context`, `mo_sdd` |
+| `mo_logging` | Minimal structured operational events | None |
+| `mo_models` | Model requests, replies, capabilities and guarded adapters | `mo_context`, `mo_sdd` |
+| `mo_orchestration` | Authorized task lifecycle, model coordination and evidence | `mo_apatch`, `mo_changes`, `mo_context`, `mo_handoff`, `mo_models`, `mo_sdd`, `mo_storage` |
+| `mo_project` | Read-only project structure and environment inspection | None |
+| `mo_sdd` | SDD task discovery, authorization and Git identity | None |
+| `mo_storage` | Durable SQLite runs, attempts and operation evidence | `mo_artifacts` |
+
+`src/sddorchestrator/bootstrap.py` is the composition root, outside the
+`mo_*` dependency graph. It may construct concrete module implementations;
+ordinary `mo_*` modules must communicate through other modules' public APIs.
+`__main__.py` only delegates to the bootstrap entry point.
+
+## Test support
+
+Tests are separate from production `mo_*` modules and may import concrete
+implementations to verify their behavior. Their imports
+are not edges in the CODE module graph.
+
+| Scope | Purpose |
+| --- | --- |
+| `tests/test_*.py` | Focused module, architecture, CLI and SDD regression tests |
+| `tests/integration/test_*.py` | Disposable cross-module integration and acceptance fixtures |
+| `tests/integration/ollama_smoke.py` | Explicitly invoked local Ollama smoke test, excluded from normal test discovery |
+| `tools/specs/` | Read-only SDD document and checkpoint validators |
+
+## Using and updating this map
+
+1. Choose the owning `CODE` module or a test scope for test-only work.
+2. For `CODE` changes, inspect the owner's implementation and public contract;
+   inspect direct dependencies through their public APIs and contracts. Do not
+   treat this index as permission to read or edit other modules.
+3. When a direct cross-module import or module is added or removed, update this
+   map and check that the dependency graph remains acyclic. Keep only direct
+   dependencies; never add automatically inferred transitive edges.
+4. The source imports, module contracts, applicable `AGENTS.md` and selected SDD
+   specification remain authoritative if this navigation index becomes stale.
