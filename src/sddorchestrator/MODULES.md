@@ -1,25 +1,22 @@
 ---
 type: Architecture Index
-title: Module and Area Map
-description: Code-area navigation and direct internal module dependencies.
+title: Module Map
+description: Direct dependencies of CODE modules and related test scopes.
 ---
-# Module and Area Map
+# Module Map
 
-This is a navigation index for choosing a code area and the minimum relevant
-module context. It records **direct** internal dependencies, not transitive
-relationships or the complete repository file tree. Module behavior and public
+This index lists `CODE` modules and their **direct** internal dependencies,
+not transitive relationships or the complete repository file tree. Tests and
+validators are listed separately for navigation. Module behavior and public
 interfaces remain defined by each module's `api.py` and `contract.md`.
 
-The area labels below describe **code ownership**, not the SDD task `area`
-values (`CODE`, `DOCS`, `E2E_TESTS`) in task specifications.
+`CODE` is the SDD task area for application and CLI modules; test ownership is
+governed separately by the selected task's `area` (`CODE` or `E2E_TESTS`).
+This index does not assign task ownership or grant read/edit permissions.
 
-| Area | Source scope | Current role |
-| --- | --- | --- |
-| `BACKEND` | `src/sddorchestrator/` | Python CLI, application services and infrastructure adapters |
-| `FRONTEND` | None | No frontend implementation is present |
-| `TESTS` | `tests/`, `tools/specs/` | Unit and integration fixtures, manual smoke checks, SDD validators |
+## CODE
 
-## BACKEND
+Production modules are located under `src/sddorchestrator/mo_*`.
 
 `A -> B` means code in module `A` directly imports a public symbol from
 `B.api` (including type-checking-only imports). The table excludes transitive
@@ -46,17 +43,11 @@ package composition root. `None` means no direct `mo_*` imports.
 ordinary `mo_*` modules must communicate through other modules' public APIs.
 `__main__.py` only delegates to the bootstrap entry point.
 
-## FRONTEND
+## Test support
 
-No frontend directories or modules exist in the current repository. Add a
-separate frontend scope here when implementation is introduced; do not
-classify the Python CLI as frontend code.
-
-## TESTS
-
-Test code is a separate area, not a set of production `mo_*` modules. Tests
-may import concrete implementations to verify their behavior; their imports
-are not edges in the BACKEND module graph.
+Tests are separate from production `mo_*` modules and may import concrete
+implementations to verify their behavior. Their imports
+are not edges in the CODE module graph.
 
 | Scope | Purpose |
 | --- | --- |
@@ -67,8 +58,8 @@ are not edges in the BACKEND module graph.
 
 ## Using and updating this map
 
-1. Choose the code area first, then the owning module or test scope.
-2. For BACKEND changes, inspect the owner's implementation and public contract;
+1. Choose the owning `CODE` module or a test scope for test-only work.
+2. For `CODE` changes, inspect the owner's implementation and public contract;
    inspect direct dependencies through their public APIs and contracts. Do not
    treat this index as permission to read or edit other modules.
 3. When a direct cross-module import or module is added or removed, update this
