@@ -86,6 +86,18 @@ Executor Foundation predecessor, verified branch/SDD transition, approval of
 workspace containment and explicit live-execution authorization. A successful
 manual Codex smoke test or final Python checks do not satisfy those gates.
 
+## Planned batch SDD task implementation (draft only)
+
+[**MVP-02 — Batch SDD Task Implementation**](planned/batch-task-implementation/subspec.md)
+is an unselected **DRAFT** workstream with ten task sections and matching
+advisory plans. It proposes the `sddo action=impl-tasks` operator flow,
+source-pinned module-map context, trusted Codex profiles, verified handoffs,
+local `apatch` recovery, bounded corrections and private session evidence.
+It does not authorize live execution, per-task `DEVELOP` checks, automatic
+`STATE.json` advancement, remote publication or feature acceptance. It
+requires a separate governance transition and independent Executor Foundation /
+Live Codex Pilot capability decisions before activation.
+
 ## History and archive
 
 [`archive/engineering-history.md`](archive/engineering-history.md) records durable design decisions and the historical MVP-01 implementation/T11 verification snapshots. It is not a current acceptance report or part of routine worker context; Git and the installed check tools own exact revisions and check results. No superseded draft snapshot is created by default. After explicit developer acceptance, retired workstream documentation may move together under `archive/workstreams/<scope-name>/`; the task/plan pairs remain flat.
