@@ -5,135 +5,45 @@ description: Bounded selected-task composition, context export, and durable loca
 ---
 # Single-Task Orchestration Contract
 
-## Public boundaries
+## Task loop
 
-`mo_orchestration.api` declares `TaskContextScope`, `TaskRunRequest`,
-`TaskRunReport`, `LoopStatus`, `LoopError`, and the `TaskLoopProtocol` and
-`ContextPreparationProtocol` interfaces. `TaskContextService` composes an
-injected authorized `mo_sdd.api.TaskSourceProtocol`, `mo_context.api.ContextBuilderProtocol`,
-and `ManualContextExporterProtocol` for either manual export or worker execution.
-Every model receives the **same** pinned selected task, plan, source scope and
-Git SHA; optional source reads cannot grant additional change rights. Initial
-and refreshed context bundles must preserve the selected task, branch, area,
-run type, feature identity and normalized write scope. A model response whose
-base SHA differs from the selected task is rejected before context expansion
-or ChangeSet processing. A drifted context fails closed without another model
-call or artifact handoff.
+`TaskLoopProtocol` composes independently authorized task selection, bounded
+context, an injected model executor, ChangeSet validation, ZIP handoff and
+persistent run evidence. The selected task, plan, source SHA, branch, area,
+feature IDs and change scope remain pinned across additional context requests.
+Models cannot approve tasks or widen write permission; stale responses or Git
+drift fail before handoff.
 
-`TaskLoop` accepts injected provider-neutral model, change-validator, ZIP-producer,
-run-store and optional `mo_apatch.api.ApatchClientProtocol` ports. It never
-selects its own model or accepts a model claim of task approval. The caller
-supplies an explicit model identifier, external handoff destination and full
-commit message; provider entitlement and isolation remain the executor's
-independent responsibility. The current `CodexCliExecutor` continues to return
-`TOOL_FREE_ISOLATION_UNVERIFIED` without launching Codex. The proposed v2 plugin
-router, Luna/Sol selection and adaptive verification remain non-operative.
+Runs require an external private lock path, at most three model calls, two
+allowlisted context rounds and one verified candidate ZIP. `NEEDS_CONTEXT`
+accepts exactly a JSON `paths` array of up to eight unique authorized paths;
+repeats and exhausted budgets block. Failed model/validation/handoff operations
+never yield a successful candidate. A valid ZIP yields `REVIEW_REQUIRED`, not
+applied, checked, committed or accepted code.
 
-## Local execution and budgets
+## External and operator boundaries
 
-A call selects exactly one authorized task and builds a deterministic context
-before writing run evidence. The caller must supply an owner-private, external
-runtime lock path; a nonblocking OS lock serializes competing task operations
-on that checkout. The run is limited to 1-3 provider calls, 0-2 rounds of
-allowlisted extra context and one verified candidate handoff. A
-`NEEDS_CONTEXT` reply contains exactly `{"paths": ["..."]}` with up to eight
-unique allowlisted paths; repeats, out-of-scope paths and exhausted budgets
-stop with `BLOCKED`. This release does not yet provide error-diagnostic-driven
-model repairs or task-to-task scheduling; invalid ChangeSets and ZIPs fail.
+Local `apatch` integration is disabled by default. Explicitly authorized
+DEVELOP follow-ups require verified predecessor identity, branch, ZIP and an
+injected client. SQLite operation intent is recorded before every `APL`, `FMT`
+or `CMT`; uncertain results stop with `UNKNOWN`, without automatic retry.
+Initial `BRN`, canonical `CHK`, remote publication and model-driven repairs are
+not exposed by this loop.
 
-Model output passes through the injected independent `ChangeSet` validator and
-ZIP producer, which independently recheck source and metadata. A successful
-local ZIP results in `REVIEW_REQUIRED`, **not** verification, accepted task,
-Git commit or published code. `TaskRunReport` includes the observed task/base,
-manifest, run ID, candidate paths, ZIP identity and stable error code. A failed
-transport is `FAILED` or `BLOCKED`, never a synthetic successful PATCH.
+`OperatorApprovalFile` reads an external owner-only JSON decision pinned to the
+clean Git HEAD; independent SDD selection still rejects unapproved or DRAFT
+tasks. `ContextPreparationProtocol` exports the same bounded source snapshot
+to a new private file outside the checkout, without model, `apatch`, test or
+Git side effects. There is no public live `task run` CLI.
 
-## External operation recovery
+## Offline pilot review
 
-External `apatch` operations are disabled by default. An explicitly authorized
-DEVELOP-only follow-up requires a real predecessor patch name, matching branch,
-verified handoff and an injected compatible `ApatchClientProtocol`. Before any
-`APL`, `FMT` or `CMT` call the SQLite store records an `OperationIntent`. Only
-an observed `CONFIRMED` stage with matching STS status and digest is persisted
-as confirmed. Any unknown, interrupted or contradictory effect immediately
-stops the sequence with `UNKNOWN`; no blind replay or secondary operation occurs.
-The durable store can report a pending `UNKNOWN` intent after restart but this
-module does not auto-reconcile or retry it. Initial-branch `BRN`, canonical
-`CHK`, repair after test failures, Agent Mode and push/PR/merge are not enabled
-by this CODE implementation. Final acceptance retains the T11 independent
-clean-HEAD CHK gate and explicit developer approval.
-
-## Operator authorization and manual export
-
-`OperatorApprovalFile` is an optional local CLI decision source. It reads one
-operator-supplied, external, owner-only regular JSON file (not generated by the
-orchestrator) bound to the current clean 40-character Git HEAD. The record
-contains exactly `schema_version`, `workstream_id`, `task_id`, `base_commit`,
-`requirements_approved`, `implementation_authorized`, and
-`verified_dependencies`. Ownership is a trusted operator responsibility; file
-presence and contents are not cryptographic evidence of human approval.
-`TaskSelector` still independently enforces the normative task status,
-workstream, dependencies and checkpoint, so a file cannot activate a DRAFT task.
-
-`context export` builds the same bounded `ContextBundle` without model calls,
-tests, `apatch` operations or Git writes. The exporter creates a private UTF-8
-snapshot outside the repository and never overwrites an existing file.
-Runtime database, lock and exported source snapshots are not repository files.
-The CLI does not yet expose an unattended `task run` command, because the live
-model capability gate and installed `apatch` behavior have not been verified.
-
-## Verification status
-
-`tests/test_task_loop.py` and focused CLI tests contain regression scenarios
-for candidate handoffs, allowlisted additional context, blocked Codex,
-budget exhaustion, the private Git-pinned authorization file, concurrent locks,
-and durable UNKNOWN external intents. These tests are authored but NOT RUN under
-the current `DEVELOP` policy. No acceptance oracle is implied to pass.
-
-## Offline pilot proposal review (MVP02-LP-T03 candidate)
-
-`mo_orchestration.api` also defines immutable `PilotProposalReviewRequest` and
-`PilotProposalReviewResult` for reviewing **already captured** pilot output.
-`mo_orchestration.pilot_review.PilotProposalReviewer` is not wired into the
-public CLI or `TaskLoop` and cannot invoke a model, create a host workspace,
-change the target checkout, execute `apatch` or update SDD acceptance.
-
-The reviewer requires independently injected read-only Git inspection,
-`ChangeSetValidatorProtocol`, `HandoffProducerProtocol` and a security
-inspector conforming to `mo_models.api.PilotSecurityInspectorProtocol`. Its
-default is acquired through the public `default_pilot_security_inspector()`
-factory, not a cross-module private implementation import. Its default `PilotSecurityPreflight` always returns `BLOCKED`:
-there is no production authorizing host verifier or live pilot route. A
-positive security inspector exists only as an explicitly injected, trusted
-fixture in deferred tests; neither `PilotTransportObservation`, a Codex
-message nor a claimed containment attestation grants execution privileges.
-
-Before consulting an injected security inspector, the reviewer checks the
-exact selected task and operator authorization, all dependencies, the pinned
-context identity and manifest, approved change paths, repository identity,
-clean Git HEAD and feature branch, and an external non-overwriting ZIP
-destination. Both the returned destination and the expected target are
-canonicalized after handoff to accept equivalent parent-directory aliases;
-a final-component symlink or a different output target is still rejected.
-The destination must remain outside the repository, and the ZIP producer must
-confirm it.
-A completed capture must contain consistent terminal/usage evidence, and
-its already obtained `ModelResult` must be a matching Codex
-PATCH for the pinned base and model. Unknown or failed transport outcomes do
-not become successful proposals.
-
-Only an independently validated `ChangeSet` with exact approved paths can
-reach the existing ZIP producer. Git/SDD metadata edits and paths outside the
-trusted change scope are refused even if an injected validator is defective.
-The repository revision is rechecked before and after production; unconfirmed
-post-handoff effects return `UNKNOWN`, never `REVIEW_REQUIRED`. A valid
-handoff is merely an external review candidate, not applied, tested, committed,
-merged or accepted code. No ordinary log contains model or workspace content.
-The pilot adapter does not replace durable `TaskLoop` evidence, host credential
-controls or the final acceptance gates.
-
-`tests/test_task_loop.py` includes deferred fake-gate regression scenarios for
-preflight denial, task/manifest rebinding, source drift, unapproved changes,
-unsafe output paths and review-only handoff. These tests are authored but
-**not run** during the `DEVELOP` stage. The Live Pilot remains unselected and
-unauthorized in `docs/specs/STATE.json`.
+`PilotProposalReviewer` reviews already captured model evidence only. Its
+default security inspector always blocks; injected positive claims alone do
+not authorize host isolation or execution. Before review-only ZIP production,
+it verifies approved task, source/manifest, clean branch, allowed change paths,
+completed capture, matching model/base and safe external destination. Parent
+path aliases may resolve canonically, but output-target changes or symlinks
+are rejected. Independent ChangeSet and ZIP checks, plus post-handoff Git
+identity checks, remain mandatory; uncertain effects return `UNKNOWN`.
+The reviewer does not launch Codex, execute `apatch` or grant acceptance.
