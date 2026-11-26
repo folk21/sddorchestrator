@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
-from sddorchestrator.mo_sdd.api import SelectedTask
+from sddorchestrator.mo_sdd.api import BatchSelectedTask, SelectedTask
 
 
 class ContextError(ValueError):
@@ -80,3 +80,48 @@ class ManualContextExporterProtocol(Protocol):
     def render(self, bundle: ContextBundle) -> str: ...
 
     def export(self, bundle: ContextBundle, destination: Path) -> Path: ...
+
+
+@dataclass(frozen=True)
+class BatchContextExtension:
+    """Untrusted additional-context names, resolved only through trusted allowlists."""
+
+    requested_paths: tuple[str, ...] = ()
+    requested_symbols: tuple[str, ...] = ()
+    reason: str = ""
+
+
+@dataclass(frozen=True)
+class BatchContextArchiveRequest:
+    """Explicit module ownership, write scope and independently allowed reads."""
+
+    task: "BatchSelectedTask"
+    owning_modules: tuple[str, ...]
+    focused_tests: tuple[str, ...] = ()
+    change_paths: tuple[str, ...] = ()
+    allowed_extra_paths: tuple[str, ...] = ()
+    symbol_paths: tuple[tuple[str, str], ...] = ()
+    extension: BatchContextExtension | None = None
+    extra_round: int = 0
+    previous: "BatchContextArchive | None" = None
+
+
+@dataclass(frozen=True)
+class BatchContextArchive:
+    """Deterministic portable source archive; delivery requires a separate executor."""
+
+    context: ContextBundle
+    zip_bytes: bytes
+    sha256: str
+    manifest_sha256: str
+    module_map_sha256: str | None
+    dependency_mode: str
+    extra_round: int
+
+
+class BatchContextArchiveBuilderProtocol(Protocol):
+    """Build a bounded, source-pinned read-only archive for one batch task."""
+
+    def build(
+        self, repository: Path, request: BatchContextArchiveRequest
+    ) -> BatchContextArchive: ...

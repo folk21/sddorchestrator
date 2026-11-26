@@ -169,7 +169,7 @@ class BatchTaskSelectionTests(TestCase):
         )
         self.reject("BATCH_UNAUTHORIZED")
 
-    def test_unfinished_task_precedes_next_and_unapproved_t02_blocks(self) -> None:
+    def test_completed_t01_allows_separately_approved_t02(self) -> None:
         self.progress.result = BatchTaskProgress(frozenset({"MVP02-BT-T01"}))
         self.authorization.decision = replace(
             self.authorization.decision,
@@ -179,7 +179,9 @@ class BatchTaskSelectionTests(TestCase):
         state = json.loads(state_path.read_text(encoding="utf-8"))
         state["selectedTaskId"] = "MVP02-BT-T02"
         state_path.write_text(json.dumps(state), encoding="utf-8")
-        self.reject("TASK_UNAPPROVED")
+        selected = self.selector.select_next(self.root)
+        self.assertEqual("MVP02-BT-T02", selected.task_id)
+        self.assertEqual(("MVP02-BT-T01",), selected.dependencies)
 
     def test_interrupted_and_nonsequential_progress_block(self) -> None:
         self.progress.result = BatchTaskProgress(frozenset(), interrupted_task_id="MVP02-BT-T02")

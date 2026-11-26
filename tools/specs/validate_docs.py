@@ -339,18 +339,17 @@ def validate_planned_pilot() -> tuple[int, int]:
 
 
 def validate_planned_batch() -> tuple[int, int]:
-    """Validate approved-but-unselected batch T01 and all linked draft plans."""
+    """Validate individually approved batch tasks without selecting the workstream."""
     batch = SPEC / "planned/batch-task-implementation"
     metadata, body = document(batch / "subspec.md")
     if (
         metadata["type"] != "Specification"
         or "- **Status:** APPROVED" not in body
         or "- **Requirements approval:** APPROVED" not in body
-        or "- **Implementation authorization:** GRANTED only for `MVP02-BT-T01`" not in body
         or "- **Acceptance:** PENDING" not in body
         or "batch-task-implementation" in (SPEC / "STATE.json").read_text(encoding="utf-8")
     ):
-        raise ValueError("Batch T01 must be approved without selecting the workstream")
+        raise ValueError("Batch requirements must be approved without selecting the workstream")
     branches = re.findall(r"(?m)^- \*\*Feature branch:\*\* `([^`]+)`", body)
     if (
         len(branches) != 1
@@ -377,9 +376,22 @@ def validate_planned_batch() -> tuple[int, int]:
         or any(batch.glob("task_[0-9][0-9]_*.md"))
     ):
         raise ValueError("Batch task table, sections and advisory plans differ")
+    decisions = re.findall(r"(?m)^- \*\*Implementation authorization:\*\* ([^\n]+)", body)
+    authorized = (
+        re.findall(r"`(MVP02-BT-T[0-9]{2})`", decisions[0].split(";", 1)[0])
+        if len(decisions) == 1 and decisions[0].startswith("GRANTED")
+        else []
+    )
+    if (
+        not authorized
+        or len(authorized) != len(set(authorized))
+        or authorized[0] != "MVP02-BT-T01"
+        or set(authorized) != {entry[0] for entry in rows if entry[-1] == "APPROVED"}
+    ):
+        raise ValueError("Batch authorization metadata does not match the task table")
     for i, (entry, (section_id, section), plan) in enumerate(zip(rows, sections, plans, strict=True)):
         task_id, task_type, area, run_type, plan_name, _dependency, status = entry
-        expected_status = "APPROVED" if i == 0 else "DRAFT"
+        expected_status = "APPROVED" if task_id in authorized else "DRAFT"
         expected_type = "GEN_CODE" if i < 8 else "UPD_DOCS" if i == 8 else "GEN_TESTS"
         if (
             section_id != task_id

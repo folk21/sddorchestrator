@@ -8,7 +8,7 @@ description: Candidate bounded multi-task implementation, model routing, apatch 
 - **Stage:** `MVP-02`; **workstream:** `batch-task-implementation`.
 - **Status:** APPROVED for staged implementation; not selected in `docs/specs/STATE.json`.
 - **Requirements approval:** APPROVED by developer on 2026-11-26.
-- **Implementation authorization:** GRANTED only for `MVP02-BT-T01`; T02–T10 remain DRAFT.
+- **Implementation authorization:** GRANTED for `MVP02-BT-T01` and, separately, `MVP02-BT-T02`; T03–T10 remain DRAFT.
 - **Acceptance:** PENDING.
 - **Feature branch:** `feature/batch-sdd-task-implementation` (trusted ZIP target metadata, not permission to create it).
 - **Umbrella:** [Product architecture](../../umbrella_spec_sddorchestrator.md).
@@ -18,7 +18,7 @@ description: Candidate bounded multi-task implementation, model routing, apatch 
 
 An operator runs `sddo action=impl-tasks iterations=4 retryOnFail=2 executor=codex workModel=luna retryModel=sol` from a target repository. The controller processes at most four distinct, individually preauthorized tasks in dependency order, uses bounded model/context budgets, validates every candidate, coordinates only permitted local external `apatch` operations, and persists evidence for interruption and review. No model may approve work, expand permissions, perform Git operations on the target, or force a retry after uncertain effects.
 
-This is an **approved design target**, not an available CLI command. Only T01 implementation is currently authorized. Model names such as `luna` and `sol` are trusted logical profile aliases, not assumed Codex model IDs. The operator's target repository is distinct from the sddorchestrator package executing the flow.
+This is an **approved design target**, not an available CLI command. Only T01 and T02 implementation are currently authorized. Model names such as `luna` and `sol` are trusted logical profile aliases, not assumed Codex model IDs. The operator's target repository is distinct from the sddorchestrator package executing the flow.
 
 ## Requirements
 
@@ -47,14 +47,14 @@ This is an **approved design target**, not an available CLI command. Only T01 im
 - **BT-A08:** A confirmed task result can advance the operational cursor, while unauthorized, dirty or inconsistent `STATE.json` transitions are refused; neither commit nor CHK promotes feature acceptance.
 - **BT-A09:** A final fixture and any explicitly approved live evidence pass the full validation gates on exact source identity, or the scope remains unaccepted with precise blocked/not-run evidence.
 
-## Candidate task sequence (not authorized)
+## Candidate task sequence and individual authorization
 
-All tasks below are DRAFT. Their order is a proposed implementation plan, **not** an approval to change code, SDD checkpoints, executor isolation rules or `apatch` behavior. Each task's `Commit message` is the proposed trusted source for that task's future ZIP; it is not a request to commit this draft now.
+Task authorizations are listed individually below. Their order is a proposed implementation plan, **not** an approval to change code, SDD checkpoints, executor isolation rules or `apatch` behavior. Each task's `Commit message` is the proposed trusted source for that task's future ZIP; it is not a request to commit this draft now.
 
 | Task | Type | Area | Run type | Advisory plan | Dependencies | Status |
 | --- | --- | --- | --- | --- | --- | --- |
 | [MVP02-BT-T01](#mvp02-bt-t01) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_01_sdd_metadata_authorization.md) | Approved governance transition | APPROVED |
-| [MVP02-BT-T02](#mvp02-bt-t02) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_02_bounded_context_archive.md) | T01 | DRAFT |
+| [MVP02-BT-T02](#mvp02-bt-t02) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_02_bounded_context_archive.md) | T01 | APPROVED |
 | [MVP02-BT-T03](#mvp02-bt-t03) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_03_codex_profiles_transport.md) | T01; independent executor isolation gate | DRAFT |
 | [MVP02-BT-T04](#mvp02-bt-t04) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_04_candidate_normalization_handoff.md) | T01, T02 | DRAFT |
 | [MVP02-BT-T05](#mvp02-bt-t05) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_05_apatch_diagnostics_recovery.md) | T01, T04 | DRAFT |
@@ -85,7 +85,7 @@ Provide deterministic task metadata and eligibility decisions bound to one verif
 
 ### MVP02-BT-T02
 
-**Task:** Bounded module-map context archive · **type:** `GEN_CODE` · **area:** `CODE` · **rtype:** `DEVELOP` · **Status:** DRAFT.
+**Task:** Bounded module-map context archive · **type:** `GEN_CODE` · **area:** `CODE` · **rtype:** `DEVELOP` · **Status:** APPROVED for implementation; acceptance pending.
 
 **Dependencies:** T01. **Requirements:** `BT-R04`, `BT-R05`. **Oracle:** `BT-A02`. **Feature IDs:** `CONTEXT.RULE_BASED`, `CONTEXT.ON_DEMAND`. **Plan:** [task_impl_plan_02_bounded_context_archive.md](task_impl_plan_02_bounded_context_archive.md).
 
@@ -256,7 +256,7 @@ Produce a fixture-backed acceptance matrix, isolated installed-tool evidence whe
 
 ## Activation and scope exclusions
 
-1. The developer approved this workstream's requirements and authorized only `MVP02-BT-T01` on 2026-11-26. Other tasks, predecessor acceptance decisions and any unattended execution envelope still require separate authorization. Existing `MVP01-T01` selection and all acceptance records are unchanged.
+1. The developer approved this workstream's requirements and authorized `MVP02-BT-T01` on 2026-11-26, then separately directed implementation of `MVP02-BT-T02`. Other tasks, predecessor acceptance decisions and any unattended execution envelope still require separate authorization. Existing `MVP01-T01` selection and all acceptance records are unchanged.
 2. The developer explicitly approved batch-specific per-task verification and corresponding root/spec `AGENTS.md` updates. The existing MVP-01 `DEVELOP` rule remains unchanged; per-task `CHK` for a batch requires an activated workstream and trusted operation authorization. The separate `STATE.json` selection/transition and later acceptance tests are not authorized by the T01 approval.
 3. Before real Codex execution, independently verify the installed CLI, model IDs, prompt/context delivery, credentials and enforceable containment. The Live Pilot refusal-only code and `--sandbox read-only` are insufficient. A missing proof remains `BLOCKED`; fake executors may test non-executing paths.
 4. No background scheduling, cross-project batching, implicit model escalation, direct model API, web UI, automatic remote publication, raw Git fallback, self-approval or test weakening is in scope. Source edits cannot modify the controller's authorization rules, the target's hidden runtime or approval records.

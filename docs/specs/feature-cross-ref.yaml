@@ -21,8 +21,10 @@ features:
       - src/sddorchestrator/mo_context/api.py
       - src/sddorchestrator/mo_context/builder.py
       - src/sddorchestrator/mo_context/exporter.py
+      - src/sddorchestrator/mo_context/archive.py
     test_files:
       - tests/test_context_builder.py
+      - tests/test_batch_context_archive.py
   - feature_id: CONTEXT.ON_DEMAND
     implementation_status: partial
     stages:
@@ -32,8 +34,10 @@ features:
     owners:
       - src/sddorchestrator/mo_context/api.py
       - src/sddorchestrator/mo_context/builder.py
+      - src/sddorchestrator/mo_context/archive.py
     test_files:
       - tests/test_context_builder.py
+      - tests/test_batch_context_archive.py
   - feature_id: EXECUTION.CONTROLLED
     implementation_status: partial
     stages:

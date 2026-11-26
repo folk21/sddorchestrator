@@ -1,0 +1,397 @@
+"""Fixture-only coverage for bounded and reproducible batch context archives."""
+
+from __future__ import annotations
+
+import hashlib
+import io
+import json
+from dataclasses import replace
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from typing import Any
+from unittest import TestCase
+from zipfile import ZipFile
+
+from sddorchestrator.mo_context.api import (
+    BatchContextArchiveRequest,
+    BatchContextExtension,
+    ContextError,
+    ContextLimits,
+)
+from sddorchestrator.mo_context.archive import BatchContextArchiveBuilder
+from sddorchestrator.mo_sdd.api import BatchSelectedTask, GitSnapshot
+
+_HEAD = "a" * 40
+_BRANCH = "feature/context-fixture"
+_SPEC = "docs/specs/active/batch/subspec.md"
+_PLAN = "docs/specs/active/batch/task_impl_plan_02_bounded_context_archive.md"
+_SECTION = (
+    "### MVP02-BT-T02\n"
+    "**Task:** Context archive. **Feature IDs:** `CONTEXT.RULE_BASED`.\n"
+    "#### Required outcome\nThe selected task only.\n"
+)
+_PLAN_TEXT = (
+    "---\ntype: GEN_CODE\ntitle: Context Plan\ndescription: Focused plan.\n"
+    "area: CODE\nrunType: DEVELOP\n---\n# Context Plan\n"
+)
+_MAP = (
+    "## CODE\n"
+    "| Module | Responsibility | Direct dependencies |\n"
+    "| --- | --- | --- |\n"
+    "| `mo_dep` | Public dependency | None |\n"
+    "| `mo_other` | Unrelated module | None |\n"
+    "| `mo_owner` | Owning module | `mo_dep` |\n"
+    "\n## Test support\n"
+)
+
+
+class FakeGit:
+    def __init__(self) -> None:
+        self.snapshot = GitSnapshot(_HEAD, _BRANCH, True)
+        self.drift = False
+        self.calls = 0
+
+    def inspect(self, repository: Path) -> GitSnapshot:
+        self.calls += 1
+        if self.drift and self.calls >= 3:
+            return replace(self.snapshot, head="b" * 40)
+        return self.snapshot
+
+
+def _write(root: Path, path: str, text: str) -> None:
+    destination = root / path
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(text, encoding="utf-8")
+
+
+def _fixture(root: Path) -> BatchSelectedTask:
+    files = {
+        "AGENTS.md": "# Root rules\n",
+        "docs/specs/AGENTS.md": "# Specification rules\n",
+        _SPEC: (
+            "# Batch sub-spec\n## Requirements\nPolicy bound to workstream.\n"
+            + _SECTION
+            + "### MVP02-BT-T03\nUnrelated task.\n"
+            + "## Activation and scope exclusions\nNo automatic Git actions.\n"
+        ),
+        _PLAN: _PLAN_TEXT,
+        "docs/specs/feature-cross-ref.yaml": (
+            "features:\n  - feature_id: CONTEXT.RULE_BASED\n"
+            "    owners:\n      - src/sddorchestrator/mo_owner/api.py\n"
+            "    test_files:\n      - tests/test_owner.py\n"
+        ),
+        "src/sddorchestrator/MODULES.md": _MAP,
+        "src/sddorchestrator/mo_owner/api.py": (
+            "from sddorchestrator.mo_dep.api import public_value\n"
+            "def own_value() -> int:\n    return public_value()\n"
+        ),
+        "src/sddorchestrator/mo_owner/contract.md": "# Owner contract\n",
+        "src/sddorchestrator/mo_owner/internal.py": "LOCAL = 3\n",
+        "src/sddorchestrator/mo_dep/api.py": "def public_value() -> int:\n    return 7\n",
+        "src/sddorchestrator/mo_dep/contract.md": "# Dependency contract\n",
+        "src/sddorchestrator/mo_dep/internal.py": "PRIVATE = 99\n",
+        "src/sddorchestrator/mo_other/api.py": "UNRELATED = True\n",
+        "src/sddorchestrator/mo_other/contract.md": "# Unrelated contract\n",
+        "src/sddorchestrator/mo_other/internal.py": "SECRET = True\n",
+        "tests/test_owner.py": "def test_owner() -> None:\n    assert True\n",
+        "docs/EXTRA.md": "# Independently approved extra read\n",
+        "docs/SECOND.md": "# Second extra read\n",
+    }
+    for name, contents in files.items():
+        _write(root, name, contents)
+    return BatchSelectedTask(
+        task_id="MVP02-BT-T02",
+        workstream_id="batch",
+        source_commit=_HEAD,
+        source_branch=_BRANCH,
+        feature_branch="feature/batch-fixture",
+        commit_message="Build context\n\nBounded batch context.",
+        subspec_path=root / _SPEC,
+        plan_path=root / _PLAN,
+        task_type="GEN_CODE",
+        area="CODE",
+        run_type="DEVELOP",
+        dependencies=("MVP02-BT-T01",),
+        task_section=_SECTION,
+        plan_text=_PLAN_TEXT,
+        checkpoint_writes_authorized=False,
+    )
+
+
+class BatchContextArchiveTests(TestCase):
+    def setUp(self) -> None:
+        self.temporary = TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.root = Path(self.temporary.name) / "checkout"
+        self.root.mkdir()
+        self.task = _fixture(self.root)
+        self.git = FakeGit()
+        self.builder = BatchContextArchiveBuilder(self.git)
+
+    def request(self, **options: Any) -> BatchContextArchiveRequest:
+        return BatchContextArchiveRequest(
+            task=self.task,
+            owning_modules=("src/sddorchestrator/mo_owner",),
+            change_paths=("src/sddorchestrator/mo_owner/api.py",),
+            **options,
+        )
+
+    def test_selected_task_owners_and_public_direct_deps_only(self) -> None:
+        result = self.builder.build(self.root, self.request())
+        by_path = {item.path: item for item in result.context.files}
+        self.assertEqual("direct", result.dependency_mode)
+        self.assertIn("src/sddorchestrator/mo_owner/internal.py", by_path)
+        self.assertIn("src/sddorchestrator/mo_dep/api.py", by_path)
+        self.assertIn("src/sddorchestrator/mo_dep/contract.md", by_path)
+        self.assertIn("tests/test_owner.py", by_path)
+        self.assertIn(_SPEC + "#MVP02-BT-T02", by_path)
+        self.assertIn(_SPEC + "#workstream", by_path)
+        self.assertIn("src/sddorchestrator/MODULES.md", by_path)
+        self.assertNotIn("src/sddorchestrator/mo_dep/internal.py", by_path)
+        self.assertNotIn("src/sddorchestrator/mo_other/api.py", by_path)
+        self.assertNotIn("### MVP02-BT-T03", "\n".join(item.content for item in by_path.values()))
+        self.assertIn("Policy bound to workstream", by_path[_SPEC + "#workstream"].content)
+        self.assertIn("No automatic Git actions", by_path[_SPEC + "#workstream"].content)
+
+    def test_parent_directory_alias_preserves_task_paths(self) -> None:
+        alias = self.root.parent / "alias"
+        alias.symlink_to(self.root.parent, target_is_directory=True)
+        aliased_root = alias / self.root.name
+        aliased_task = replace(
+            self.task,
+            subspec_path=aliased_root / _SPEC,
+            plan_path=aliased_root / _PLAN,
+        )
+        request = replace(self.request(), task=aliased_task)
+        result = self.builder.build(aliased_root, request)
+        self.assertIn(
+            _SPEC + "#MVP02-BT-T02",
+            {item.path for item in result.context.files},
+        )
+        self.assertEqual(_HEAD, result.context.base_commit)
+
+    def test_deterministic_verified_archive_and_manifest(self) -> None:
+        first = self.builder.build(self.root, self.request())
+        second = self.builder.build(self.root, self.request())
+        self.assertEqual(first.zip_bytes, second.zip_bytes)
+        self.assertEqual(first.sha256, hashlib.sha256(first.zip_bytes).hexdigest())
+        with ZipFile(io.BytesIO(first.zip_bytes)) as archive:
+            self.assertIsNone(archive.testzip())
+            manifest_raw = archive.read("manifest.json")
+            self.assertEqual(first.manifest_sha256, hashlib.sha256(manifest_raw).hexdigest())
+            manifest = json.loads(manifest_raw)
+            self.assertEqual(_HEAD, manifest["git_sha"])
+            self.assertEqual("direct", manifest["dependency_mode"])
+            self.assertEqual(first.module_map_sha256, manifest["module_map_sha256"])
+            for item in manifest["files"]:
+                contents = archive.read(item["member"])
+                self.assertEqual(item["sha256"], hashlib.sha256(contents).hexdigest())
+                self.assertEqual(item["size_bytes"], len(contents))
+            self.assertEqual(len(manifest["files"]) + 1, len(archive.namelist()))
+
+    def test_no_map_uses_public_only_bounded_fallback(self) -> None:
+        (self.root / "src/sddorchestrator/MODULES.md").unlink()
+        result = self.builder.build(self.root, self.request())
+        paths = {item.path for item in result.context.files}
+        self.assertEqual("fallback", result.dependency_mode)
+        self.assertIsNone(result.module_map_sha256)
+        self.assertIn("src/sddorchestrator/mo_other/api.py", paths)
+        self.assertIn("src/sddorchestrator/mo_other/contract.md", paths)
+        self.assertNotIn("src/sddorchestrator/mo_other/internal.py", paths)
+        self.assertNotIn("src/sddorchestrator/mo_dep/internal.py", paths)
+        with self.assertRaises(ContextError) as rejected:
+            BatchContextArchiveBuilder(self.git, ContextLimits(max_files=5)).build(
+                self.root, self.request()
+            )
+        self.assertEqual("FILE_COUNT_EXCEEDED", rejected.exception.code)
+
+    def test_map_staleness_and_cycles_are_refused(self) -> None:
+        mapping = self.root / "src/sddorchestrator/MODULES.md"
+        mapping.write_text(
+            _MAP.replace(
+                "| `mo_owner` | Owning module | `mo_dep` |", "| `mo_owner` | Owning module | None |"
+            ),
+            encoding="utf-8",
+        )
+        with self.assertRaises(ContextError) as rejected:
+            self.builder.build(self.root, self.request())
+        self.assertEqual("MODULE_MAP_STALE", rejected.exception.code)
+        mapping.write_text(
+            _MAP.replace(
+                "`mo_dep` | Public dependency | None", "`mo_dep` | Public dependency | `mo_owner`"
+            ),
+            encoding="utf-8",
+        )
+        with self.assertRaises(ContextError) as rejected:
+            self.builder.build(self.root, self.request())
+        self.assertEqual("MODULE_MAP_CYCLE", rejected.exception.code)
+
+    def test_public_import_aliases_and_private_cross_module_imports(self) -> None:
+        owner_api = self.root / "src/sddorchestrator/mo_owner/api.py"
+        owner_api.write_text(
+            "import sddorchestrator.mo_dep.api as other_api\n",
+            encoding="utf-8",
+        )
+        self.assertEqual("direct", self.builder.build(self.root, self.request()).dependency_mode)
+        owner_api.write_text(
+            "from sddorchestrator.mo_dep.internal import PRIVATE\n",
+            encoding="utf-8",
+        )
+        with self.assertRaises(ContextError) as rejected:
+            self.builder.build(self.root, self.request())
+        self.assertEqual("MODULE_PRIVATE_IMPORT", rejected.exception.code)
+
+    def test_allowlisted_context_expansion_does_not_change_write_scope(self) -> None:
+        base = self.builder.build(self.root, self.request())
+        expanded = self.builder.build(
+            self.root,
+            self.request(
+                allowed_extra_paths=("docs/EXTRA.md",),
+                symbol_paths=(("ExtraDocumentation", "docs/EXTRA.md"),),
+                extension=BatchContextExtension(
+                    requested_symbols=("ExtraDocumentation",), reason="Need extra docs"
+                ),
+                extra_round=1,
+                previous=base,
+            ),
+        )
+        self.assertEqual(base.context.change_paths, expanded.context.change_paths)
+        self.assertIn("docs/EXTRA.md", {item.path for item in expanded.context.files})
+        self.assertNotEqual(base.sha256, expanded.sha256)
+        self.assertEqual(1, expanded.extra_round)
+
+    def test_extra_reads_require_allowlist_and_budgets(self) -> None:
+        original = self.builder.build(self.root, self.request())
+        for path in ("../outside", ".env", "docs/EXTRA.md"):
+            with self.subTest(path=path), self.assertRaises(ContextError):
+                self.builder.build(
+                    self.root,
+                    self.request(
+                        allowed_extra_paths=("docs/OTHER.md",),
+                        extension=BatchContextExtension(
+                            requested_paths=(path,), reason="Need context"
+                        ),
+                        extra_round=1,
+                        previous=original,
+                    ),
+                )
+        with self.assertRaises(ContextError) as rejected:
+            BatchContextArchiveBuilder(self.git, max_extra_bytes=3).build(
+                self.root,
+                self.request(
+                    allowed_extra_paths=("docs/EXTRA.md",),
+                    extension=BatchContextExtension(
+                        requested_paths=("docs/EXTRA.md",), reason="Need context"
+                    ),
+                    extra_round=1,
+                    previous=original,
+                ),
+            )
+        self.assertEqual("EXTRA_CONTEXT_BUDGET_EXCEEDED", rejected.exception.code)
+        with self.assertRaises(ContextError) as rejected:
+            self.builder.build(
+                self.root,
+                self.request(
+                    allowed_extra_paths=("docs/EXTRA.md",),
+                    extension=BatchContextExtension(
+                        requested_paths=("docs/EXTRA.md",), reason="Need context"
+                    ),
+                    extra_round=3,
+                ),
+            )
+        self.assertEqual("CONTEXT_ROUND_EXCEEDED", rejected.exception.code)
+
+    def test_stale_source_and_git_drift_are_refused(self) -> None:
+        self.git.snapshot = replace(self.git.snapshot, head="b" * 40)
+        with self.assertRaises(ContextError) as rejected:
+            self.builder.build(self.root, self.request())
+        self.assertEqual("STALE_REVISION", rejected.exception.code)
+        self.git.snapshot = GitSnapshot(_HEAD, _BRANCH, True)
+        self.git.calls = 0
+        self.git.drift = True
+        with self.assertRaises(ContextError) as rejected:
+            self.builder.build(self.root, self.request())
+        self.assertEqual("GIT_DRIFT", rejected.exception.code)
+
+    def test_symlink_and_invalid_owner_are_refused(self) -> None:
+        root = self.root / "src/sddorchestrator"
+        (root / "mo_other/internal.py").unlink()
+        (root / "mo_other/internal.py").symlink_to(root / "mo_dep/api.py")
+        with self.assertRaises(ContextError) as rejected:
+            self.builder.build(self.root, self.request())
+        self.assertEqual("SYMLINK_DENIED", rejected.exception.code)
+        with self.assertRaises(ContextError) as rejected:
+            self.builder.build(
+                self.root,
+                BatchContextArchiveRequest(
+                    task=self.task, owning_modules=("src/sddorchestrator/mo_unknown",)
+                ),
+            )
+        self.assertEqual("OWNER_SCOPE_REQUIRED", rejected.exception.code)
+
+    def test_successive_context_rounds_preserve_prior_reads(self) -> None:
+        base = self.builder.build(self.root, self.request())
+        first = self.builder.build(
+            self.root,
+            self.request(
+                allowed_extra_paths=("docs/EXTRA.md", "docs/SECOND.md"),
+                extension=BatchContextExtension(("docs/EXTRA.md",), reason="First need"),
+                extra_round=1,
+                previous=base,
+            ),
+        )
+        second = self.builder.build(
+            self.root,
+            self.request(
+                allowed_extra_paths=("docs/EXTRA.md", "docs/SECOND.md"),
+                extension=BatchContextExtension(("docs/SECOND.md",), reason="Second need"),
+                extra_round=2,
+                previous=first,
+            ),
+        )
+        self.assertEqual(base.context.change_paths, second.context.change_paths)
+        self.assertTrue(
+            {"docs/EXTRA.md", "docs/SECOND.md"} <= {item.path for item in second.context.files}
+        )
+        with ZipFile(io.BytesIO(second.zip_bytes)) as archive:
+            manifest = json.loads(archive.read("manifest.json"))
+        self.assertEqual(first.manifest_sha256, manifest["parent_manifest_sha256"])
+        (self.root / "docs/EXTRA.md").write_text("# Changed after approval\n", encoding="utf-8")
+        with self.assertRaises(ContextError) as rejected:
+            self.builder.build(
+                self.root,
+                self.request(
+                    allowed_extra_paths=("docs/EXTRA.md", "docs/SECOND.md"),
+                    extension=BatchContextExtension(("docs/SECOND.md",), reason="Second need"),
+                    extra_round=2,
+                    previous=first,
+                ),
+            )
+        self.assertEqual("SOURCE_DRIFT", rejected.exception.code)
+
+    def test_structured_context_request_is_bounded(self) -> None:
+        from sddorchestrator.mo_context.archive import parse_context_extension
+
+        good = parse_context_extension(
+            json.dumps(
+                {
+                    "requested_paths": ["docs/EXTRA.md"],
+                    "requested_symbols": ["ExtraDocumentation"],
+                    "reason": "Need a referenced file",
+                }
+            )
+        )
+        self.assertEqual(("docs/EXTRA.md",), good.requested_paths)
+        for bad in (
+            '{"requested_paths":[],"requested_symbols":[],"reason":"missing"}',
+            '{"requested_paths":["x"],"requested_symbols":[],"reason":"ok","extra":true}',
+            '{"requested_paths":["x"],"requested_paths":[],"requested_symbols":[],"reason":"ok"}',
+            "x" * 4100,
+        ):
+            with self.subTest(bad=bad[:25]), self.assertRaises(ContextError) as rejected:
+                parse_context_extension(bad)
+            self.assertEqual("CONTEXT_REQUEST_INVALID", rejected.exception.code)
+        for non_text in (None, 42):
+            with self.subTest(non_text=non_text), self.assertRaises(ContextError) as rejected:
+                parse_context_extension(non_text)
+            self.assertEqual("CONTEXT_REQUEST_INVALID", rejected.exception.code)

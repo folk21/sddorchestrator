@@ -21,7 +21,7 @@ runType: DEVELOP
 - Build a portable, deterministic archive plus a human-inspectable manifest. Delivery to Codex depends on the independently authorized transport: materialize only inside a verified disposable workspace or use supported bounded structured input, never pass an unrestricted path to the live target checkout.
 - Normalize a structured `NEEDS_CONTEXT` request (`requested_paths`/`symbols`, `reason`), resolve against explicit independent read allowlists with separate round and byte limits, and append verified content to a new versioned manifest. Reject secret names, traversal, changed SHA and requests spanning unapproved owners.
 
-## Verification inventory (to author, not to run in DEVELOP)
+## Verification inventory (run only with authorized batch checks)
 
 | Fixture | Expected result |
 | --- | --- |

@@ -93,9 +93,9 @@ is an unselected **approved design** with ten task sections and matching
 advisory plans. It proposes the `sddo action=impl-tasks` operator flow,
 source-pinned module-map context, trusted Codex profiles, verified handoffs,
 local `apatch` recovery, bounded corrections and private session evidence.
-Only `MVP02-BT-T01` is authorized for implementation. The developer has
-approved per-task verification subject to task-specific operation authorization;
-this does not activate batch execution, authorize T02–T10, change the selected
+Only `MVP02-BT-T01` and, separately, `MVP02-BT-T02` are authorized for
+implementation. Per-task verification requires explicit operation authorization;
+this does not activate batch execution, authorize T03–T10, change the selected
 `STATE.json` checkpoint, enable live Codex, publish remotely or accept a feature.
 Executor Foundation and Live Codex Pilot capability gates remain independent.
 
