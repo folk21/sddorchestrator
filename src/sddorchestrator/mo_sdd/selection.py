@@ -20,12 +20,12 @@ from sddorchestrator.mo_sdd.api import (
     TaskSelectionError,
 )
 
-_STATE_LIMIT = 65536
-_SPEC_LIMIT = 262144
-_PLAN_LIMIT = 131072
+STATE_LIMIT = 65536
+SPEC_LIMIT = 262144
+PLAN_LIMIT = 131072
 _SHA = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})\Z")
 _TASK_ID = re.compile(r"MVP01-T[0-9]{2}\Z")
-_PLAN_NAME = re.compile(r"task_impl_plan_([0-9]{2})_[a-z0-9_]+\.md\Z")
+PLAN_NAME = re.compile(r"task_impl_plan_([0-9]{2})_[a-z0-9_]+\.md\Z")
 _HEADING = re.compile(r"(?m)^### (MVP01-T[0-9]{2})[ \t]*$")
 _TABLE_ROW = re.compile(
     r"^\| \[(MVP01-T[0-9]{2})\]\(#mvp01-t[0-9]{2}\)"
@@ -47,7 +47,7 @@ _ALLOWED_CLASSIFICATIONS = frozenset(
 )
 
 
-def _file(root: Path, name: str, limit: int) -> tuple[Path, str]:
+def read_sdd_file(root: Path, name: str, limit: int) -> tuple[Path, str]:
     """Constrain reads to regular, non-symlink files inside a trusted checkout."""
     relative = Path(name)
     if (
@@ -75,7 +75,7 @@ class _SchemaChecker(Protocol):
     def validate(self, instance: object) -> None: ...
 
 
-def _markdown(text: str, kind: str) -> tuple[dict[str, str], str]:
+def parse_sdd_markdown(text: str, kind: str) -> tuple[dict[str, str], str]:
     """Validate role-specific metadata without inferring task authorization."""
     if not text.startswith("---\n") or "\n---\n" not in text:
         raise TaskSelectionError("DOCUMENT_INVALID")
@@ -245,8 +245,8 @@ class TaskSelector:
         before = self._git.inspect(root)
         if not before.clean:
             raise TaskSelectionError("GIT_DIRTY")
-        _, state_raw = _file(root, "docs/specs/STATE.json", _STATE_LIMIT)
-        _, schema_raw = _file(root, "docs/specs/state.schema.json", _STATE_LIMIT)
+        _, state_raw = read_sdd_file(root, "docs/specs/STATE.json", STATE_LIMIT)
+        _, schema_raw = read_sdd_file(root, "docs/specs/state.schema.json", STATE_LIMIT)
         try:
             state: object = json.loads(state_raw)
             raw_schema: object = json.loads(schema_raw)
@@ -288,21 +288,21 @@ class TaskSelector:
         workstream_id = workstream.get("id")
         if not isinstance(spec_name, str) or not isinstance(workstream_id, str):
             raise TaskSelectionError("WORKSTREAM_INVALID")
-        spec_path, subspec_text = _file(root, spec_name, _SPEC_LIMIT)
-        _, spec_body = _markdown(subspec_text, "Specification")
+        spec_path, subspec_text = read_sdd_file(root, spec_name, SPEC_LIMIT)
+        _, spec_body = parse_sdd_markdown(subspec_text, "Specification")
         if "- **Requirements approval:** APPROVED" not in spec_body:
             raise TaskSelectionError("REQUIREMENTS_UNAPPROVED")
         row = _row(spec_body, selected_id)
         section = _task_section(spec_body, selected_id)
         dependencies, requirements, features = _fields(section, row, selected_id)
         plan_name = row[3]
-        filename = _PLAN_NAME.fullmatch(plan_name)
+        filename = PLAN_NAME.fullmatch(plan_name)
         if filename is None or filename.group(1) != selected_id[-2:]:
             raise TaskSelectionError("PLAN_INVALID")
-        plan_path, plan_text = _file(
-            root, f"{spec_path.parent.relative_to(root)}/{plan_name}", _PLAN_LIMIT
+        plan_path, plan_text = read_sdd_file(
+            root, f"{spec_path.parent.relative_to(root)}/{plan_name}", PLAN_LIMIT
         )
-        plan_metadata, _ = _markdown(plan_text, "task_plan")
+        plan_metadata, _ = parse_sdd_markdown(plan_text, "task_plan")
         if (plan_metadata["type"], plan_metadata["area"], plan_metadata["runType"]) != row[:3]:
             raise TaskSelectionError("PLAN_INVALID")
         referenced = re.findall(r"\(subspec\.md#(mvp01-t[0-9]{2})\)", plan_text)

@@ -31,4 +31,4 @@ runType: DEVELOP
 | `test_batch_authorization_and_sdd_checkpoint_are_independent` | Draft task and unapproved state writes are blocked |
 | Existing `test_sdd_selection.py` | One-task behavior remains unchanged |
 
-**Blocked prerequisite:** Activation and per-task verification semantics require separate approved changes to the root/spec engineering guidance and validators; no code patch may claim these approvals from this plan.
+**Governance boundary:** Developer approval permits read-only T01 metadata selection and a narrowly scoped batch per-task-check policy update. A separately authorized `STATE.json` transition, live Codex execution and T02–T10 implementation are not implied.

@@ -1,16 +1,16 @@
 ---
 type: Specification
-title: MVP-02 — Batch SDD Task Implementation (Draft)
+title: MVP-02 — Batch SDD Task Implementation
 description: Candidate bounded multi-task implementation, model routing, apatch recovery, and durable progress.
 ---
-# MVP-02 — Batch SDD Task Implementation (Draft)
+# MVP-02 — Batch SDD Task Implementation
 
 - **Stage:** `MVP-02`; **workstream:** `batch-task-implementation`.
-- **Status:** DRAFT; not selected in `docs/specs/STATE.json`.
-- **Requirements approval:** NOT GRANTED.
-- **Implementation authorization:** NOT GRANTED.
+- **Status:** APPROVED for staged implementation; not selected in `docs/specs/STATE.json`.
+- **Requirements approval:** APPROVED by developer on 2026-11-26.
+- **Implementation authorization:** GRANTED only for `MVP02-BT-T01`; T02–T10 remain DRAFT.
 - **Acceptance:** PENDING.
-- **Proposed feature branch:** `feature/batch-sdd-task-implementation` (metadata proposal, not permission to create it).
+- **Feature branch:** `feature/batch-sdd-task-implementation` (trusted ZIP target metadata, not permission to create it).
 - **Umbrella:** [Product architecture](../../umbrella_spec_sddorchestrator.md).
 - **Predecessors:** The [MVP-01 task loop](../../active/task-execution-loop/subspec.md), [Executor Foundation](../executor-foundation/subspec.md), and, for any live agent path, [Live Codex Pilot](../codex-live-pilot/subspec.md). Their draft/acceptance gates remain independent.
 
@@ -18,9 +18,9 @@ description: Candidate bounded multi-task implementation, model routing, apatch 
 
 An operator runs `sddo action=impl-tasks iterations=4 retryOnFail=2 executor=codex workModel=luna retryModel=sol` from a target repository. The controller processes at most four distinct, individually preauthorized tasks in dependency order, uses bounded model/context budgets, validates every candidate, coordinates only permitted local external `apatch` operations, and persists evidence for interruption and review. No model may approve work, expand permissions, perform Git operations on the target, or force a retry after uncertain effects.
 
-This is a **candidate workflow**, not an available CLI command. Model names such as `luna` and `sol` are trusted logical profile aliases, not assumed Codex model IDs. The operator's target repository is distinct from the sddorchestrator package executing the flow.
+This is an **approved design target**, not an available CLI command. Only T01 implementation is currently authorized. Model names such as `luna` and `sol` are trusted logical profile aliases, not assumed Codex model IDs. The operator's target repository is distinct from the sddorchestrator package executing the flow.
 
-## Proposed requirements
+## Requirements
 
 - **BT-R01 — Session and authorization:** `action=impl-tasks` has explicit executor, primary/retry profile, `iterations`, `retryOnFail`, context-round, timeout and resource limits. `iterations` caps distinct tasks; `retryOnFail` caps additional corrective attempts per task beyond the initial attempt. No automatic batch task may start without a separately authorized workstream, task scope, dependency policy and operator-approved unattended-operation envelope. The controller refuses unrecognized or conflicting inputs.
 - **BT-R02 — Task order and progress:** Resolve the target repository's selected active sub-spec, each task section and one linked implementation plan, then pick only the earliest eligible not-started or incomplete task in verified dependency order. Reconcile any previously interrupted task before selecting another. An accepted/completed state cannot be inferred from file presence, model claims, ZIP production or commit alone. Respect existing `DEVELOP`/`ACCEPT` classifications.
@@ -30,12 +30,12 @@ This is a **candidate workflow**, not an available CLI command. Model names such
 - **BT-R06 — Executor and profile evidence:** Resolve `executor=codex` and `workModel`/`retryModel` from trusted local configuration with installation, model entitlement, invocation format and mode evidence. A CLI flag, read-only sandbox or model instruction is not evidence of tool-free isolation. Live execution requires independently verified no-tools containment or an independently authorized disposable agent environment with filesystem, process, network and credential limits. When unavailable, return `BLOCKED` before spawning a coding model; never substitute another executor silently.
 - **BT-R07 — Untrusted candidate normalization:** Parse a bounded structured edit, exact diff or archive into a source-pinned `ChangeSet`. Reject stale bases, invalid/ambiguous hunks, unsafe ZIP members, symlinks, unapproved paths, binary/special files, protected metadata and model-authored `apatch` parameters. Re-emit only a verified incremental handoff ZIP with reserved `.apatch/params.json` from trusted workstream/task metadata; the candidate itself never mutates the target checkout.
 - **BT-R08 — External operation authority:** `apatch` remains the sole authority for patch application, branch selection, formatting, checks, commit and any separately approved publication. The first task uses verified `APL` before `BRN` from a clean synchronized base; later tasks and corrections use unique ZIPs on the same unfinished branch without repeating `BRN`. Reconcile fresh `STS` and Git evidence before any side effect. Neither the controller nor executor performs raw Git mutations. Remote push/PR/merge/sync are outside an unattended batch by default.
-- **BT-R09 — Check and retry policy:** The proposed per-task cycle may include canonical `FMT`, `CHK` and `CMT` only after a separate approval explicitly replaces the existing `DEVELOP` test-deferral rule in root/spec `AGENTS.md` and the selected target workstream. Until then, the controller refuses an incompatible automatic check/advance mode. Retry only deterministically classified, fixable model, validation or check failures with a new attempt and, when needed, a new ZIP. Always reconcile a failed or interrupted `apatch` step first. `UNKNOWN` external effects, missing privileges and exhausted budgets stop the session; retries may not replay a confirmed `APL` or weaken a test.
+- **BT-R09 — Check and retry policy:** The developer has approved per-task local `FMT`, `CHK` and `CMT` for the batch workstream subject to explicit task and operation authorization and the new root/spec `AGENTS.md` rules. This does not alter the existing MVP-01 `DEVELOP` test-deferral rule or activate any unselected workstream; until a target workstream is activated, the controller refuses incompatible automatic check/advance modes. Retry only deterministically classified, fixable model, validation or check failures with a new attempt and, when needed, a new ZIP. Always reconcile a failed or interrupted `apatch` step first. `UNKNOWN` external effects, missing privileges and exhausted budgets stop the session; retries may not replay a confirmed `APL` or weaken a test.
 - **BT-R10 — Durable state and operator report:** Store a resumable session cursor, task/attempt IDs, pinned source/context identities, profile evidence, operation intents, confirmed external outcomes and nullable usage in a private bounded `.sddo/` runtime directory (or an explicitly migrated equivalent). The existing SQLite evidence mechanism is the primary operational journal; artifacts contain only bounded, sanitized check results and diagnostics with protected permissions. Print a concise terminal status and report path on failure or exhaustion. Notifications beyond terminal/file output are not required.
 - **BT-R11 — Checkpoint separation:** A successful task's operational cursor advances only after the required installed-tool outcomes have been confirmed. Automated `docs/specs/STATE.json` selection/progress changes are separately gated, deterministic controller-owned transitions through the authorized `apatch` lifecycle, never a direct post-commit dirty-worktree write and never model-authored task acceptance. If that policy or transition is not approved or cannot be committed safely, preserve operational progress in `.sddo/` and block any next task requiring the normative checkpoint. `featureAcceptances` remains developer-controlled.
 - **BT-R12 — Final evidence:** Exercise the deterministic multi-task cycle, context fallback, profile refusal, invalid candidates, failure classification, retry budgets, `STS` reconciliation, restart and checkpoint gates in disposable fixtures. Any approved live canary requires its own isolated environment and explicit budget/authorization. Final acceptance requires full canonical checks on the intended clean feature HEAD and a separate developer decision.
 
-## Candidate acceptance oracles
+## Acceptance oracles
 
 - **BT-A01:** An authorized four-task fixture processes at most four different eligible tasks in dependency order; interrupted/ineligible tasks block advancement, and a second run resumes without duplicate effects.
 - **BT-A02:** A pinned context archive contains precisely the selected task, its plan, owning modules and public direct dependencies; the absent-map fallback is bounded and safe, and context requests cannot widen write rights.
@@ -53,7 +53,7 @@ All tasks below are DRAFT. Their order is a proposed implementation plan, **not*
 
 | Task | Type | Area | Run type | Advisory plan | Dependencies | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| [MVP02-BT-T01](#mvp02-bt-t01) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_01_sdd_metadata_authorization.md) | Approved governance transition | DRAFT |
+| [MVP02-BT-T01](#mvp02-bt-t01) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_01_sdd_metadata_authorization.md) | Approved governance transition | APPROVED |
 | [MVP02-BT-T02](#mvp02-bt-t02) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_02_bounded_context_archive.md) | T01 | DRAFT |
 | [MVP02-BT-T03](#mvp02-bt-t03) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_03_codex_profiles_transport.md) | T01; independent executor isolation gate | DRAFT |
 | [MVP02-BT-T04](#mvp02-bt-t04) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_04_candidate_normalization_handoff.md) | T01, T02 | DRAFT |
@@ -66,7 +66,7 @@ All tasks below are DRAFT. Their order is a proposed implementation plan, **not*
 
 ### MVP02-BT-T01
 
-**Task:** SDD metadata, authorization and task eligibility · **type:** `GEN_CODE` · **area:** `CODE` · **rtype:** `DEVELOP` · **Status:** DRAFT.
+**Task:** SDD metadata, authorization and task eligibility · **type:** `GEN_CODE` · **area:** `CODE` · **rtype:** `DEVELOP` · **Status:** APPROVED for implementation; acceptance pending.
 
 **Dependencies:** Approved governance transition. **Requirements:** `BT-R01`, `BT-R02`, `BT-R03`, `BT-R11`. **Oracle:** `BT-A01`, `BT-A08`. **Feature IDs:** `SDD.TASK_DISCOVERY`, `SDD.SCOPE_PROGRESS`. **Plan:** [task_impl_plan_01_sdd_metadata_authorization.md](task_impl_plan_01_sdd_metadata_authorization.md).
 
@@ -256,8 +256,8 @@ Produce a fixture-backed acceptance matrix, isolated installed-tool evidence whe
 
 ## Activation and scope exclusions
 
-1. The developer must approve this workstream's requirements, its predecessor decisions, task-by-task implementation authority and any permitted unattended batch envelope. Existing `MVP01-T01` selection and all acceptance records remain untouched by this draft.
-2. The current root and `docs/specs/AGENTS.md` require one selected task and defer `DEVELOP` tests; enabling per-task `CHK` and advancement therefore needs an **explicit separate request** to change those protected guides, affected SDD validators, activation policy and acceptance tests. This draft does not itself override those constraints.
+1. The developer approved this workstream's requirements and authorized only `MVP02-BT-T01` on 2026-11-26. Other tasks, predecessor acceptance decisions and any unattended execution envelope still require separate authorization. Existing `MVP01-T01` selection and all acceptance records are unchanged.
+2. The developer explicitly approved batch-specific per-task verification and corresponding root/spec `AGENTS.md` updates. The existing MVP-01 `DEVELOP` rule remains unchanged; per-task `CHK` for a batch requires an activated workstream and trusted operation authorization. The separate `STATE.json` selection/transition and later acceptance tests are not authorized by the T01 approval.
 3. Before real Codex execution, independently verify the installed CLI, model IDs, prompt/context delivery, credentials and enforceable containment. The Live Pilot refusal-only code and `--sandbox read-only` are insufficient. A missing proof remains `BLOCKED`; fake executors may test non-executing paths.
 4. No background scheduling, cross-project batching, implicit model escalation, direct model API, web UI, automatic remote publication, raw Git fallback, self-approval or test weakening is in scope. Source edits cannot modify the controller's authorization rules, the target's hidden runtime or approval records.
 5. This planned sub-spec is not a `STATE.json` selection and is not tracked as implemented by `feature-cross-ref.yaml`; its activation requires a separately authorized stage-aware validator, state-schema and traceability update.

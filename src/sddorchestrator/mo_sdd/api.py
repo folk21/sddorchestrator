@@ -69,3 +69,71 @@ class TaskSourceProtocol(Protocol):
     """Resolve exactly one selected task; failure must not authorize execution."""
 
     def select(self, repository: Path) -> SelectedTask: ...
+
+
+@dataclass(frozen=True)
+class BatchTaskAuthorization:
+    """Trusted, source-pinned operator limits; never inferred from SDD text."""
+
+    workstream_id: str
+    source_commit: str
+    source_branch: str
+    feature_branch: str
+    permitted_task_ids: frozenset[str]
+    allowed_operations: frozenset[str]
+    max_iterations: int
+    max_retries: int
+    policy_version: str
+    requirements_approved: bool
+    implementation_authorized: bool
+    per_task_checks_authorized: bool
+    checkpoint_writes_authorized: bool = False
+
+
+@dataclass(frozen=True)
+class BatchTaskProgress:
+    """Verified operation progress, separate from SDD acceptance state."""
+
+    completed_task_ids: frozenset[str]
+    interrupted_task_id: str | None = None
+
+
+@dataclass(frozen=True)
+class BatchSelectedTask:
+    """Read-only eligible task with normative, trusted handoff metadata."""
+
+    task_id: str
+    workstream_id: str
+    source_commit: str
+    source_branch: str
+    feature_branch: str
+    commit_message: str
+    subspec_path: Path
+    plan_path: Path
+    task_type: str
+    area: str
+    run_type: str
+    dependencies: tuple[str, ...]
+    task_section: str
+    plan_text: str
+    checkpoint_writes_authorized: bool
+
+
+class BatchAuthorizationSourceProtocol(Protocol):
+    """Return independently authenticated operator scope for a pinned checkout."""
+
+    def assess(
+        self, repository: Path, snapshot: GitSnapshot, workstream_id: str
+    ) -> BatchTaskAuthorization | None: ...
+
+
+class BatchProgressSourceProtocol(Protocol):
+    """Return verified durable task progress; model assertions never qualify."""
+
+    def inspect(self, repository: Path, workstream_id: str) -> BatchTaskProgress: ...
+
+
+class BatchTaskSourceProtocol(Protocol):
+    """Select one eligible batch task without mutating source or checkpoints."""
+
+    def select_next(self, repository: Path) -> BatchSelectedTask: ...
