@@ -142,6 +142,10 @@ class TrustedExecutorRegistry:
             return "EXECUTOR_INSTALLATION_CHANGED"
         return None
 
+    def verify_installation(self, observed: ExecutorCapabilities) -> str | None:
+        """Verify pinned Codex identity without granting an execution capability."""
+        return self._identity_refusal(observed)
+
     def select(self, request: ExecutorSelectionRequest) -> ExecutorSelectionResult:
         """Return stable refusal codes; never call an executor's execute method."""
         if request.plugin_id != "codex_cli":

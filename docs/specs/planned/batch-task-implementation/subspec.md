@@ -8,7 +8,7 @@ description: Candidate bounded multi-task implementation, model routing, apatch 
 - **Stage:** `MVP-02`; **workstream:** `batch-task-implementation`.
 - **Status:** APPROVED for staged implementation; not selected in `docs/specs/STATE.json`.
 - **Requirements approval:** APPROVED by developer on 2026-11-26.
-- **Implementation authorization:** GRANTED for `MVP02-BT-T01` and, separately, `MVP02-BT-T02`; T03–T10 remain DRAFT.
+- **Implementation authorization:** GRANTED for `MVP02-BT-T01`, `MVP02-BT-T02`, and `MVP02-BT-T03` offline profile/transport preparation only; T04–T10 remain DRAFT. No live Codex execution authorized.
 - **Acceptance:** PENDING.
 - **Feature branch:** `feature/batch-sdd-task-implementation` (trusted ZIP target metadata, not permission to create it).
 - **Umbrella:** [Product architecture](../../umbrella_spec_sddorchestrator.md).
@@ -18,7 +18,7 @@ description: Candidate bounded multi-task implementation, model routing, apatch 
 
 An operator runs `sddo action=impl-tasks iterations=4 retryOnFail=2 executor=codex workModel=luna retryModel=sol` from a target repository. The controller processes at most four distinct, individually preauthorized tasks in dependency order, uses bounded model/context budgets, validates every candidate, coordinates only permitted local external `apatch` operations, and persists evidence for interruption and review. No model may approve work, expand permissions, perform Git operations on the target, or force a retry after uncertain effects.
 
-This is an **approved design target**, not an available CLI command. Only T01 and T02 implementation are currently authorized. Model names such as `luna` and `sol` are trusted logical profile aliases, not assumed Codex model IDs. The operator's target repository is distinct from the sddorchestrator package executing the flow.
+This is an **approved design target**, not an available CLI command. Only T01, T02, and the refusal-only preparation of T03 are currently authorized. Model names such as `luna` and `sol` are trusted logical profile aliases, not assumed Codex model IDs. The operator's target repository is distinct from the sddorchestrator package executing the flow.
 
 ## Requirements
 
@@ -55,7 +55,7 @@ Task authorizations are listed individually below. Their order is a proposed imp
 | --- | --- | --- | --- | --- | --- | --- |
 | [MVP02-BT-T01](#mvp02-bt-t01) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_01_sdd_metadata_authorization.md) | Approved governance transition | APPROVED |
 | [MVP02-BT-T02](#mvp02-bt-t02) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_02_bounded_context_archive.md) | T01 | APPROVED |
-| [MVP02-BT-T03](#mvp02-bt-t03) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_03_codex_profiles_transport.md) | T01; independent executor isolation gate | DRAFT |
+| [MVP02-BT-T03](#mvp02-bt-t03) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_03_codex_profiles_transport.md) | T01; independent executor isolation gate for live execution | APPROVED |
 | [MVP02-BT-T04](#mvp02-bt-t04) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_04_candidate_normalization_handoff.md) | T01, T02 | DRAFT |
 | [MVP02-BT-T05](#mvp02-bt-t05) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_05_apatch_diagnostics_recovery.md) | T01, T04 | DRAFT |
 | [MVP02-BT-T06](#mvp02-bt-t06) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_06_session_journal.md) | T01 | DRAFT |
@@ -104,7 +104,7 @@ Produce verified portable context input from owning modules and direct public de
 
 ### MVP02-BT-T03
 
-**Task:** Verified Codex transport and model profiles · **type:** `GEN_CODE` · **area:** `CODE` · **rtype:** `DEVELOP` · **Status:** DRAFT.
+**Task:** Verified Codex transport and model profiles · **type:** `GEN_CODE` · **area:** `CODE` · **rtype:** `DEVELOP` · **Status:** APPROVED for offline profile/transport preparation; live execution blocked; acceptance pending.
 
 **Dependencies:** T01 and independent executor isolation gate. **Requirements:** `BT-R01`, `BT-R06`. **Oracle:** `BT-A03`. **Feature IDs:** `EXECUTION.PLUGINS`, `EXECUTION.MODEL_ROUTING`. **Plan:** [task_impl_plan_03_codex_profiles_transport.md](task_impl_plan_03_codex_profiles_transport.md).
 
@@ -119,7 +119,7 @@ coding execution when isolation or entitlement remains unknown.
 
 #### Required outcome
 
-Expose trusted model-profile resolution and a bounded, capability-gated executor path; keep the current refusal behavior unless independent isolation prerequisites are satisfied.
+Expose trusted model-profile resolution and a bounded, typed transport request with an injectable fake-process boundary. The built-in transport remains refusal-only: successful capability probes and profile mapping do not establish independent host isolation, model entitlement, or permission to spawn Codex. A separate approved isolation gate and integration task are required for any live process.
 
 ### MVP02-BT-T04
 
