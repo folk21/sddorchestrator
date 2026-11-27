@@ -69,3 +69,26 @@ class ChangeSetValidatorProtocol(Protocol):
     """Validate a proposed PATCH against pinned context and explicit change scope."""
 
     def validate(self, context: ContextBundle, reply: ModelReply) -> ChangeSet: ...
+
+
+class CandidateKind(str, Enum):
+    """Strictly declared input encoding; no content-type guessing."""
+
+    STRUCTURED = "STRUCTURED"
+    UNIFIED_DIFF = "UNIFIED_DIFF"
+    ZIP = "ZIP"
+
+
+@dataclass(frozen=True)
+class CandidatePayload:
+    """Untrusted source-bound model candidate, never an applied checkout edit."""
+
+    kind: CandidateKind
+    base_commit: str
+    payload: str | bytes
+
+
+class CandidateNormalizerProtocol(Protocol):
+    """Convert bounded candidate formats through the existing ChangeSet validator."""
+
+    def normalize(self, context: ContextBundle, candidate: CandidatePayload) -> ChangeSet: ...

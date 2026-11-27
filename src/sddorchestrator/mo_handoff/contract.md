@@ -17,9 +17,17 @@ checks, Git mutations or publication.
 The ZIP contains complete regular-file additions/modifications under one
 repository root, no deletion placeholders, and one reserved
 `repository/.apatch/params.json`. Schema-v1 metadata binds verified base SHA,
-repository, branch, exact ZIP basename, commit message and tracked `delete_paths`.
+repository, trusted target feature branch, exact ZIP basename, commit message
+and tracked `delete_paths`. The target branch may differ from the observed
+source branch for a first-task `APL,BRN`; observed Git identity is still checked
+against the unchanged context branch.
 Executable file mode is preserved where applicable. `patch_sha256` is never
 embedded; final ZIP SHA-256 is computed after writing and returned separately.
+
+`BatchCandidateHandoff` binds the selected SDD task ID, source identity,
+workstream branch and entire commit message before invoking the existing
+validator and ZIP producer. Untrusted candidate contents cannot supply or
+overwrite reserved `.apatch` metadata.
 
 An optional append-only `created_patches.txt` is emitted only if the existing
 registry and applied-patch journal can be reconciled without gaps. A missing

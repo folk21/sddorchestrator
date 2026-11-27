@@ -75,8 +75,10 @@ features:
       - src/sddorchestrator/mo_changes/validate.py
       - src/sddorchestrator/mo_changes/source.py
       - src/sddorchestrator/mo_changes/apply.py
+      - src/sddorchestrator/mo_changes/normalize.py
     test_files:
       - tests/test_change_validation.py
+      - tests/test_batch_candidate_handoff.py
   - feature_id: CHANGES.ZIP_HANDOFF
     implementation_status: partial
     stages:
@@ -88,8 +90,10 @@ features:
       - src/sddorchestrator/mo_handoff/zip_producer.py
       - src/sddorchestrator/mo_handoff/verify.py
       - src/sddorchestrator/mo_handoff/registry.py
+      - src/sddorchestrator/mo_handoff/batch.py
     test_files:
       - tests/test_zip_handoff.py
+      - tests/test_batch_candidate_handoff.py
   - feature_id: APATCH.LOCAL_WORKFLOW
     implementation_status: partial
     stages:

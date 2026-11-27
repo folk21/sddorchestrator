@@ -126,7 +126,8 @@ def validate_request(request: HandoffRequest, limits: HandoffLimits) -> tuple[Fi
     context = request.context
     if not _REPOSITORY.fullmatch(context.repository.name):
         raise HandoffError("INVALID_REPOSITORY")
-    if not _BRANCH.fullmatch(context.branch) or ".." in context.branch.split("/"):
+    target_branch = request.feature_branch if request.feature_branch is not None else context.branch
+    if not _BRANCH.fullmatch(target_branch) or ".." in target_branch.split("/"):
         raise HandoffError("INVALID_BRANCH")
     if (
         not _SHA.fullmatch(context.base_commit)
@@ -208,7 +209,7 @@ def metadata(request: HandoffRequest) -> dict[str, Any]:
     result: dict[str, Any] = {
         "schema_version": 1,
         "repository": request.context.repository.name,
-        "feature_branch": request.context.branch,
+        "feature_branch": request.feature_branch or request.context.branch,
         "patch_file": request.destination.name,
         "commit_message": request.commit_message,
         "base_commit": request.context.base_commit,
