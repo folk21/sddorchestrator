@@ -95,7 +95,9 @@ def parse_status(output: str, expected_patch: str) -> ApatchStatus:
     )
 
 
-def permitted_continuation(status: ApatchStatus, operation: str, run_type: str) -> bool:
+def permitted_continuation(
+    status: ApatchStatus, operation: str, run_type: str, *, batch_check_authorized: bool = False
+) -> bool:
     """Refuse replay and remote operations even when apatch itself might allow them."""
     if status.conflicts or status.current_branch != status.actual_branch:
         return False
@@ -103,13 +105,18 @@ def permitted_continuation(status: ApatchStatus, operation: str, run_type: str) 
         return status.phase == "patch_applied" and status.patch_applied is True
     if operation == "CHK":
         return (
-            run_type == "ACCEPT"
+            (run_type == "ACCEPT" or (run_type == "DEVELOP" and batch_check_authorized))
             and status.phase == "patch_applied"
             and status.patch_applied is True
         )
     if operation == "CMT":
         return status.patch_applied is True and (
-            (run_type == "DEVELOP" and status.phase == "patch_applied")
+            (
+                run_type == "DEVELOP"
+                and not batch_check_authorized
+                and status.phase == "patch_applied"
+            )
+            or (run_type == "DEVELOP" and batch_check_authorized and status.phase == "verified")
             or (run_type == "ACCEPT" and status.phase == "verified")
         )
     return False

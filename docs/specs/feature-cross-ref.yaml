@@ -104,8 +104,10 @@ features:
       - src/sddorchestrator/mo_apatch/api.py
       - src/sddorchestrator/mo_apatch/client.py
       - src/sddorchestrator/mo_apatch/transport.py
+      - src/sddorchestrator/mo_apatch/batch.py
     test_files:
       - tests/test_apatch_lifecycle.py
+      - tests/test_batch_apatch_recovery.py
   - feature_id: APATCH.RECOVERY
     implementation_status: partial
     stages:
@@ -116,8 +118,10 @@ features:
       - src/sddorchestrator/mo_apatch/api.py
       - src/sddorchestrator/mo_apatch/recovery.py
       - src/sddorchestrator/mo_apatch/client.py
+      - src/sddorchestrator/mo_apatch/batch.py
     test_files:
       - tests/test_apatch_lifecycle.py
+      - tests/test_batch_apatch_recovery.py
   - feature_id: CHECKS.NON_LLM
     implementation_status: planned
     stages:

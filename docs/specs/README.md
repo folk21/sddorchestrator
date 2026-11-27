@@ -94,9 +94,10 @@ advisory plans. It proposes the `sddo action=impl-tasks` operator flow,
 source-pinned module-map context, trusted Codex profiles, verified handoffs,
 local `apatch` recovery, bounded corrections and private session evidence.
 `MVP02-BT-T01`, `MVP02-BT-T02`, and the offline-only portion of
-`MVP02-BT-T03` and `MVP02-BT-T04` candidate/handoff preparation are authorized
+`MVP02-BT-T03`, `MVP02-BT-T04` candidate/handoff preparation and
+`MVP02-BT-T05` recovery planning/diagnostics are authorized
 for implementation. Per-task verification requires explicit operation
-authorization; this does not activate batch execution, authorize T05–T10, change the selected
+authorization; this does not activate batch execution, authorize T06–T10, change the selected
 `STATE.json` checkpoint, enable live Codex, publish remotely or accept a feature.
 Executor Foundation and Live Codex Pilot capability gates remain independent.
 

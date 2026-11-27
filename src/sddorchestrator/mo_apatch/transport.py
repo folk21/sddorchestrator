@@ -44,7 +44,11 @@ class LocalGitStateReader:
             dirty = read("status", "--porcelain=v1", "--untracked-files=all")
         except (OSError, UnicodeError) as exc:
             raise ApatchError("GIT_UNAVAILABLE") from exc
-        if top != resolved or _SHA.fullmatch(head) is None or not valid_branch(branch):
+        if (
+            top != resolved
+            or _SHA.fullmatch(head) is None
+            or (not valid_branch(branch) and branch not in {"main", "master"})
+        ):
             raise ApatchError("GIT_IDENTITY_INVALID")
         return GitState(head=head, branch=branch, clean=not dirty)
 
