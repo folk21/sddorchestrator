@@ -47,3 +47,58 @@ path aliases may resolve canonically, but output-target changes or symlinks
 are rejected. Independent ChangeSet and ZIP checks, plus post-handoff Git
 identity checks, remain mandatory; uncertain effects return `UNKNOWN`.
 The reviewer does not launch Codex, execute `apatch` or grant acceptance.
+
+## Offline batch coordination
+
+`BatchCoordinatorProtocol` accepts one independently authorized target and an
+immutable session envelope. All collaborators are trusted composition inputs;
+there is no built-in live worker, initial-branch execution adapter or public
+batch CLI. The worker must independently enforce isolation and its profile's
+resource limits; profile resolution and an offline fixture do not prove them.
+
+A session uses one exclusive, owner-private lock path per target, the same
+SQLite journal for task attempts and operation intents, and unique external ZIP
+destinations. It selects one eligible CODE/DEVELOP task at a time through the
+batch selector and independently checks the current Git identity and operation
+authorization. The authorized scope and profile policy are pinned to the session;
+new revisions require fresh authorization. The work and retry aliases must
+resolve to the same execution mode. A model call receives one validated context
+archive and only bounded controller-classified diagnostic codes. This boundary
+uses the structured PATCH reply format; the independent candidate normalizer
+retains its other explicitly declared formats. The coordinator never widens
+write scope, edits tests directly or changes executor/mode.
+
+`iterations` counts distinct committed task outcomes, not attempts. Each task
+has one work-profile attempt and at most `retry_on_fail` additional attempts.
+Only known fixable transport-decoding, candidate-validation and independently
+classified check failures may use the retry profile. Additional-context rounds
+use their own per-attempt limit, keep the same profile and write scope, and are
+also covered by the durable session model-call budget. A reserved call slot
+counts even if interruption leaves actual dispatch uncertain. The session time
+budget is enforced at stage boundaries; an in-flight local operation remains
+subject to the adapter's independently bounded timeout. Unknown usage is not
+zero. Failure diagnostics use the existing private artifact writer.
+
+The local workflow adapter must use fresh recovery-planning evidence and
+preflight its required configured stages before starting `APL`. It must
+independently revalidate the exact ZIP, authorization, Git identity, STS and current
+changed paths against the approved write scope before each side effect. Only `APL`, initial `BRN`, optional `FMT`, `CHK` and
+`CMT` may be invoked, in that order; no remote operations or direct Git mutation.
+The coordinator persists each intent before calling the adapter and checks
+observed stage identity and Git state before recording confirmation. It advances
+the operational cursor only after confirmed `CHK`, `CMT` and a clean resulting
+feature HEAD. It does not advance `STATE.json`; the next task must independently
+pass the selector's checkpoint and dependency gates.
+
+A confirmed fixable check failure may wait for separately authorized external
+recovery. Until the adapter verifies restoration of the original clean pinned
+baseline, predecessor status and compatible patch registry, the report is `BLOCKED` with a still-running
+journal session; the failed attempt and diagnostics are durable. A correction
+requires a new ZIP and fresh context, never replay of the failed ZIP. The
+coordinator performs no rollback or dirty-worktree context construction. No
+concrete recovery adapter for this restoration is provided by the offline
+foundation. A restart at a fully journaled boundary rechecks the predecessor;
+a partially recorded attempt stops as `UNKNOWN` after read-only inspection,
+without inventing missing confirmation or repeating an effect. Terminal sessions
+are read-only. Normative acceptance and final clean-HEAD verification remain
+separate developer decisions.
