@@ -178,3 +178,116 @@ class StoreLocation:
     """Explicit operator-selected SQLite path, not a target Git checkpoint."""
 
     database: Path
+
+
+@dataclass(frozen=True)
+class BatchSessionRecord:
+    """Operational batch cursor; never an SDD acceptance or approval record."""
+
+    session_id: str
+    project_id: str
+    workstream_id: str
+    source_commit: str
+    feature_branch: str
+    config_sha256: str
+    max_tasks: int
+    max_retries: int
+    started_at: str
+    cursor: int = 0
+    status: str = "RUNNING"
+    finished_at: str | None = None
+    last_confirmed_commit: str | None = None
+    last_status_sha256: str | None = None
+
+
+@dataclass(frozen=True)
+class BatchTaskAttempt:
+    """Pinned attempt identity, with independently observed external evidence."""
+
+    session_id: str
+    task_index: int
+    attempt: int
+    run_id: str
+    task_id: str
+    plan_revision: str
+    source_commit: str
+    context_sha256: str
+    profile_sha256: str | None
+    started_at: str
+    status: str = "RUNNING"
+    finished_at: str | None = None
+    error_code: str | None = None
+    resulting_commit: str | None = None
+    status_sha256: str | None = None
+
+
+@dataclass(frozen=True)
+class BatchDiagnosticRecord:
+    """Reference to a separately verified, private diagnostic artifact."""
+
+    session_id: str
+    task_index: int
+    attempt: int
+    run_id: str
+    kind: str
+    error_code: str
+    artifact_id: str
+    recorded_at: str
+
+
+@dataclass(frozen=True)
+class BatchDiagnosticSummary:
+    """Allowlisted diagnostic fields; raw command output is never accepted."""
+
+    kind: str
+    error_code: str
+    operation: str
+    outcome: str
+    recorded_at: str
+    stdout_sha256: str | None = None
+    stderr_sha256: str | None = None
+    status_sha256: str | None = None
+
+
+class BatchSessionStoreProtocol(Protocol):
+    """Persistent session and attempt bookkeeping, independent of Git authority."""
+
+    def start_batch_session(self, record: BatchSessionRecord) -> None: ...
+
+    def get_batch_session(self, session_id: str) -> BatchSessionRecord | None: ...
+
+    def begin_batch_attempt(self, record: BatchTaskAttempt) -> None: ...
+
+    def get_batch_attempt(
+        self, session_id: str, task_index: int, attempt: int
+    ) -> BatchTaskAttempt | None: ...
+
+    def finish_batch_attempt(
+        self,
+        session_id: str,
+        task_index: int,
+        attempt: int,
+        status: str,
+        finished_at: str,
+        *,
+        error_code: str | None = None,
+        resulting_commit: str | None = None,
+        status_sha256: str | None = None,
+    ) -> None: ...
+
+    def close_batch_session(self, session_id: str, status: str, finished_at: str) -> None: ...
+
+    def attach_batch_diagnostic(self, record: BatchDiagnosticRecord) -> None: ...
+
+    def list_batch_attempts(self, session_id: str) -> tuple[BatchTaskAttempt, ...]: ...
+
+    def list_batch_diagnostics(self, session_id: str) -> tuple[BatchDiagnosticRecord, ...]: ...
+
+
+@dataclass(frozen=True)
+class BatchRuntimePaths:
+    """Private ignored runtime directories; no checkout or Git mutation authority."""
+
+    directory: Path
+    database: Path
+    artifacts: Path

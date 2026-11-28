@@ -12,7 +12,15 @@ SCOPE = ROOT / "docs/specs/active/task-execution-loop"
 PLAN_ROOTS = {ROOT / "docs/specs/active", ROOT / "docs/specs/planned"}
 FIELDS = {"type", "title", "description"}
 PLAN_FIELDS = FIELDS | {"area", "runType"}
-IGNORED_DIRECTORIES = {".apatch", ".git", ".venv", "build", "dist", ".sddorchestrator-runtime"}
+IGNORED_DIRECTORIES = {
+    ".apatch",
+    ".git",
+    ".venv",
+    "build",
+    "dist",
+    ".sddorchestrator-runtime",
+    ".sddo",
+}
 
 
 def source_markdown_paths(root: Path) -> list[Path]:
@@ -54,7 +62,8 @@ class DocumentFrontmatterTests(TestCase):
             source = root / "docs/specs/active/task-execution-loop/task_impl_plan_04.md"
             backup = root / ".apatch/backups/overlap-fixture/docs/specs/task_impl_plan_04.md"
             runtime = root / ".sddorchestrator-runtime/task.md"
-            for path in (source, backup, runtime):
+            batch_runtime = root / ".sddo/task.md"
+            for path in (source, backup, runtime, batch_runtime):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text("fixture", encoding="utf-8")
             self.assertEqual([source], source_markdown_paths(root))
