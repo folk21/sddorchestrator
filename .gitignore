@@ -23,6 +23,7 @@ htmlcov/
 *.log
 .apatch/
 .sddorchestrator-runtime/
+.sddo/
 
 # Editors and operating systems
 .idea/

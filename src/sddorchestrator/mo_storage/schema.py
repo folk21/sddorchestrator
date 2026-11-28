@@ -1,6 +1,6 @@
 """Versioned SQLite schema; runtime state is never written into repository sources."""
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 SCHEMA = """
 CREATE TABLE run (
@@ -85,5 +85,59 @@ CREATE TABLE artifact (
     size_bytes INTEGER NOT NULL,
     created_at TEXT NOT NULL,
     expires_at TEXT NOT NULL
+);
+"""
+
+
+BATCH_SCHEMA = """
+CREATE TABLE batch_session (
+    session_id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL,
+    workstream_id TEXT NOT NULL,
+    source_commit TEXT NOT NULL,
+    feature_branch TEXT NOT NULL,
+    config_sha256 TEXT NOT NULL,
+    max_tasks INTEGER NOT NULL CHECK(max_tasks BETWEEN 1 AND 64),
+    max_retries INTEGER NOT NULL CHECK(max_retries BETWEEN 0 AND 8),
+    started_at TEXT NOT NULL,
+    cursor INTEGER NOT NULL DEFAULT 0 CHECK(cursor >= 0),
+    status TEXT NOT NULL CHECK(status IN ('RUNNING', 'LIMIT_REACHED', 'BLOCKED', 'FAILED', 'INTERRUPTED', 'UNKNOWN')),
+    finished_at TEXT,
+    last_confirmed_commit TEXT,
+    last_status_sha256 TEXT
+);
+CREATE TABLE batch_task_attempt (
+    session_id TEXT NOT NULL REFERENCES batch_session(session_id),
+    task_index INTEGER NOT NULL CHECK(task_index > 0),
+    attempt INTEGER NOT NULL CHECK(attempt > 0),
+    run_id TEXT NOT NULL,
+    task_id TEXT NOT NULL,
+    plan_revision TEXT NOT NULL,
+    source_commit TEXT NOT NULL,
+    context_sha256 TEXT NOT NULL,
+    profile_sha256 TEXT,
+    started_at TEXT NOT NULL,
+    status TEXT NOT NULL CHECK(status IN
+        ('RUNNING', 'COMMITTED', 'CHECK_FAILED', 'FAILED', 'BLOCKED', 'UNKNOWN')),
+    finished_at TEXT,
+    error_code TEXT,
+    resulting_commit TEXT,
+    status_sha256 TEXT,
+    PRIMARY KEY (session_id, task_index, attempt),
+    UNIQUE (run_id, attempt),
+    FOREIGN KEY (run_id, attempt) REFERENCES attempt(run_id, sequence)
+);
+CREATE TABLE batch_diagnostic (
+    session_id TEXT NOT NULL,
+    task_index INTEGER NOT NULL,
+    attempt INTEGER NOT NULL,
+    run_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    error_code TEXT NOT NULL,
+    artifact_id TEXT NOT NULL UNIQUE REFERENCES artifact(artifact_id),
+    recorded_at TEXT NOT NULL,
+    PRIMARY KEY (session_id, task_index, attempt, kind),
+    FOREIGN KEY (session_id, task_index, attempt)
+        REFERENCES batch_task_attempt(session_id, task_index, attempt)
 );
 """

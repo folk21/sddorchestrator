@@ -4,8 +4,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
-from sddorchestrator.mo_changes.api import ChangeSet
+from sddorchestrator.mo_changes.api import CandidatePayload, ChangeSet
 from sddorchestrator.mo_context.api import ContextBundle
+from sddorchestrator.mo_sdd.api import BatchSelectedTask
 
 
 class HandoffError(ValueError):
@@ -34,6 +35,7 @@ class HandoffRequest:
     changes: ChangeSet
     destination: Path
     commit_message: str
+    feature_branch: str | None = None
 
 
 @dataclass(frozen=True)
@@ -54,3 +56,19 @@ class HandoffProducerProtocol(Protocol):
     """Produce one exclusively published ZIP without touching Git or source files."""
 
     def produce(self, request: HandoffRequest) -> HandoffResult: ...
+
+
+@dataclass(frozen=True)
+class BatchHandoffRequest:
+    """Trusted selected task, untrusted candidate, and external ZIP destination."""
+
+    context: ContextBundle
+    task: BatchSelectedTask
+    candidate: CandidatePayload
+    destination: Path
+
+
+class BatchHandoffProducerProtocol(Protocol):
+    """Validate one candidate and publish a verified, non-applied handoff ZIP."""
+
+    def produce(self, request: BatchHandoffRequest) -> HandoffResult: ...

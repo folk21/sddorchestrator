@@ -36,3 +36,20 @@ the change history. Private full diagnostics belong in `mo_artifacts`.
 
 Database failures propagate; SQLite does not lock the checkout across external
 calls or make separate artifact writes atomic with database commits.
+
+## Batch sessions
+
+The schema-v2 extension retains and migrates schema-v1 task evidence without
+resetting existing runs. Batch session records pin workstream, Git source,
+feature branch and configuration digest; attempt records pin task order, context
+and profile evidence. The operational cursor advances transactionally only
+after a recorded completed attempt and confirmed local `CHK`/`CMT` evidence.
+Unresolved external intents and mismatched source identity block further
+progress. These records never update `STATE.json` or establish SDD acceptance;
+actual Git and `apatch STS` observations remain the caller's responsibility.
+
+`batch_runtime_paths` selects ignored `.sddo/` state and refuses symlinks,
+nonprivate directories and concurrent legacy `.sddorchestrator-runtime/` state
+until explicitly migrated. `BatchDiagnosticWriter` writes allowlisted status
+codes and output digests through the injected private artifact store, without
+raw logs. Interrupted artifact/database writes may leave private orphan files.

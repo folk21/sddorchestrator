@@ -92,6 +92,7 @@ class LocalWorkflowRequest:
     previous_patch: str | None = None
     run_type: str = "DEVELOP"
     authorize_local_operations: bool = False
+    authorize_batch_checks: bool = False
 
 
 class CommandTransportProtocol(Protocol):
@@ -120,3 +121,51 @@ class ApatchClientProtocol(Protocol):
     def apply_followup(self, request: LocalWorkflowRequest) -> StepResult: ...
 
     def continue_local(self, request: LocalWorkflowRequest, operation: str) -> StepResult: ...
+
+
+@dataclass(frozen=True)
+class BatchApatchPlanEvidence:
+    """Trusted, freshly reconciled local facts for advisory batch planning."""
+
+    handoff: HandoffResult
+    git: GitState
+    status: ApatchStatus | None = None
+    predecessor: ApatchStatus | None = None
+    last_confirmed_operation: str | None = None
+    unknown_external_effect: bool = False
+    failed_check: bool = False
+    synchronized_base_verified: bool = False
+    format_configured: bool = True
+    installed_contract_verified: bool = False
+    authorized_operations: frozenset[str] = frozenset()
+
+
+@dataclass(frozen=True)
+class BatchApatchPlan:
+    """A permitted local stage sequence, never authority to execute it."""
+
+    operations: tuple[str, ...]
+    followup: bool
+    status: str
+    reason: str | None = None
+
+
+@dataclass(frozen=True)
+class BatchApatchDiagnostics:
+    """Allowlisted error identifiers and hashes, without raw command output."""
+
+    outcome: str
+    code: str
+    issue_codes: tuple[str, ...]
+    stdout_sha256: str
+    stderr_sha256: str
+    status_sha256: str | None
+    can_request_correction: bool
+
+
+class BatchApatchIntentJournalProtocol(Protocol):
+    """Persist intent before an operation and its observed result afterwards."""
+
+    def begin(self, patch_name: str, operation: str) -> None: ...
+
+    def finish(self, patch_name: str, operation: str, result: StepResult | None) -> None: ...

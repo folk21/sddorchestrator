@@ -338,6 +338,93 @@ def validate_planned_pilot() -> tuple[int, int]:
     return len(sections), len(plans)
 
 
+def validate_planned_batch() -> tuple[int, int]:
+    """Validate individually approved batch tasks without selecting the workstream."""
+    batch = SPEC / "planned/batch-task-implementation"
+    metadata, body = document(batch / "subspec.md")
+    if (
+        metadata["type"] != "Specification"
+        or "- **Status:** APPROVED" not in body
+        or "- **Requirements approval:** APPROVED" not in body
+        or "- **Acceptance:** PENDING" not in body
+        or "batch-task-implementation" in (SPEC / "STATE.json").read_text(encoding="utf-8")
+    ):
+        raise ValueError("Batch requirements must be approved without selecting the workstream")
+    branches = re.findall(r"(?m)^- \*\*Feature branch:\*\* `([^`]+)`", body)
+    if (
+        len(branches) != 1
+        or not re.fullmatch(r"feature/[A-Za-z0-9][A-Za-z0-9._/-]*", branches[0])
+    ):
+        raise ValueError("Batch normative feature branch missing or invalid")
+    row = re.compile(
+        r"(?m)^\| \[(MVP02-BT-T[0-9]{2})\]\(#mvp02-bt-t[0-9]{2}\)"
+        r" \| `(GEN_CODE|UPD_DOCS|GEN_TESTS)` \| `(CODE|DOCS|E2E_TESTS)`"
+        r" \| `(DEVELOP|ACCEPT)` \| \[Plan\]\((task_impl_plan_[0-9]{2}_[a-z0-9_]+\.md)\)"
+        r" \| ([^|]+) \| (APPROVED|DRAFT) \|$"
+    )
+    rows = row.findall(body)
+    sections = re.findall(
+        r"(?ms)^### (MVP02-BT-T[0-9]{2})[ \t]*\n(.*?)(?=^### |^## |\Z)",
+        body,
+    )
+    ids = [f"MVP02-BT-T{i:02d}" for i in range(1, 11)]
+    plans = sorted(batch.glob("task_impl_plan_*.md"))
+    if (
+        [item[0] for item in rows] != ids
+        or [item[0] for item in sections] != ids
+        or len(plans) != len(ids)
+        or any(batch.glob("task_[0-9][0-9]_*.md"))
+    ):
+        raise ValueError("Batch task table, sections and advisory plans differ")
+    decisions = re.findall(r"(?m)^- \*\*Implementation authorization:\*\* ([^\n]+)", body)
+    authorized = (
+        re.findall(r"`(MVP02-BT-T[0-9]{2})`", decisions[0].split(";", 1)[0])
+        if len(decisions) == 1 and decisions[0].startswith("GRANTED")
+        else []
+    )
+    if (
+        not authorized
+        or len(authorized) != len(set(authorized))
+        or authorized[0] != "MVP02-BT-T01"
+        or set(authorized) != {entry[0] for entry in rows if entry[-1] == "APPROVED"}
+    ):
+        raise ValueError("Batch authorization metadata does not match the task table")
+    for i, (entry, (section_id, section), plan) in enumerate(zip(rows, sections, plans, strict=True)):
+        task_id, task_type, area, run_type, plan_name, _dependency, status = entry
+        expected_status = "APPROVED" if task_id in authorized else "DRAFT"
+        expected_type = "GEN_CODE" if i < 8 else "UPD_DOCS" if i == 8 else "GEN_TESTS"
+        if (
+            section_id != task_id
+            or task_type != expected_type
+            or status != expected_status
+            or plan_name != plan.name
+            or (task_type, area, run_type) not in ALLOWED
+            or f"**Status:** {expected_status}" not in section
+            or f"**type:** `{task_type}`" not in section
+            or f"**area:** `{area}`" not in section
+            or f"**rtype:** `{run_type}`" not in section
+            or section.count(f"({plan_name})") != 1
+        ):
+            raise ValueError(f"Batch task classification or authorization invalid: {task_id}")
+        messages = re.findall(
+            r"(?ms)^\*\*Commit message:\*\*\n+```text\n(.*?)\n```[ \t]*$",
+            section,
+        )
+        if (
+            len(messages) != 1
+            or "\n\n" not in messages[0]
+            or not messages[0].split("\n\n", 1)[1].strip()
+        ):
+            raise ValueError(f"Batch task missing full commit message: {task_id}")
+        plan_meta, plan_body = document(plan)
+        if (
+            (plan_meta["type"], plan_meta["area"], plan_meta["runType"])
+            != (task_type, area, run_type)
+            or f"(subspec.md#{task_id.lower()})" not in plan_body
+        ):
+            raise ValueError(f"Batch plan mismatch: {plan_name}")
+    return len(rows), len(plans)
+
 def main() -> int:
     try:
         for path in ROOT.rglob("*.md"):
@@ -357,13 +444,15 @@ def main() -> int:
         task_count, plan_count = validate_task_links(body)
         draft_count, draft_plans = validate_planned_executor()
         pilot_count, pilot_plans = validate_planned_pilot()
+        batch_count, batch_plans = validate_planned_batch()
         umbrella_meta, _ = document(SPEC / "umbrella_spec_sddorchestrator.md")
         if umbrella_meta["type"] != "Specification":
             raise ValueError("Invalid umbrella specification document type")
         print(
             f"Markdown metadata: PASS; active tasks: {task_count}; advisory plans: {plan_count}; "
             f"draft tasks: {draft_count}; draft plans: {draft_plans}; "
-            f"pilot draft tasks: {pilot_count}; pilot draft plans: {pilot_plans}"
+            f"pilot draft tasks: {pilot_count}; pilot draft plans: {pilot_plans}; "
+            f"batch tasks: {batch_count}; batch plans: {batch_plans}"
         )
         return 0
     except (ValueError, KeyError, TypeError, OSError, yaml.YAMLError) as exc:

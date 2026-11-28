@@ -5,7 +5,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Protocol
 
-from sddorchestrator.mo_context.api import ContextBundle
+from sddorchestrator.mo_context.api import BatchContextArchive, ContextBundle
 from sddorchestrator.mo_sdd.api import SelectedTask, TaskAuthorization
 
 
@@ -351,3 +351,59 @@ class PilotEventTransportProtocol(Protocol):
     """Conservative pilot entry point, distinct from a live executor plugin."""
 
     def execute(self, request: PilotTransportRequest) -> PilotTransportObservation: ...
+
+
+class BatchCodexProfileError(ValueError):
+    """Sanitized failure when a batch Codex profile cannot be independently resolved."""
+
+    def __init__(self, code: str) -> None:
+        self.code = code
+        super().__init__(code)
+
+
+@dataclass(frozen=True)
+class BatchCodexProfile:
+    """Trusted alias mapping and finite attempt budgets; not a model permission."""
+
+    alias: str
+    model_id: str
+    mode: ExecutionMode
+    output_protocol: str
+    timeout_seconds: int
+    max_output_bytes: int
+    max_input_tokens: int
+    max_output_tokens: int
+
+
+@dataclass(frozen=True)
+class BatchCodexProfilePolicy:
+    """Host-provided and installation-bound profiles, never sourced from an agent."""
+
+    schema_version: int
+    executable_version: str
+    installation_fingerprint: str
+    profiles: tuple[BatchCodexProfile, ...]
+
+
+@dataclass(frozen=True)
+class BatchCodexResolvedProfiles:
+    """Verified observed capabilities for two aliases, not authorization to launch."""
+
+    work: BatchCodexProfile
+    retry: BatchCodexProfile
+    identity: ExecutorIdentity
+
+
+@dataclass(frozen=True)
+class BatchCodexTransportRequest:
+    """A pinned immutable archive and checked profile for an isolated transport."""
+
+    archive: "BatchContextArchive"
+    profile: BatchCodexProfile
+    role: str
+
+
+class BatchCodexTransportProtocol(Protocol):
+    """Injectable transport seam; the built-in implementation never launches Codex."""
+
+    def execute(self, request: BatchCodexTransportRequest) -> ModelResult: ...

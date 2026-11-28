@@ -212,7 +212,7 @@ class ChangeSetZipProducer:
                 ),
                 delete_paths=request.changes.delete_paths,
                 base_commit=request.context.base_commit,
-                feature_branch=request.context.branch,
+                feature_branch=request.feature_branch or request.context.branch,
                 includes_registry=registry.embedded is not None,
             )
         finally:

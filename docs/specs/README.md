@@ -86,6 +86,22 @@ Executor Foundation predecessor, verified branch/SDD transition, approval of
 workspace containment and explicit live-execution authorization. A successful
 manual Codex smoke test or final Python checks do not satisfy those gates.
 
+## Approved batch SDD task implementation (not selected)
+
+[**MVP-02 — Batch SDD Task Implementation**](planned/batch-task-implementation/subspec.md)
+is an unselected **approved design** with ten task sections and matching
+advisory plans. It proposes the `sddo action=impl-tasks` operator flow,
+source-pinned module-map context, trusted Codex profiles, verified handoffs,
+local `apatch` recovery, bounded corrections and private session evidence.
+`MVP02-BT-T01`, `MVP02-BT-T02`, and the offline-only portion of
+`MVP02-BT-T03`, `MVP02-BT-T04` candidate/handoff preparation and
+`MVP02-BT-T05` recovery planning/diagnostics and
+`MVP02-BT-T06` private journal preparation are authorized
+for implementation. Per-task verification requires explicit operation
+authorization; this does not activate batch execution, authorize T07–T10, change the selected
+`STATE.json` checkpoint, enable live Codex, publish remotely or accept a feature.
+Executor Foundation and Live Codex Pilot capability gates remain independent.
+
 ## History and archive
 
 [`archive/engineering-history.md`](archive/engineering-history.md) records durable design decisions and the historical MVP-01 implementation/T11 verification snapshots. It is not a current acceptance report or part of routine worker context; Git and the installed check tools own exact revisions and check results. No superseded draft snapshot is created by default. After explicit developer acceptance, retired workstream documentation may move together under `archive/workstreams/<scope-name>/`; the task/plan pairs remain flat.

@@ -32,6 +32,13 @@ case-colliding paths, unsafe metadata/secrets, symlinks, untracked overwrites,
 unexpected fields or Git drift reject the entire proposal with a stable code.
 
 Default bounds are 32 changes, 128 KiB payload, 128 KiB per file and 512 KiB
-combined final bytes. Validation is a read-only candidate check, not a lock or
+combined final bytes. `BatchCandidateNormalizer` additionally accepts declared
+structured JSON, strict unified diffs and bounded regular-file ZIP archives. Diffs must use exact
+`a/`/`b/` paths and matching hunk offsets; extended Git headers are rejected.
+Candidate ZIPs contain only complete final UTF-8 file bytes (no deletions or
+metadata). All formats pass through the same ChangeSet validator with unchanged
+read/write boundaries and Git identity checks. Unsupported layouts fail closed.
+
+Validation is a read-only candidate check, not a lock or
 permission to apply, commit, publish or accept changes. Later handoff and
 external operations must independently recheck source identity.

@@ -232,10 +232,19 @@ class LocalApatchClient:
         if request.handoff.destination.name in self._unresolved:
             raise ApatchError("UNRESOLVED_EXTERNAL_EFFECT")
         current = self.inspect(request.repository, request.handoff.destination.name)
-        if not permitted_continuation(current, operation, request.run_type):
+        if not permitted_continuation(
+            current,
+            operation,
+            request.run_type,
+            batch_check_authorized=request.authorize_batch_checks,
+        ):
             raise ApatchError("RECOVERY_REQUIRES_REVIEW")
         args = [f"op={operation}", "skipApproves=true"]
-        if operation == "CMT" and request.run_type == "DEVELOP":
+        if (
+            operation == "CMT"
+            and request.run_type == "DEVELOP"
+            and not request.authorize_batch_checks
+        ):
             args.append("disabledWithoutChk=MRG")
         cmd = self.transport.run(
             request.repository,
