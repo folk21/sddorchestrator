@@ -52,9 +52,13 @@ The reviewer does not launch Codex, execute `apatch` or grant acceptance.
 
 `BatchCoordinatorProtocol` accepts one independently authorized target and an
 immutable session envelope. All collaborators are trusted composition inputs;
-there is no built-in live worker, initial-branch execution adapter or public
-batch CLI. The worker must independently enforce isolation and its profile's
-resource limits; profile resolution and an offline fixture do not prove them.
+there is no built-in live worker or initial-branch execution adapter. The public
+batch CLI exposes read-only preview and status; its default run path refuses
+with `BATCH_LIVE_EXECUTION_UNAVAILABLE`. An independently authorized host may
+compose the coordinator with trusted adapters; CLI arguments do not grant
+execution authority. The worker must independently enforce isolation and its
+profile's resource limits; profile resolution and an offline fixture do not
+prove them.
 
 A session uses one exclusive, owner-private lock path per target, the same
 SQLite journal for task attempts and operation intents, and unique external ZIP
