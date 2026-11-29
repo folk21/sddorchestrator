@@ -2,11 +2,14 @@
 
 import argparse
 import json
+import sys
 from collections.abc import Callable, Sequence
 from dataclasses import asdict
 from pathlib import Path
 
 from sddorchestrator import __version__
+from sddorchestrator.mo_cli.api import BatchCliServiceProtocol
+from sddorchestrator.mo_cli.batch import run_batch_cli
 from sddorchestrator.mo_context.api import ContextError
 from sddorchestrator.mo_logging.api import EventSinkProtocol, LogEvent
 from sddorchestrator.mo_orchestration.api import (
@@ -24,13 +27,23 @@ class CliRunner:
         inspector: ProjectInspectorProtocol,
         events: EventSinkProtocol,
         context_factory: Callable[[Path, Path], ContextPreparationProtocol] | None = None,
+        batch_service: BatchCliServiceProtocol | None = None,
     ) -> None:
         self._inspector = inspector
         self._events = events
         self._context_factory = context_factory
+        self._batch_service = batch_service
 
     def run(self, argv: Sequence[str] | None = None) -> int:
-        parser = argparse.ArgumentParser(prog="sddorchestrator")
+        arguments = tuple(sys.argv[1:] if argv is None else argv)
+        if arguments and ("=" in arguments[0] and not arguments[0].startswith("-")):
+            return run_batch_cli(arguments, self._batch_service, self._events)
+        parser = argparse.ArgumentParser(
+            prog="sddorchestrator",
+            epilog="Batch syntax: sddo action=impl-tasks iterations=4 retryOnFail=2 "
+            "executor=codex workModel=luna retryModel=sol [mode=preview] or "
+            "sddo action=impl-tasks mode=status sessionId=ID",
+        )
         parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
         commands = parser.add_subparsers(dest="command", required=True)
         doctor = commands.add_parser("doctor", help="Inspect a local project scaffold")
@@ -47,7 +60,7 @@ class CliRunner:
         export.add_argument("--focused-test", action="append", default=[])
         export.add_argument("--change-path", action="append", default=[])
         export.add_argument("--no-feature-discovery", action="store_true")
-        args = parser.parse_args(argv)
+        args = parser.parse_args(arguments)
         if args.command == "context":
             if self._context_factory is None:
                 print("BLOCKED: CONTEXT_SERVICE_UNAVAILABLE")

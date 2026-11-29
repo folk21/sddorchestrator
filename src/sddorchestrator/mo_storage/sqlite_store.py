@@ -83,7 +83,7 @@ def _path(value: object) -> str:
     return value
 
 
-def _private_database(location: Path) -> Path:
+def _private_database(location: Path, *, create: bool = True) -> Path:
     """Use an explicitly selected private runtime directory, never a symlink."""
     if not location.is_absolute() or location.name in {"", ".", ".."}:
         raise EvidenceError("DATABASE_PATH_INVALID")
@@ -91,6 +91,8 @@ def _private_database(location: Path) -> Path:
     if parent.is_symlink():
         raise EvidenceError("DATABASE_PATH_UNSAFE")
     if not parent.exists():
+        if not create:
+            raise EvidenceError("DATABASE_NOT_FOUND")
         parent.mkdir(parents=True, mode=0o700)
     info = parent.lstat()
     if not stat.S_ISDIR(info.st_mode) or info.st_mode & 0o077:
@@ -98,6 +100,8 @@ def _private_database(location: Path) -> Path:
     try:
         existing = location.lstat()
     except FileNotFoundError:
+        if not create:
+            raise EvidenceError("DATABASE_NOT_FOUND")
         flags = os.O_CREAT | os.O_EXCL | os.O_WRONLY
         if hasattr(os, "O_NOFOLLOW"):
             flags |= os.O_NOFOLLOW
@@ -116,13 +120,45 @@ def _private_database(location: Path) -> Path:
 class SqliteRunStore:
     """Persistent run journal; neither Git nor apatch execution is performed here."""
 
-    def __init__(self, database: Path) -> None:
-        self._database = _private_database(database)
-        self._db = sqlite3.connect(self._database, timeout=5.0, isolation_level=None)
+    def __init__(self, database: Path, *, read_only: bool = False) -> None:
+        self._database = _private_database(database, create=not read_only)
+        if read_only:
+            # The journal uses rollback mode. Refuse recovery/WAL files during inspection.
+            for suffix in ("-wal", "-shm", "-journal"):
+                sidecar = database.with_name(database.name + suffix)
+                if sidecar.exists() or sidecar.is_symlink():
+                    raise EvidenceError("DATABASE_INSPECTION_BUSY")
+            flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+            descriptor = os.open(database, flags)
+            try:
+                info = os.fstat(descriptor)
+                if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_mode & 0o077:
+                    raise EvidenceError("DATABASE_FILE_NOT_PRIVATE")
+                header = os.read(descriptor, 100)
+            finally:
+                os.close(descriptor)
+            if (
+                len(header) != 100
+                or header[:16] != b"SQLite format 3\x00"
+                or header[18:20] != b"\x01\x01"
+            ):
+                raise EvidenceError("DATABASE_INSPECTION_UNSUPPORTED")
+            self._db = sqlite3.connect(
+                self._database.as_uri() + "?mode=ro", uri=True, timeout=5.0, isolation_level=None
+            )
+        else:
+            self._db = sqlite3.connect(self._database, timeout=5.0, isolation_level=None)
         self._db.row_factory = sqlite3.Row
         self._db.execute("PRAGMA foreign_keys = ON")
         try:
-            self._initialize_schema()
+            if read_only:
+                self._db.execute("PRAGMA query_only = ON")
+                self._db.execute("BEGIN")
+                version = self._db.execute("PRAGMA user_version").fetchone()
+                if version is None or int(version[0]) != SCHEMA_VERSION:
+                    raise EvidenceError("DATABASE_SCHEMA_UNSUPPORTED")
+            else:
+                self._initialize_schema()
         except BaseException:
             self._db.close()
             raise

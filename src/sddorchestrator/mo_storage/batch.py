@@ -27,7 +27,7 @@ _OPERATIONS = frozenset({"APL", "BRN", "FMT", "CHK", "CMT", "STS", "MODEL", "VAL
 _OUTCOMES = frozenset({"CHECK_FAILED", "FAILED", "BLOCKED", "UNKNOWN", "NOT_RUN"})
 
 
-def batch_runtime_paths(repository: Path) -> BatchRuntimePaths:
+def batch_runtime_paths(repository: Path, *, create: bool = True) -> BatchRuntimePaths:
     """Refuse parallel legacy stores and unsafe or externally visible runtime paths."""
     if not repository.is_absolute() or repository.is_symlink():
         raise EvidenceError("BATCH_REPOSITORY_INVALID")
@@ -50,8 +50,11 @@ def batch_runtime_paths(repository: Path) -> BatchRuntimePaths:
     directory = root / ".sddo"
     if directory.is_symlink():
         raise EvidenceError("BATCH_RUNTIME_UNSAFE")
+    if not create and not directory.exists():
+        raise EvidenceError("BATCH_RUNTIME_NOT_FOUND")
     try:
-        directory.mkdir(mode=0o700, exist_ok=True)
+        if create:
+            directory.mkdir(mode=0o700, exist_ok=True)
         info = directory.lstat()
     except OSError as exc:
         raise EvidenceError("BATCH_RUNTIME_UNSAFE") from exc
@@ -142,9 +145,10 @@ class BatchDiagnosticWriter:
         return reference
 
 
-def write_batch_terminal_report(repository: Path, store: SqliteRunStore, session_id: str) -> Path:
-    """Write one immutable private report after an operational session stops."""
-    paths = batch_runtime_paths(repository)
+def _batch_terminal_report(
+    repository: Path, store: SqliteRunStore, session_id: str, *, create: bool
+) -> Path:
+    paths = batch_runtime_paths(repository, create=create)
     session = store.get_batch_session(session_id)
     if session is None or session.status == "RUNNING" or session.finished_at is None:
         raise EvidenceError("BATCH_REPORT_NOT_TERMINAL")
@@ -173,8 +177,11 @@ def write_batch_terminal_report(repository: Path, store: SqliteRunStore, session
     reports = paths.directory / "reports"
     if reports.is_symlink():
         raise EvidenceError("BATCH_REPORT_UNSAFE")
+    if not create and not reports.exists():
+        raise EvidenceError("BATCH_REPORT_NOT_FOUND")
     try:
-        reports.mkdir(mode=0o700, exist_ok=True)
+        if create:
+            reports.mkdir(mode=0o700, exist_ok=True)
         mode = reports.lstat()
     except OSError as exc:
         raise EvidenceError("BATCH_REPORT_UNSAFE") from exc
@@ -185,7 +192,7 @@ def write_batch_terminal_report(repository: Path, store: SqliteRunStore, session
     if target.exists() or target.is_symlink():
         descriptor = -1
         try:
-            flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+            flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
             descriptor = os.open(target, flags)
             info = os.fstat(descriptor)
             if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_mode & 0o077:
@@ -200,6 +207,8 @@ def write_batch_terminal_report(repository: Path, store: SqliteRunStore, session
         finally:
             if descriptor >= 0:
                 os.close(descriptor)
+    if not create:
+        raise EvidenceError("BATCH_REPORT_NOT_FOUND")
     temporary = reports / (".pending-" + secrets.token_hex(16))
     descriptor = -1
     try:
@@ -219,3 +228,13 @@ def write_batch_terminal_report(repository: Path, store: SqliteRunStore, session
             os.close(descriptor)
         temporary.unlink(missing_ok=True)
     return target
+
+
+def write_batch_terminal_report(repository: Path, store: SqliteRunStore, session_id: str) -> Path:
+    """Write one immutable private report after an operational session stops."""
+    return _batch_terminal_report(repository, store, session_id, create=True)
+
+
+def read_batch_terminal_report(repository: Path, store: SqliteRunStore, session_id: str) -> Path:
+    """Return only an existing private report matching the observed journal snapshot."""
+    return _batch_terminal_report(repository, store, session_id, create=False)

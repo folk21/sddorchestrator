@@ -97,9 +97,10 @@ local `apatch` recovery, bounded corrections and private session evidence.
 `MVP02-BT-T03`, `MVP02-BT-T04` candidate/handoff preparation and
 `MVP02-BT-T05` recovery planning/diagnostics and
 `MVP02-BT-T06` private journal preparation and `MVP02-BT-T07` offline
-coordination and bounded repair are authorized for implementation. Per-task
+coordination and bounded repair, and `MVP02-BT-T08` guarded CLI composition
+are authorized for implementation. Per-task
 verification requires explicit operation authorization; this does not activate
-batch execution, authorize T08–T10, change the selected
+batch execution, authorize T09–T10, change the selected
 `STATE.json` checkpoint, enable live Codex, publish remotely or accept a feature.
 Executor Foundation and Live Codex Pilot capability gates remain independent.
 
