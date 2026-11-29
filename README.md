@@ -11,25 +11,22 @@ execution, proposed code changes, external `apatch` operations and durable run
 evidence. The long-term goal is lower-cost task implementation without delegating
 project policy or Git authority to a model.
 
-**Current state:** modules for SDD task selection, bounded context assembly,
-structured model replies, ChangeSet validation, ZIP handoff, guarded local
-`apatch` operations, SQLite evidence and a dependency-injected single-task loop
-are present. The public CLI supports `doctor`, `--version` and guarded manual
-`context export`. **It does not offer a live `task run` command.** The Codex CLI
-executor deliberately returns `TOOL_FREE_ISOLATION_UNVERIFIED` without launching
-Codex. The library also contains draft `ExecutorPlugin`/capability DTOs,
-a metadata-only `CodexCliProbe` and a trusted, refusal-only executor registry.
-These do not add a CLI command or authorize running a model. Luna/Sol routing,
-context sessions and adaptive checks remain proposals, not operational features.
-The injected library loop pins task identity and authorized write scope when
-additional context is requested. Its SQLite evidence store blocks successful
-review transitions when external operation outcomes remain unresolved; these
-guards do not establish live executor or `apatch` compatibility.
+**Current state:** the single-task library and offline batch foundation provide
+source-pinned SDD selection, bounded context, candidate validation, verified ZIP
+handoffs, local `apatch` planning, and durable SQLite evidence. Both `sddo` and
+`sddorchestrator` expose `doctor`, `--version`, guarded `context export`, and
+batch `impl-tasks` preview/status. The default batch run is **BLOCKED** with
+`BATCH_LIVE_EXECUTION_UNAVAILABLE`; no live `task run` is available. Trusted
+Luna/Sol profile resolution and bounded repair coordination exist as library
+interfaces, not verified live model execution. Context caching and adaptive
+verification remain proposals.
 
 Implementation is not the same as acceptance. The normative
 [active sub-specification](docs/specs/active/task-execution-loop/subspec.md)
-and [checkpoint](docs/specs/STATE.json) still record only T01 as explicitly
-authorized; T02-T11 remain DRAFT in the repository documents. Local PATCHes,
+and [checkpoint](docs/specs/STATE.json) still select only MVP-01 T01 as explicitly
+authorized; MVP-01 T02–T11 remain DRAFT. The separately approved
+[batch design](docs/specs/planned/batch-task-implementation/subspec.md) has
+T01–T08 offline components and T09 documentation, but is not selected. Local PATCHes,
 commits, pushes or green tests do not change that approval state or establish
 feature acceptance. The [feature cross-reference](docs/specs/feature-cross-ref.yaml)
 uses `partial` for implemented-but-unaccepted surfaces.
@@ -62,6 +59,21 @@ to export.
 For syntax, scope selectors, approval-file requirements and limitations see
 [installation and manual export](docs/INSTALLATION.md) and the
 [CLI contract](src/sddorchestrator/mo_cli/contract.md).
+
+## Batch CLI (offline)
+
+From the target Git repository root, after installing or refreshing the package:
+
+```sh
+sddo action=impl-tasks iterations=4 retryOnFail=2 executor=codex workModel=luna retryModel=sol mode=preview
+```
+
+Preview returns `BLOCKED` / `BATCH_PREVIEW_ONLY` (exit 2) with requested
+limits when checkout inspection succeeds; it does not authorize or run a task.
+Existing private sessions can be inspected with
+`sddo action=impl-tasks mode=status sessionId=ID`. Neither command starts a
+model or `apatch`. See the [batch CLI guide](docs/INSTALLATION.md#batch-cli-offline)
+for limits, status interpretation and the remaining live gates.
 
 ## Optional Codex installation discovery (library only)
 
@@ -119,9 +131,10 @@ The provider-neutral library can compose an authorized selected task, context,
 model result, validated ChangeSet, ZIP and SQLite evidence with injected
 adapters. An emitted ZIP has status `REVIEW_REQUIRED`, not accepted or merged.
 Optional external local `apatch` activity requires explicit approval and
-reconciliation; uncertain effects remain `UNKNOWN`. There is no general
-self-healing loop, multi-task scheduler, automatic model selection or authorized
-live agent workspace in this version. Public interfaces and limitations live
+reconciliation; uncertain effects remain `UNKNOWN`. The offline batch coordinator adds sequential task selection, separate repair
+and context budgets, and durable operation evidence through injected adapters.
+It does not provide background scheduling, automatic model escalation,
+rollback or an authorized live agent workspace. Public interfaces and limitations live
 in each `src/sddorchestrator/mo_*/contract.md`.
 
 External `apatch` remains the only Git/check lifecycle owner. This repository
