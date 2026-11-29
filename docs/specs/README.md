@@ -92,8 +92,8 @@ manual Codex smoke test or final Python checks do not satisfy those gates.
 is an unselected approved design with ten tasks and individual plans. T01–T08
 provide the offline library foundation and guarded CLI; T09 synchronizes
 operator documentation. Their individual implementation grants do not activate
-batch execution or accept features. T10 remains DRAFT pending separate
-acceptance-test authorization. See the [batch CLI guide](../INSTALLATION.md#batch-cli-offline),
+batch execution or accept features. T10 is authorized for offline acceptance-test implementation and verification;
+formal acceptance and live canaries remain separate decisions. See the [batch CLI guide](../INSTALLATION.md#batch-cli-offline),
 [recovery guidance](../APATCH.md#batch-planning-and-recovery) and
 [regression inventory](../TESTS.md#batch-foundation-regression-inventory-not-accepted).
 

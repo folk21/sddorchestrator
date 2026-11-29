@@ -49,9 +49,8 @@ def _write(root: Path, name: str, data: str) -> None:
 
 
 def _git(root: Path, *args: str) -> str:
-    env = os.environ.copy()
-    for name in ("GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT", "GIT_TEMPLATE_DIR"):
-        env.pop(name, None)
+    # Inherited Git repository/index/config variables must not redirect fixture writes.
+    env = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
     env.update(
         {
             "GIT_CONFIG_NOSYSTEM": "1",
@@ -186,3 +185,113 @@ class ProposedFileModel:
             request.model,
             ModelReply(ReplyKind.PATCH, payload, context.base_commit),
         )
+
+
+BATCH_WORKSTREAM = "batch-task-implementation"
+BATCH_BRANCH = "feature/batch-fixture"
+BATCH_OWNER = "src/sddorchestrator/mo_owner"
+BATCH_TASKS = tuple(f"MVP02-BT-T{n:02d}" for n in range(1, 11))
+BATCH_SPEC = f"docs/specs/active/{BATCH_WORKSTREAM}/subspec.md"
+BATCH_EXTRA = "docs/extra.md"
+
+
+def batch_change_path(task: str) -> str:
+    return f"{BATCH_OWNER}/task_{task[-2:]}.py"
+
+
+def batch_commit_message(task: str) -> str:
+    return f"Implement fixture {task}\n\nAdd one authorized source file."
+
+
+def fixture_git(root: Path, *args: str) -> str:
+    """Operate only on the caller's disposable fixture."""
+    return _git(root, *args)
+
+
+def prepare_batch_repository(root: Path) -> None:
+    """Use synthetic authority, not the project's normative approvals."""
+    root.mkdir()
+    _write(root, ".gitignore", ".sddo/\n")
+    _write(root, "AGENTS.md", "# Fixture rules\n")
+    _write(root, "docs/specs/AGENTS.md", "# Fixture SDD rules\n")
+    shutil.copy2(_SOURCE / "docs/specs/state.schema.json", root / "docs/specs/state.schema.json")
+    _write(
+        root,
+        "docs/specs/STATE.json",
+        json.dumps(
+            {
+                "schemaVersion": 1,
+                "mode": "SINGLE",
+                "selectedWorkstreamId": BATCH_WORKSTREAM,
+                "workstreams": [
+                    {
+                        "id": BATCH_WORKSTREAM,
+                        "specPath": BATCH_SPEC,
+                        "stageId": "MVP-02",
+                        "phase": "READY_FOR_IMPLEMENTATION",
+                    }
+                ],
+                "featureAcceptances": [],
+            }
+        ),
+    )
+    rows: list[str] = []
+    sections: list[str] = []
+    for n, task in enumerate(BATCH_TASKS, 1):
+        plan = f"task_impl_plan_{n:02d}_fixture.md"
+        kind, area, run_type = (
+            ("GEN_CODE", "CODE", "DEVELOP")
+            if n <= 8
+            else ("UPD_DOCS", "DOCS", "DEVELOP")
+            if n == 9
+            else ("GEN_TESTS", "E2E_TESTS", "ACCEPT")
+        )
+        status = "APPROVED" if n <= 5 else "DRAFT"
+        deps = "Approved governance transition" if n == 1 else f"T{n - 1:02d}"
+        rows.append(
+            f"| [{task}](#{task.lower()}) | `{kind}` | `{area}` | `{run_type}` | "
+            f"[Plan]({plan}) | {deps} | {status} |"
+        )
+        sections.append(
+            f"### {task}\n\n**Task:** Fixture · **type:** `{kind}` · **area:** `{area}` · "
+            f"**rtype:** `{run_type}` · **Status:** {status}.\n\n"
+            f"**Plan:** [{plan}]({plan}). **Feature IDs:** `EXECUTION.TASK_LOOP`.\n\n"
+            f"**Commit message:**\n\n```text\n{batch_commit_message(task)}\n```\n\n"
+            f"#### Required outcome\n\nAdd task {n} source.\n"
+        )
+        _write(
+            root,
+            f"docs/specs/active/{BATCH_WORKSTREAM}/{plan}",
+            f"---\ntype: {kind}\ntitle: Fixture Plan\ndescription: Synthetic task.\n"
+            f"area: {area}\nrunType: {run_type}\n---\n# Fixture Plan\n\n"
+            f"[Normative task](subspec.md#{task.lower()}).\n",
+        )
+    _write(
+        root,
+        BATCH_SPEC,
+        "---\ntype: Specification\ntitle: Batch Fixture\n"
+        "description: Synthetic batch only.\n---\n# Batch Fixture\n\n"
+        "- **Requirements approval:** APPROVED.\n"
+        f"- **Feature branch:** `{BATCH_BRANCH}`.\n\n## Requirements\n\nFixture only.\n\n"
+        "## Task boundaries\n\n"
+        + "\n".join(rows)
+        + "\n\n## Normative tasks\n\n"
+        + "\n".join(sections)
+        + "\n## Activation and scope exclusions\n\nNo publication.\n",
+    )
+    _write(root, f"{BATCH_OWNER}/api.py", "from sddorchestrator.mo_dep.api import value\n")
+    _write(root, f"{BATCH_OWNER}/contract.md", "# Owner contract\n")
+    _write(root, "src/sddorchestrator/mo_dep/api.py", "value = 1\n")
+    _write(root, "src/sddorchestrator/mo_dep/contract.md", "# Public dependency\n")
+    _write(root, "src/sddorchestrator/mo_dep/private.py", "PRIVATE = True\n")
+    _write(
+        root,
+        "src/sddorchestrator/MODULES.md",
+        "## CODE\n"
+        "| Module | Responsibility | Direct dependencies |\n| --- | --- | --- |\n"
+        "| `mo_dep` | Public dependency | None |\n| `mo_owner` | Owner | `mo_dep` |\n",
+    )
+    _write(root, BATCH_EXTRA, "# Approved additional read\n")
+    _git(root, "init", "--quiet", "--initial-branch=main")
+    _git(root, "add", ".")
+    _git(root, "commit", "--quiet", "-m", "Initialize disposable batch fixture")

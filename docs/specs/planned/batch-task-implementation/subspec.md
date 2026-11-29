@@ -8,7 +8,7 @@ description: Candidate bounded multi-task implementation, model routing, apatch 
 - **Stage:** `MVP-02`; **workstream:** `batch-task-implementation`.
 - **Status:** APPROVED for staged implementation; not selected in `docs/specs/STATE.json`.
 - **Requirements approval:** APPROVED by developer on 2026-11-26.
-- **Implementation authorization:** GRANTED for `MVP02-BT-T01`, `MVP02-BT-T02`, and `MVP02-BT-T03` offline profile/transport preparation, and `MVP02-BT-T04` candidate normalization/handoff, plus `MVP02-BT-T05` offline apatch planning/diagnostics and `MVP02-BT-T06` private journal preparation, and `MVP02-BT-T07` offline coordination and bounded repair, and `MVP02-BT-T08` guarded CLI composition, and `MVP02-BT-T09` documentation synchronization; T10 remains DRAFT. No live Codex execution authorized.
+- **Implementation authorization:** GRANTED for `MVP02-BT-T01`, `MVP02-BT-T02`, and `MVP02-BT-T03` offline profile/transport preparation, and `MVP02-BT-T04` candidate normalization/handoff, plus `MVP02-BT-T05` offline apatch planning/diagnostics and `MVP02-BT-T06` private journal preparation, and `MVP02-BT-T07` offline coordination and bounded repair, and `MVP02-BT-T08` guarded CLI composition, and `MVP02-BT-T09` documentation synchronization, and `MVP02-BT-T10` offline acceptance-test implementation and verification; acceptance pending. No live Codex execution authorized.
 - **Acceptance:** PENDING.
 - **Feature branch:** `feature/batch-sdd-task-implementation` (trusted ZIP target metadata, not permission to create it).
 - **Umbrella:** [Product architecture](../../umbrella_spec_sddorchestrator.md).
@@ -18,7 +18,7 @@ description: Candidate bounded multi-task implementation, model routing, apatch 
 
 An operator runs `sddo action=impl-tasks iterations=4 retryOnFail=2 executor=codex workModel=luna retryModel=sol` from a target repository. The controller processes at most four distinct, individually preauthorized tasks in dependency order, uses bounded model/context budgets, validates every candidate, coordinates only permitted local external `apatch` operations, and persists evidence for interruption and review. No model may approve work, expand permissions, perform Git operations on the target, or force a retry after uncertain effects.
 
-The guarded CLI syntax is implemented for offline preview, status and refusal; live batch execution remains an **approved design target** subject to independent gates. Only T01, T02, refusal-only T03, offline T04/T05, private T06 journal preparation, offline T07 coordination and guarded T08 CLI composition, plus T09 documentation synchronization, are currently authorized. Model names such as `luna` and `sol` are trusted logical profile aliases, not assumed Codex model IDs. The operator's target repository is distinct from the sddorchestrator package executing the flow.
+The guarded CLI syntax is implemented for offline preview, status and refusal; live batch execution remains an **approved design target** subject to independent gates. Only T01, T02, refusal-only T03, offline T04/T05, private T06 journal preparation, offline T07 coordination and guarded T08 CLI composition, plus T09 documentation synchronization and offline T10 acceptance-test implementation and verification, are currently authorized. Model names such as `luna` and `sol` are trusted logical profile aliases, not assumed Codex model IDs. The operator's target repository is distinct from the sddorchestrator package executing the flow.
 
 ## Requirements
 
@@ -62,7 +62,7 @@ Task authorizations are listed individually below. Their order is a proposed imp
 | [MVP02-BT-T07](#mvp02-bt-t07) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_07_batch_coordinator_retry.md) | T02–T06 | APPROVED |
 | [MVP02-BT-T08](#mvp02-bt-t08) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_08_cli_composition.md) | T07 | APPROVED |
 | [MVP02-BT-T09](#mvp02-bt-t09) | `UPD_DOCS` | `DOCS` | `DEVELOP` | [Plan](task_impl_plan_09_documentation_sync.md) | T01–T08 | APPROVED |
-| [MVP02-BT-T10](#mvp02-bt-t10) | `GEN_TESTS` | `E2E_TESTS` | `ACCEPT` | [Plan](task_impl_plan_10_acceptance_tests.md) | T01–T09 | DRAFT |
+| [MVP02-BT-T10](#mvp02-bt-t10) | `GEN_TESTS` | `E2E_TESTS` | `ACCEPT` | [Plan](task_impl_plan_10_acceptance_tests.md) | T01–T09 | APPROVED |
 
 ### MVP02-BT-T01
 
@@ -237,7 +237,7 @@ Synchronize operator-facing guides and navigation with observed supported and bl
 
 ### MVP02-BT-T10
 
-**Task:** Batch integration and acceptance tests · **type:** `GEN_TESTS` · **area:** `E2E_TESTS` · **rtype:** `ACCEPT` · **Status:** DRAFT.
+**Task:** Batch integration and acceptance tests · **type:** `GEN_TESTS` · **area:** `E2E_TESTS` · **rtype:** `ACCEPT` · **Status:** APPROVED for offline acceptance-test implementation and verification; acceptance pending.
 
 **Dependencies:** T01–T09. **Requirements:** `BT-R01`–`BT-R12`. **Oracle:** `BT-A01`–`BT-A09`. **Feature IDs:** `TESTING.E2E`, `CHECKS.NON_LLM`. **Plan:** [task_impl_plan_10_acceptance_tests.md](task_impl_plan_10_acceptance_tests.md).
 
@@ -256,7 +256,7 @@ Produce a fixture-backed acceptance matrix, isolated installed-tool evidence whe
 
 ## Activation and scope exclusions
 
-1. The developer approved this workstream's requirements and authorized `MVP02-BT-T01` on 2026-11-26, then separately directed implementation of `MVP02-BT-T02`, offline `MVP02-BT-T03`, and `MVP02-BT-T04`, followed by offline T05 recovery planning, T06 private journal preparation and T07 coordination, followed by guarded T08 CLI composition and T09 documentation synchronization. T10, predecessor acceptance decisions and any unattended execution envelope still require separate authorization. Existing `MVP01-T01` selection and all acceptance records are unchanged.
+1. The developer approved this workstream's requirements and authorized `MVP02-BT-T01` on 2026-11-26, then separately directed implementation of `MVP02-BT-T02`, offline `MVP02-BT-T03`, and `MVP02-BT-T04`, followed by offline T05 recovery planning, T06 private journal preparation and T07 coordination, followed by guarded T08 CLI composition and T09 documentation synchronization, then T10 offline acceptance-test implementation and verification. Live canaries, predecessor acceptance decisions and any unattended execution envelope still require separate authorization. Existing `MVP01-T01` selection and all acceptance records are unchanged.
 2. The developer explicitly approved batch-specific per-task verification and corresponding root/spec `AGENTS.md` updates. The existing MVP-01 `DEVELOP` rule remains unchanged; per-task `CHK` for a batch requires an activated workstream and trusted operation authorization. The separate `STATE.json` selection/transition and later acceptance tests are not authorized by the T01 approval.
 3. Before real Codex execution, independently verify the installed CLI, model IDs, prompt/context delivery, credentials and enforceable containment. The Live Pilot refusal-only code and `--sandbox read-only` are insufficient. A missing proof remains `BLOCKED`; fake executors may test non-executing paths.
 4. No background scheduling, cross-project batching, implicit model escalation, direct model API, web UI, automatic remote publication, raw Git fallback, self-approval or test weakening is in scope. Source edits cannot modify the controller's authorization rules, the target's hidden runtime or approval records.
