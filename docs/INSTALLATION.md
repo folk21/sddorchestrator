@@ -27,7 +27,9 @@ python -m sddorchestrator doctor .
 python -m sddorchestrator doctor . --json
 ```
 
-The console-script equivalent is `sddorchestrator`. `doctor` checks the
+The console-script aliases are `sddorchestrator` and `sddo`; both use the same entry point.
+Refresh the editable installation with `python -m pip install -e '.[dev]'`
+if the new `sddo` script is missing. `doctor` checks the
 scaffold and discovers optional external tools; it neither runs a coding
 model nor changes Git or the selected SDD task. Runtime imports for manual
 SDD selection use `PyYAML` and `jsonschema`, currently installed by `.[dev]`.
@@ -82,6 +84,130 @@ confidential full file contents. Review it before external sharing. Missing
 approval, stale Git, invalid scopes and unsafe destinations return a `BLOCKED`
 code, normally with exit status 2. No model, tests or `apatch` run during
 export.
+
+## Batch CLI (offline)
+
+Run from the root of the **target** Git checkout, which may differ from the
+checkout used to install the orchestrator. The command uses the current working
+directory; there is no batch repository-path flag. All batch arguments are
+case-sensitive `key=value` pairs. Unknown or duplicate keys are rejected.
+
+```sh
+sddo action=impl-tasks iterations=4 retryOnFail=2 executor=codex workModel=luna retryModel=sol mode=preview
+sddo action=impl-tasks mode=status sessionId=ID
+```
+
+Replace `ID` with an existing session identifier (1–128 characters, starting
+with an ASCII letter or digit; remaining characters may also include `_`, `-`
+and `.`). Status accepts only `action`, `mode` and `sessionId`. Preview checks
+syntax and Git checkout identity, but does not check task eligibility, profile
+entitlement, isolation or operation authorization. A successful preview is
+still `BLOCKED` / `BATCH_PREVIEW_ONLY`, not a successful task run.
+
+### Execution parameters and budgets
+
+The desired run syntax is shown below. **The installed default launcher refuses
+this request** with `BATCH_LIVE_EXECUTION_UNAVAILABLE` before model or local
+workflow dispatch. It does not create a session. Omitting `mode` means `run`.
+
+```sh
+sddo action=impl-tasks iterations=4 retryOnFail=2 executor=codex workModel=luna retryModel=sol
+```
+
+| Key | Accepted value or range | Default |
+| --- | --- | --- |
+| `iterations` | 1–32 distinct tasks | Required |
+| `retryOnFail` | 0–8 extra corrective attempts per task | Required |
+| `executor` | `codex` | Required |
+| `workModel` | `luna` or `sol` | Required |
+| `retryModel` | `luna` or `sol` | Required |
+| `maxContextRounds` | 0–2 per attempt | 2 |
+| `maxArchiveBytes` | 1–2097152 bytes | 1048576 |
+| `maxSessionModelCalls` | 1–1024 | 128 |
+| `maxSessionSeconds` | 1–86400 seconds | 3600 |
+| `sessionId` | Existing session ID for resume (optional in run mode) | None |
+| `mode` | `run`, `preview`, `status` | `run` |
+
+These are parser limits, not grants. Trusted session/profile policy can impose
+stricter limits. With `iterations=4 retryOnFail=2`, each eligible task starts
+with the work profile and can have at most two additional attempts using the
+retry profile after independently classified fixable failures. Context
+extensions use a separate per-attempt budget and keep the current profile;
+all calls consume the session call budget (including reserved uncertain calls).
+The time limit is checked at stage boundaries; in-flight local operations also
+need independently enforced adapter timeouts. A task limit is not a guarantee
+that that many eligible tasks exist.
+
+`luna` and `sol` are logical aliases, not Codex model IDs. Trusted host
+configuration binds exact model IDs, installed identity, output protocol, mode
+and resource limits. Both selected profiles must resolve to the same execution
+mode. Profile parsing/resolution cannot authenticate an approval or demonstrate
+containment. The built-in batch transport is refusal-only. No CLI argument or
+configuration example enables live execution, supplies credentials or switches
+to another executor or Agent Mode automatically.
+
+### Trusted composition and context
+
+An independently authorized host can inject `compose_batch_cli_service()`
+with a pinned session request factory, trusted authorization/progress sources,
+worker and local workflow adapters. The supplied envelope must match the CLI
+request; it cannot be rebound by changing arguments. The target needs an
+activated batch checkpoint, eligible individual tasks, explicit read/write
+scopes, approved dependencies, current Git identity and permitted operations.
+The default launcher has no such live composition or approval source. The
+repository's current `STATE.json` still selects MVP-01, not batch execution.
+
+The context builder produces a reproducible ZIP with `manifest.json` and
+numbered `files/*.txt` entries. The manifest binds one task and plan, Git
+revision/branch, module-map and per-entry hashes, inclusion reasons, explicit
+write paths and extension ancestry. Context includes applicable `AGENTS.md`,
+workstream constraints, full authorized owner modules and focused tests;
+direct dependencies contribute only public `api.py`/`contract.md` files.
+A missing `MODULES.md` permits only a bounded public-only fallback, not a
+repository dump. Unsafe paths, stale or malformed maps, source drift and budget
+excess are refused rather than silently truncated. `NEEDS_CONTEXT` requests
+require a reason and independently allowed files or symbols; additional reads
+never expand the candidate write scope. The archive is not an `apatch` ZIP.
+See the [context contract](../src/sddorchestrator/mo_context/contract.md).
+
+### Session evidence, status and resume
+
+The batch runtime uses ignored `.sddo/runs.db` (SQLite schema v2), private
+`.sddo/artifacts/` and, for terminal reports, `.sddo/reports/`. New private
+directories use mode `0700` and files `0600`; unsafe or nonprivate paths and
+concurrent legacy `.sddorchestrator-runtime/` state are refused. A separately
+controlled migration is required for legacy runtime directories. Do not delete
+or edit the journal or its sidecars to bypass a recovery gate.
+
+Batch commands emit a JSON report on stdout. Important fields include
+`status`, `error_code`, `session_id`, `current_task`, `attempted_tasks`,
+`committed_tasks`, `remaining_tasks`, `retry_limit`, `tasks`, `report_path`,
+`report_error` and `developer_acceptance`. Per-task entries report the latest
+attempt number/status, recorded check/commit outcomes and remaining retries.
+`remaining_tasks` counts uncommitted slots, not eligible tasks. Preview also
+includes `requested_limits`. Exit 0 means a recorded `LIMIT_REACHED` result
+without a report error; preview, incomplete, blocked, failed and uncertain
+outcomes use exit 2. `developer_acceptance` is always `NOT_TRACKED`.
+
+`status` uses a read-only transaction against an existing private schema-v2
+rollback-mode database. It does not create runtime files, migrate the schema,
+recover a journal, write terminal reports or inspect live `apatch STS`. Missing
+state, unsupported schema/mode or journal/WAL sidecars block inspection.
+An existing terminal report is returned only if it matches the journal; a
+missing or conflicting report is not regenerated by status. `CONFIRMED` is
+recorded operation evidence, `NOT_RUN` means no recorded operation for that
+stage, and `UNKNOWN` is unresolved evidence, not success or rollback.
+
+A trusted host may resume a recoverable session using the same pinned envelope
+and `sessionId`, after reconciling Git, task authorization and external effects.
+A partially recorded attempt stops as `UNKNOWN` rather than replaying effects.
+A confirmed fixable check failure may leave the journal running while waiting
+for authorized recovery to the original clean baseline; a correction requires
+fresh context and a new ZIP. There is no built-in rollback or automatic recovery
+of a dirty checkout. Terminal sessions are inspection-only. There is no public pause or cancel
+command; status never resumes a session. See
+[local recovery guidance](APATCH.md#batch-planning-and-recovery) and the
+[storage contract](../src/sddorchestrator/mo_storage/contract.md).
 
 ## Optional Codex discovery
 
@@ -173,9 +299,9 @@ CLI task runner; the concrete Codex adapter is currently blocked by an
 unverified tool-free isolation capability. The Executor Foundation plugin
 protocol, metadata-only probe and refusal-only selector exist as library
 components; they are not selectable CLI options or approved live execution.
-Luna/Sol routing is still proposed. The SQLite evidence store and private
-artifact store require caller-chosen private runtime paths;
-there is no default public CLI to manage them yet.
+The legacy single-task store and private artifacts use caller-chosen paths.
+The batch foundation separately provides trusted logical profile resolution
+and read-only session status, as described above; live routing remains blocked.
 
 In the injected library workflow, `NEEDS_CONTEXT` can request bounded,
 allowlisted source context, but the resulting bundle must preserve the selected
@@ -194,6 +320,8 @@ sh ./run-tests.sh
 ```
 
 `run-format.sh` mutates formatting; `run-tests.sh` is intended to be read-only.
-The SDD workflow's `DEVELOP` stages defer tests and canonical `CHK` until
-final acceptance, even though operators can separately investigate failures.
+MVP-01 `DEVELOP` stages defer tests and canonical `CHK` until final acceptance.
+The separately approved batch policy permits per-task local checks only within
+an activated target workstream and explicit operation authorization. Final
+clean-HEAD verification and separate developer acceptance still apply.
 See [verification policy](TESTS.md) and [external apatch](APATCH.md).

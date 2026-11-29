@@ -37,9 +37,9 @@ describe a **draft**, not an update to the approved task/check policy. Candidate
 requirements cover trusted Codex CLI plugins, Luna/Sol profile routing, reusable
 module context sessions, bounded repairs and risk-aware FAST/SCOPED/FULL checks.
 Nine affected advisory task plans contain matching future technical notes.
-The new v2 features remain proposals (their implementation status is `planned`);
-partial T01-T09 source modules do not constitute their implementation or
-acceptance. See the [current CLI boundary](../../README.md#available-cli-workflow).
+The v2 amendment remains inactive. Some shared features have partial offline
+implementations from separately scoped work; those do not activate or accept
+the proposed v2 workflow. See the [current CLI boundary](../../README.md#available-cli-workflow).
 
 Activation requires a separate developer requirements decision and an **explicit
 request to change** protected root/spec `AGENTS.md` guidance, affected validators,
@@ -89,18 +89,21 @@ manual Codex smoke test or final Python checks do not satisfy those gates.
 ## Approved batch SDD task implementation (not selected)
 
 [**MVP-02 — Batch SDD Task Implementation**](planned/batch-task-implementation/subspec.md)
-is an unselected **approved design** with ten task sections and matching
-advisory plans. It proposes the `sddo action=impl-tasks` operator flow,
-source-pinned module-map context, trusted Codex profiles, verified handoffs,
-local `apatch` recovery, bounded corrections and private session evidence.
-`MVP02-BT-T01`, `MVP02-BT-T02`, and the offline-only portion of
-`MVP02-BT-T03`, `MVP02-BT-T04` candidate/handoff preparation and
-`MVP02-BT-T05` recovery planning/diagnostics and
-`MVP02-BT-T06` private journal preparation are authorized
-for implementation. Per-task verification requires explicit operation
-authorization; this does not activate batch execution, authorize T07–T10, change the selected
-`STATE.json` checkpoint, enable live Codex, publish remotely or accept a feature.
-Executor Foundation and Live Codex Pilot capability gates remain independent.
+is an unselected approved design with ten tasks and individual plans. T01–T08
+provide the offline library foundation and guarded CLI; T09 synchronizes
+operator documentation. Their individual implementation grants do not activate
+batch execution or accept features. T10 is authorized for offline acceptance-test implementation and verification;
+formal acceptance and live canaries remain separate decisions. See the [batch CLI guide](../INSTALLATION.md#batch-cli-offline),
+[recovery guidance](../APATCH.md#batch-planning-and-recovery) and
+[regression inventory](../TESTS.md#batch-foundation-regression-inventory-not-accepted).
+
+The installed launcher supports preview and read-only status but refuses live
+run requests. The active MVP-01 checkpoint and all acceptance records are
+unchanged. Executor Foundation and Live Codex Pilot capability gates remain
+independent; per-task batch verification requires an activated workstream and
+explicit operation authorization. Planned spec paths are not supported by the
+current feature cross-reference schema, so existing partial code/test mappings
+do not establish batch activation or formal feature acceptance.
 
 ## History and archive
 
@@ -118,4 +121,5 @@ A generated document, passing check, ZIP, model response or Git commit does not 
 normative task list and normative task-to-plan links. `python3 tools/specs/validate_state.py`
 validates the developer checkpoint and selected task. These read-only structural
 checks do not substitute for application tests or canonical `apatch CHK`; the
-complete test suite is deferred until MVP01-T11.
+complete test suite is deferred until MVP01-T11 for the active MVP-01 workstream.
+Batch-specific checks and final acceptance follow the separate batch policy.

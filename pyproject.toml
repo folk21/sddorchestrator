@@ -21,6 +21,7 @@ dev = [
 
 [project.scripts]
 sddorchestrator = "sddorchestrator.bootstrap:main"
+sddo = "sddorchestrator.bootstrap:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

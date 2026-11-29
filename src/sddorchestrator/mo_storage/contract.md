@@ -53,3 +53,12 @@ nonprivate directories and concurrent legacy `.sddorchestrator-runtime/` state
 until explicitly migrated. `BatchDiagnosticWriter` writes allowlisted status
 codes and output digests through the injected private artifact store, without
 raw logs. Interrupted artifact/database writes may leave private orphan files.
+
+Read-only batch inspection uses `batch_runtime_paths(create=False)` and
+`SqliteRunStore(read_only=True)` to access an existing private schema-v2
+rollback-mode database in one read transaction. It does not create directories,
+initialize or migrate a schema, recover a journal, or allow database writes.
+Unexpected journal/WAL sidecars or unsupported schema/mode block inspection.
+`read_batch_terminal_report` returns an existing private report only if its
+bytes match the observed terminal journal snapshot; missing or contradictory
+reports are not recreated by inspection.

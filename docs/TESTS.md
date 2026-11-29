@@ -81,8 +81,8 @@ eligibility, real installed-apatch compatibility or MVP acceptance.
 
 The task loop's fixture adapters can exercise proposal/evidence flow without
 calling an actual model. There is no live `task run` CLI to test yet. Live
-Codex CLI tool-free isolation, model entitlement, and the proposed v2
-Luna/Sol profiles are **not verified** by these unit tests.
+Codex CLI tool-free isolation, model entitlement, and the batch logical
+Luna/Sol profiles are **not live-verified** by these unit tests.
 
 Additional focused regressions have been authored for the terminal `synced`
 `apatch STS` read-only case (`tests/test_apatch_lifecycle.py`), rejection of
@@ -150,13 +150,43 @@ gates. Missing evidence remains `UNKNOWN` / `BLOCKED`. No live canary may be
 started merely to complete the Python suite, and successful tests do not
 approve the full workstream or SDD feature acceptance.
 
+## Batch foundation regression inventory (not accepted)
+
+The [batch sub-specification](specs/planned/batch-task-implementation/subspec.md)
+contains the normative acceptance oracles `BT-A01`–`BT-A09`. Focused fixtures
+are present for the offline foundation; the final acceptance matrix belongs to
+[T10](specs/planned/batch-task-implementation/task_impl_plan_10_acceptance_tests.md).
+
+| Fixture | Scope |
+| --- | --- |
+| `tests/test_batch_task_selection.py` | Normative metadata, eligibility, dependencies and authorization |
+| `tests/test_batch_context_archive.py` | Bounded source-pinned context, direct dependency contracts and safe extensions |
+| `tests/test_batch_codex_profiles.py` | Trusted alias resolution, capability drift and refusal-only transport |
+| `tests/test_batch_candidate_handoff.py` | Candidate formats, exact source/write scope and trusted ZIP metadata |
+| `tests/test_batch_apatch_recovery.py` | Local operation planning, bounded diagnostics and uncertain effects |
+| `tests/test_batch_session_journal.py` | Schema migration, attempt budgets, private evidence and durable operation outcomes |
+| `tests/test_batch_coordinator.py` | Distinct tasks, bounded repair/context, interrupted attempts and unauthorized advancement |
+| `tests/test_batch_cli.py` | Bounded CLI arguments, default refusal, read-only status, trusted-envelope matching and existing command compatibility |
+
+The operator reported successful local checks and commits through T08 after
+its type-check correction. These are prior operational results, not fresh
+verification of the final revision or proof of live isolation. The final
+acceptance task must reconcile fixture coverage with every oracle and record
+actual commands, versions, exact source identity and outcomes. Missing live
+Codex containment/entitlement evidence and installed `apatch` automation
+compatibility remain `BLOCKED` or `NOT_RUN`; fixture success cannot replace
+those gates. A real canary requires separate authorization and an isolated
+environment, not the ordinary Python suite.
+
 ## Active SDD-stage testing policy
 
-- `GEN_CODE/CODE` (`DEVELOP`) authors focused regression tests but does not
+- MVP-01 `GEN_CODE/CODE` (`DEVELOP`) authors focused regression tests but does not
   execute/debug them or run canonical `CHK` as part of the task.
-- `UPD_DOCS/DOCS` (`DEVELOP`, T10) reviews guide accuracy and links without
+- For an activated batch workstream, per-task `FMT`, `CHK` and `CMT` require
+  explicit task and operation authorization; the final clean-HEAD `CHK` is not waived.
+- `UPD_DOCS/DOCS` (`DEVELOP`, MVP-01 T10 / batch T09) reviews guide accuracy and links without
   running application tests, editing CODE-owned contracts or claiming acceptance.
-- `GEN_TESTS/E2E_TESTS` (`ACCEPT`, T11) reconciles unit/integration coverage,
+- `GEN_TESTS/E2E_TESTS` (`ACCEPT`, MVP-01 T11 / batch T10) reconciles unit/integration coverage,
   runs the full suite and obtains a final clean-HEAD canonical `CHK` before an
   explicitly authorized merge. A failed check returns to the owning CODE
   task for a new follow-up change; changed source invalidates earlier evidence.
@@ -168,4 +198,5 @@ proposed FAST/SCOPED/FULL adaptive checks belong to an inactive v2
 specification; they do not override this policy.
 
 See [external apatch integration](APATCH.md) and the
-[final acceptance plan](specs/active/task-execution-loop/task_impl_plan_11_acceptance_tests.md).
+[MVP-01 final acceptance plan](specs/active/task-execution-loop/task_impl_plan_11_acceptance_tests.md)
+and the [batch final acceptance plan](specs/planned/batch-task-implementation/task_impl_plan_10_acceptance_tests.md).

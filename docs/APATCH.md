@@ -48,7 +48,7 @@ for that same ZIP. If `FMT` or `CHK` fails after application, inspect `STS`
 and resume the failed step from the existing applied state; never replay
 `APL` merely to repeat a check.
 
-The **currently operative** `DEVELOP` policy writes focused tests without
+The **MVP-01** `DEVELOP` policy writes focused tests without
 running/debugging them and defers canonical `CHK` until `MVP01-T11`.
 Intermediate local commits require the installed tool's approved deferred-
 check mechanism (for inspected reference versions,
@@ -80,6 +80,64 @@ proof of a successful remote action or developer acceptance.
 The library does not expose an initial-branch creation runner, final CHK
 pipeline or remote publication controller. The user-facing CLI has **no**
 `apatch` execution command.
+
+## Batch planning and recovery
+
+The offline batch foundation independently selects the normative workstream
+feature branch and complete task commit message. It validates untrusted
+structured edits, exact diffs or bounded candidate ZIPs through the shared
+ChangeSet gate, then re-emits trusted handoff metadata. A candidate ZIP is not
+an `apatch` handoff. The current coordinator uses the structured PATCH reply
+format; other formats are supported at the independent normalizer boundary.
+
+`BatchApatchRecoveryPlanner` produces advisory local stage order from fresh
+Git/STS, trusted authorization and installed-tool evidence. A first task on a
+clean synchronized base requires `APL` before `BRN`; a subsequent task or
+correction on the same unfinished feature branch requires a new verified ZIP
+and eligible follow-up, not another `BRN`. With an activated batch workstream
+and explicit operation grants, optional configured `FMT`, canonical `CHK` and
+`CMT` follow in order. The coordinator requires confirmed `CHK` and `CMT` and
+a clean resulting feature HEAD before advancing its operational cursor.
+The existing local client supports guarded follow-ups, not initial `BRN` or
+a final post-commit check pipeline; the coordinator's complete local workflow
+requires a trusted injected adapter. The default CLI does not invoke it.
+
+For manual recovery, first inspect the existing installed-tool checkpoint:
+
+```sh
+apatch op=STS skipApproves=true
+```
+
+| Observed state | Required handling |
+| --- | --- |
+| Confirmed `APL`, failed `FMT` or `CHK` | Keep the applied checkout. Diagnose and repair the owning task; resume the failed step after verifying STS and Git. Do not replay `APL`. |
+| Corrective source changes needed | Review a new uniquely named follow-up ZIP against the actual unfinished branch, verified predecessor and registry. Never reuse an old ZIP or recreate the branch. |
+| Unknown or interrupted effect | Stop and reconcile actual Git and STS evidence. A missing outcome or nonzero exit does not prove rollback. |
+| Confirmed `CHK` and `CMT` | Verify the clean resulting HEAD; independent eligibility is still required for the next task. |
+| Terminal `synced` on base | Inspection only; a later workstream handoff requires a new eligible branch lifecycle, not follow-up on the merged branch. |
+
+For an already applied PATCH whose `CHK` failed, after diagnosis and a safe
+correction to the existing checkout, the installed tool may resume checks as
+follows (only with explicit authorization and matching cached state):
+
+```sh
+apatch opSeq=CHK,STS skipApproves=true
+```
+
+If a corrective ZIP is needed, use a new handoff and the installed tool's
+verified follow-up rules; this is different from resuming the same ZIP. The
+batch coordinator itself does not fix dirty source or run rollback: a
+confirmed repairable `CHECK_FAILED` requires independently verified recovery
+to the original clean pinned baseline and a compatible patch registry before
+another model attempt. If that recovery cannot be established, the session
+stays blocked. `UNKNOWN` stops further side effects. Durable intents are
+written before operations; bounded diagnostic codes/digests and recorded
+outcomes are retained privately. See [session status](INSTALLATION.md#session-evidence-status-and-resume).
+
+`skipApproves=true` only affects supported confirmation prompts, not safety
+checks or grants. Remote `PSH`, `PR`, `MRG`, `SYN` are not batch operations;
+final clean-HEAD `CHK`, developer acceptance and publication authorization
+remain independent gates.
 
 ## Live Pilot review-only handoff (draft)
 
