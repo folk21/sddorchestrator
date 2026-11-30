@@ -21,6 +21,7 @@ from sddorchestrator.mo_models.api import (
     ModelResult,
     PilotSecurityRequest,
     PilotTransportObservation,
+    PilotTransportRequest,
 )
 from sddorchestrator.mo_sdd.api import BatchTaskAuthorization, GitSnapshot
 from sddorchestrator.mo_storage.api import (
@@ -119,6 +120,23 @@ class PilotProposalReviewRequest:
     approved_change_paths: tuple[str, ...]
     destination: Path
     commit_message: str
+
+
+@dataclass(frozen=True)
+class PilotNativeReviewRequest:
+    """Host-pinned review scope for one injected native fixture attempt."""
+
+    transport: PilotTransportRequest
+    repository: Path
+    expected_manifest_sha256: str
+    approved_change_paths: tuple[str, ...]
+    destination: Path
+    commit_message: str
+
+    @property
+    def security(self) -> PilotSecurityRequest:
+        """Use exactly the security request delivered to the fixture transport."""
+        return self.transport.security
 
 
 @dataclass(frozen=True)

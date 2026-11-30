@@ -1,4 +1,4 @@
-"""Review an already-observed pilot candidate without invoking an agent or Git."""
+"""Review pilot candidates through independent source and handoff gates."""
 
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ from sddorchestrator.mo_handoff.api import (
 from sddorchestrator.mo_models.api import (
     ExecutionMode,
     PilotCaptureStatus,
+    PilotNativeFixtureTransportProtocol,
     PilotSecurityInspectorProtocol,
     ReplyKind,
     RunStatus,
@@ -23,15 +24,17 @@ from sddorchestrator.mo_models.api import (
 )
 from sddorchestrator.mo_orchestration.api import (
     LoopStatus,
+    PilotNativeReviewRequest,
     PilotProposalReviewRequest,
     PilotProposalReviewResult,
 )
-from sddorchestrator.mo_sdd.api import GitRevisionReaderProtocol, GitSnapshot
+from sddorchestrator.mo_sdd.api import GitRevisionReaderProtocol, GitSnapshot, TaskSourceProtocol
 
 _SHA40 = re.compile(r"[0-9a-f]{40}\Z")
 _SHA256 = re.compile(r"[0-9a-f]{64}\Z")
 _FORBIDDEN_FILES = frozenset({"docs/specs/STATE.json", ".git", ".apatch"})
 _FORBIDDEN_PREFIXES = (".git/", ".apatch/", ".sddorchestrator-runtime/")
+_ReviewRequest = PilotProposalReviewRequest | PilotNativeReviewRequest
 
 
 def _blocked(code: str) -> PilotProposalReviewResult:
@@ -42,16 +45,21 @@ def _failed(code: str) -> PilotProposalReviewResult:
     return PilotProposalReviewResult(LoopStatus.FAILED, error_code=code)
 
 
-def _matches_task(request: PilotProposalReviewRequest) -> bool:
+def _matches_task(request: _ReviewRequest) -> bool:
     """Independently bind review inputs to the same authorized selection."""
     selection = request.security.selection
     context = selection.model_request.context
     task = selection.task
     auth = selection.authorization
     expected = tuple(sorted(set(request.approved_change_paths)))
+    mode = (
+        ExecutionMode.NATIVE_PROPOSAL_AGENT
+        if isinstance(request, PilotNativeReviewRequest)
+        else ExecutionMode.ISOLATED_AGENT
+    )
     return (
         selection.plugin_id == "codex_cli"
-        and selection.mode is ExecutionMode.ISOLATED_AGENT
+        and selection.mode is mode
         and auth is not None
         and auth.requirements_approved is True
         and auth.implementation_authorized is True
@@ -75,7 +83,7 @@ def _matches_task(request: PilotProposalReviewRequest) -> bool:
     )
 
 
-def _git_matches(git: GitSnapshot, request: PilotProposalReviewRequest) -> bool:
+def _git_matches(git: GitSnapshot, request: _ReviewRequest) -> bool:
     selection = request.security.selection
     return (
         git.clean is True
@@ -110,14 +118,32 @@ class PilotProposalReviewer:
         handoffs: HandoffProducerProtocol,
         *,
         preflight: PilotSecurityInspectorProtocol | None = None,
+        native_tasks: TaskSourceProtocol | None = None,
+        native_transport: PilotNativeFixtureTransportProtocol | None = None,
     ) -> None:
         self._git = git
         self._changes = changes
         self._handoffs = handoffs
         self._preflight = preflight if preflight is not None else default_pilot_security_inspector()
+        self._native_tasks = native_tasks
+        self._native_transport = native_transport
 
     def review(self, request: PilotProposalReviewRequest) -> PilotProposalReviewResult:
-        """Never execute a model, copy an agent tree, modify Git or call apatch."""
+        """Review an already-observed isolated candidate; never launch a model."""
+        return self._review(request)
+
+    def review_native_fixture(self, request: PilotNativeReviewRequest) -> PilotProposalReviewResult:
+        """Connect one trusted offline transport to independent review, not live execution."""
+        return self._review(request)
+
+    def _native_task_matches(self, request: PilotNativeReviewRequest) -> bool:
+        tasks = self._native_tasks
+        return (
+            tasks is not None
+            and tasks.select(request.repository) == request.security.selection.task
+        )
+
+    def _review(self, request: _ReviewRequest) -> PilotProposalReviewResult:
         if not _matches_task(request):
             return _blocked("PILOT_REVIEW_TASK_MISMATCH")
         context = request.security.selection.model_request.context
@@ -132,7 +158,7 @@ class PilotProposalReviewer:
                 or request.destination.exists()
             ):
                 return _blocked("PILOT_REVIEW_DESTINATION_UNSAFE")
-        except OSError:
+        except (OSError, RuntimeError):
             return _blocked("PILOT_REVIEW_PATH_UNVERIFIED")
         try:
             before = self._git.inspect(request.repository)
@@ -143,7 +169,57 @@ class PilotProposalReviewer:
         security = self._preflight.inspect(request.security)
         if security.status is not RunStatus.COMPLETED:
             return _blocked(security.error_code)
-        observation = request.transport
+        if isinstance(request, PilotNativeReviewRequest):
+            transport = self._native_transport
+            if transport is None or self._native_tasks is None:
+                return _blocked("PILOT_NATIVE_REVIEW_UNCONFIGURED")
+            evidence = request.security.native_evidence
+            if (
+                evidence is None
+                or request.security.attestation is not None
+                or evidence.workspace_sha256 != request.security.workspace_sha256
+                or evidence.base_commit != context.base_commit
+                or evidence.context_manifest_sha256 != context.manifest_sha256
+            ):
+                return _blocked("PILOT_NATIVE_REVIEW_EVIDENCE_MISMATCH")
+            if not request.commit_message.strip():
+                return _blocked("PILOT_REVIEW_COMMIT_MESSAGE_MISSING")
+            allowed = frozenset(request.approved_change_paths)
+            if any(not _safe_path(path, allowed) for path in allowed):
+                return _blocked("PILOT_REVIEW_CHANGES_OUT_OF_SCOPE")
+            try:
+                if not self._native_task_matches(request):
+                    return _blocked("PILOT_REVIEW_TASK_MISMATCH")
+                if not _git_matches(self._git.inspect(request.repository), request):
+                    return _blocked("PILOT_REVIEW_SOURCE_DRIFT")
+            except (OSError, ValueError):
+                return _blocked("PILOT_REVIEW_SOURCE_UNVERIFIED")
+            try:
+                result = transport.execute(request.transport)
+                if (
+                    request.repository.resolve(strict=True) != repository
+                    or context.repository.resolve(strict=True) != repository
+                    or not _git_matches(self._git.inspect(request.repository), request)
+                    or not self._native_task_matches(request)
+                ):
+                    return PilotProposalReviewResult(
+                        LoopStatus.UNKNOWN, "PILOT_REVIEW_SOURCE_DRIFT"
+                    )
+                if (
+                    request.destination.is_symlink()
+                    or request.destination.exists()
+                    or request.destination.resolve(strict=False) != destination
+                ):
+                    return PilotProposalReviewResult(
+                        LoopStatus.UNKNOWN, "PILOT_REVIEW_DESTINATION_UNSAFE"
+                    )
+            except Exception:
+                return PilotProposalReviewResult(
+                    LoopStatus.UNKNOWN, "PILOT_REVIEW_EXTERNAL_UNKNOWN"
+                )
+            observation, candidate = result.observation, result.candidate
+        else:
+            observation, candidate = request.transport, request.candidate
         if observation.status is PilotCaptureStatus.BLOCKED:
             return _blocked("PILOT_REVIEW_TRANSPORT_BLOCKED")
         if observation.status is PilotCaptureStatus.UNKNOWN:
@@ -156,15 +232,29 @@ class PilotProposalReviewer:
             return _failed("PILOT_REVIEW_TRANSPORT_FAILED")
         if (
             observation.terminal_event != "turn.completed"
-            or observation.event_count < 3
+            or observation.event_count < (4 if isinstance(request, PilotNativeReviewRequest) else 3)
             or observation.error_code is not None
             or observation.usage.source != "reported"
         ):
             return _failed("PILOT_REVIEW_CAPTURE_UNVERIFIED")
-        candidate = request.candidate
+        if candidate is None:
+            return _failed("PILOT_REVIEW_CANDIDATE_UNVERIFIED")
+        if (
+            isinstance(request, PilotNativeReviewRequest)
+            and candidate.status is RunStatus.BLOCKED
+            and candidate.error_code is None
+            and candidate.provider == "codex-cli"
+            and candidate.model == request.security.selection.model_request.model
+            and candidate.reply is not None
+            and candidate.reply.kind is ReplyKind.BLOCKED
+            and candidate.reply.base_commit == context.base_commit
+            and candidate.usage == observation.usage
+        ):
+            return _blocked("PILOT_REVIEW_MODEL_BLOCKED")
         reply = candidate.reply
         if (
             candidate.status is not RunStatus.COMPLETED
+            or candidate.error_code is not None
             or candidate.provider != "codex-cli"
             or candidate.model != request.security.selection.model_request.model
             or reply is None
@@ -189,6 +279,20 @@ class PilotProposalReviewer:
             # Independent validation runs before ZIP creation, never after it.
             if not _git_matches(self._git.inspect(request.repository), request):
                 return _blocked("PILOT_REVIEW_SOURCE_DRIFT")
+            if isinstance(request, PilotNativeReviewRequest):
+                if (
+                    request.repository.resolve(strict=True) != repository
+                    or context.repository.resolve(strict=True) != repository
+                ):
+                    return _blocked("PILOT_REVIEW_REPOSITORY_MISMATCH")
+                if not self._native_task_matches(request):
+                    return _blocked("PILOT_REVIEW_TASK_MISMATCH")
+                if (
+                    request.destination.is_symlink()
+                    or request.destination.exists()
+                    or request.destination.resolve(strict=False) != destination
+                ):
+                    return _blocked("PILOT_REVIEW_DESTINATION_UNSAFE")
             handoff = self._handoffs.produce(
                 HandoffRequest(
                     context=context,
@@ -199,7 +303,7 @@ class PilotProposalReviewer:
             )
         except (ChangeValidationError, HandoffError) as exc:
             return _failed(exc.code)
-        except (OSError, ValueError):
+        except (OSError, ValueError, RuntimeError):
             return PilotProposalReviewResult(LoopStatus.UNKNOWN, "PILOT_REVIEW_EXTERNAL_UNKNOWN")
         try:
             current = self._git.inspect(request.repository)

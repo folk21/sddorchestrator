@@ -9,6 +9,7 @@ from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
+from unittest.mock import Mock
 
 from sddorchestrator.mo_apatch.api import (
     ApatchStatus,
@@ -23,8 +24,11 @@ from sddorchestrator.mo_models.api import (
     ModelReply,
     ModelRequest,
     ModelResult,
+    PilotNativeProtectionEvidence,
+    PilotNativeTransportResult,
     PilotSecurityRequest,
     PilotSecurityResult,
+    PilotTransportRequest,
     ReplyKind,
     RunStatus,
 )
@@ -32,6 +36,7 @@ from sddorchestrator.mo_models.pilot_security import PilotSecurityPreflight
 from sddorchestrator.mo_orchestration.api import (
     LoopError,
     LoopStatus,
+    PilotNativeReviewRequest,
     TaskContextScope,
     TaskRunReport,
     TaskRunRequest,
@@ -525,6 +530,46 @@ class PilotProposalReviewTests(TestCase):
         self.git = FixturePilotGit()
         self.changes = CountingPilotChanges()
         self.handoffs = CountingPilotHandoff()
+        self.native_tasks = FakeSelection(self.repository)
+        self.native_tasks.task = task
+        self.native_transport = Mock()
+        self.native_transport.execute.return_value = PilotNativeTransportResult(
+            replace(capture, event_count=4), candidate
+        )
+        native_security = replace(
+            security,
+            selection=replace(security.selection, mode=ExecutionMode.NATIVE_PROPOSAL_AGENT),
+            native_evidence=PilotNativeProtectionEvidence(
+                issuer="fixture",
+                policy_id="fixture",
+                policy_sha256="d" * 64,
+                workspace_sha256=security.workspace_sha256,
+                context_manifest_sha256=bundle.manifest_sha256,
+                base_commit=BASE,
+                installation_fingerprint="e" * 64,
+                evidence_sha256="f" * 64,
+                observed_at_utc="2026-11-30T00:00:00+00:00",
+                expires_at_utc="2026-11-30T00:00:30+00:00",
+            ),
+        )
+        self.native_request = PilotNativeReviewRequest(
+            PilotTransportRequest(native_security),
+            self.repository,
+            bundle.manifest_sha256,
+            (PATH,),
+            self.destination,
+            self.request.commit_message,
+        )
+
+    def _native_reviewer(self, *, allow_fixture: bool = False) -> PilotProposalReviewer:
+        return PilotProposalReviewer(
+            self.git,
+            self.changes,
+            self.handoffs,
+            preflight=FixturePilotPreflight() if allow_fixture else None,
+            native_tasks=self.native_tasks,
+            native_transport=self.native_transport,
+        )
 
     def _reviewer(self, *, allow_fixture: bool = False) -> PilotProposalReviewer:
         return PilotProposalReviewer(
@@ -660,4 +705,98 @@ class PilotProposalReviewTests(TestCase):
         observed = self._reviewer(allow_fixture=True).review(changed)
         self.assertEqual("PILOT_REVIEW_DESTINATION_UNSAFE", observed.error_code)
         self.assertEqual(0, self.changes.calls)
+        self.assertEqual(0, self.handoffs.calls)
+
+    def test_native_default_preflight_prevents_dispatch(self) -> None:
+        observed = self._native_reviewer().review_native_fixture(self.native_request)
+        self.assertEqual(LoopStatus.BLOCKED, observed.status)
+        self.assertEqual("PILOT_POLICY_NOT_APPROVED", observed.error_code)
+        self.native_transport.execute.assert_not_called()
+        self.assertEqual(0, self.changes.calls)
+        self.assertEqual(0, self.handoffs.calls)
+
+    def test_native_fixture_review_uses_exact_pinned_request_once(self) -> None:
+        observed = self._native_reviewer(allow_fixture=True).review_native_fixture(
+            self.native_request
+        )
+        self.assertEqual(LoopStatus.REVIEW_REQUIRED, observed.status, observed.error_code)
+        self.native_transport.execute.assert_called_once_with(self.native_request.transport)
+        self.assertEqual((PATH,), observed.changed_paths)
+        self.assertEqual(1, self.changes.calls)
+        self.assertEqual(1, self.handoffs.calls)
+        self.assertEqual([], list(self.repository.iterdir()))
+
+    def test_native_rejects_detached_candidate_and_scope_rebinding(self) -> None:
+        reviewer = self._native_reviewer(allow_fixture=True)
+        detached = replace(self.request, security=self.native_request.security)
+        self.assertEqual(LoopStatus.BLOCKED, reviewer.review(detached).status)
+        for changed in (
+            replace(self.native_request, expected_manifest_sha256="0" * 64),
+            replace(self.native_request, approved_change_paths=("other.py",)),
+            replace(self.native_request, destination=self.repository / "inside.zip"),
+        ):
+            with self.subTest(changed=changed.destination):
+                self.assertEqual(LoopStatus.BLOCKED, reviewer.review_native_fixture(changed).status)
+        self.native_transport.execute.assert_not_called()
+        self.assertEqual(0, self.changes.calls)
+        self.assertEqual(0, self.handoffs.calls)
+
+    def test_native_requires_independent_task_and_matching_workspace(self) -> None:
+        reviewer = self._native_reviewer(allow_fixture=True)
+        original = self.native_tasks.task
+        self.native_tasks.task = replace(original, plan_text="Different plan")
+        observed = reviewer.review_native_fixture(self.native_request)
+        self.assertEqual("PILOT_REVIEW_TASK_MISMATCH", observed.error_code)
+        self.native_tasks.task = original
+        security = replace(self.native_request.security, workspace_sha256="0" * 64)
+        changed = replace(
+            self.native_request, transport=replace(self.native_request.transport, security=security)
+        )
+        observed = reviewer.review_native_fixture(changed)
+        self.assertEqual("PILOT_NATIVE_REVIEW_EVIDENCE_MISMATCH", observed.error_code)
+        self.native_transport.execute.assert_not_called()
+        self.assertEqual(0, self.handoffs.calls)
+
+    def test_native_post_transport_source_drift_prevents_review(self) -> None:
+        def drift(request: PilotTransportRequest) -> PilotNativeTransportResult:
+            self.git.clean = False
+            return PilotNativeTransportResult(
+                replace(self.request.transport, event_count=4), self.request.candidate
+            )
+
+        self.native_transport.execute.side_effect = drift
+        observed = self._native_reviewer(allow_fixture=True).review_native_fixture(
+            self.native_request
+        )
+        self.assertEqual(LoopStatus.UNKNOWN, observed.status)
+        self.assertEqual("PILOT_REVIEW_SOURCE_DRIFT", observed.error_code)
+        self.assertEqual(0, self.changes.calls)
+        self.assertEqual(0, self.handoffs.calls)
+
+    def test_native_transport_failure_or_missing_candidate_prevents_handoff(self) -> None:
+        from sddorchestrator.mo_models.api import PilotCaptureStatus
+
+        reviewer = self._native_reviewer(allow_fixture=True)
+        for capture_status, expected in (
+            (PilotCaptureStatus.UNKNOWN, LoopStatus.UNKNOWN),
+            (PilotCaptureStatus.BLOCKED, LoopStatus.BLOCKED),
+            (PilotCaptureStatus.TIMED_OUT, LoopStatus.FAILED),
+            (PilotCaptureStatus.CANCELLED, LoopStatus.FAILED),
+            (PilotCaptureStatus.COMPLETED, LoopStatus.FAILED),
+        ):
+            with self.subTest(status=capture_status):
+                self.native_transport.execute.return_value = PilotNativeTransportResult(
+                    replace(self.request.transport, status=capture_status, event_count=4)
+                )
+                observed = reviewer.review_native_fixture(self.native_request)
+                self.assertEqual(expected, observed.status)
+        self.assertEqual(0, self.changes.calls)
+        self.assertEqual(0, self.handoffs.calls)
+
+    def test_native_validated_scope_cannot_expand(self) -> None:
+        self.changes.path = "docs/specs/STATE.json"
+        observed = self._native_reviewer(allow_fixture=True).review_native_fixture(
+            self.native_request
+        )
+        self.assertEqual("PILOT_REVIEW_CHANGES_OUT_OF_SCOPE", observed.error_code)
         self.assertEqual(0, self.handoffs.calls)

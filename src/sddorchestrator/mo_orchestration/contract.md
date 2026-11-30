@@ -48,6 +48,21 @@ are rejected. Independent ChangeSet and ZIP checks, plus post-handoff Git
 identity checks, remain mandatory; uncertain effects return `UNKNOWN`.
 The reviewer does not launch Codex, execute `apatch` or grant acceptance.
 
+`review_native_fixture` accepts a trusted `PilotNativeReviewRequest` and a
+separately injected selected-task source and native fixture transport. It does
+not accept detached native candidate and capture pairs through the isolated
+review entry point. The exact task and plan, approved dependencies, Git identity,
+manifest, change scope, native workspace evidence and external destination are
+pinned before a single fixture call. The default preflight refuses before
+transport dispatch. Missing adapters, mismatched identity or an unsafe scope
+block; source or destination drift and uncertain effects after dispatch prevent
+handoff. Only the candidate returned with the completed observation by that
+trusted fixture transport enters the existing ChangeSet and ZIP checks. Model
+refusals, missing or invalid proposals, timeouts and cancellation do not publish
+a ZIP; no retry or workspace-copy fallback occurs. The result is review-only,
+not a live execution authorization. No production native transport, CLI or
+batch integration is composed.
+
 ## Offline batch coordination
 
 `BatchCoordinatorProtocol` accepts one independently authorized target and an
