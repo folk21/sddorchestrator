@@ -55,22 +55,22 @@ Task authorizations are listed individually below. Their order is a proposed imp
 
 | Task | Type | Area | Run type | Advisory plan | Dependencies | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| [MVP02-BT-T01](#mvp02-bt-t01) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_01_sdd_metadata_authorization.md) | Approved governance transition | APPROVED |
-| [MVP02-BT-T02](#mvp02-bt-t02) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_02_bounded_context_archive.md) | T01 | APPROVED |
-| [MVP02-BT-T03](#mvp02-bt-t03) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_03_codex_profiles_transport.md) | T01; independent executor isolation gate for live execution | APPROVED |
-| [MVP02-BT-T04](#mvp02-bt-t04) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_04_candidate_normalization_handoff.md) | T01, T02 | APPROVED |
-| [MVP02-BT-T05](#mvp02-bt-t05) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_05_apatch_diagnostics_recovery.md) | T01, T04 | APPROVED |
-| [MVP02-BT-T06](#mvp02-bt-t06) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_06_session_journal.md) | T01 | APPROVED |
-| [MVP02-BT-T07](#mvp02-bt-t07) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_07_batch_coordinator_retry.md) | T02–T06 | APPROVED |
-| [MVP02-BT-T08](#mvp02-bt-t08) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_08_cli_composition.md) | T07 | APPROVED |
-| [MVP02-BT-T09](#mvp02-bt-t09) | `UPD_DOCS` | `DOCS` | `DEVELOP` | [Plan](task_impl_plan_09_documentation_sync.md) | T01–T08 | APPROVED |
-| [MVP02-BT-T10](#mvp02-bt-t10) | `GEN_TESTS` | `E2E_TESTS` | `ACCEPT` | [Plan](task_impl_plan_10_acceptance_tests.md) | T01–T09 | APPROVED |
+| [MVP02-BT-T01](#mvp02-bt-t01) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_01_sdd_metadata_authorization.md) | None | APPROVED |
+| [MVP02-BT-T02](#mvp02-bt-t02) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_02_bounded_context_archive.md) | MVP02-BT-T01 | APPROVED |
+| [MVP02-BT-T03](#mvp02-bt-t03) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_03_codex_profiles_transport.md) | MVP02-BT-T01 | APPROVED |
+| [MVP02-BT-T04](#mvp02-bt-t04) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_04_candidate_normalization_handoff.md) | MVP02-BT-T01, MVP02-BT-T02 | APPROVED |
+| [MVP02-BT-T05](#mvp02-bt-t05) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_05_apatch_diagnostics_recovery.md) | MVP02-BT-T01, MVP02-BT-T04 | APPROVED |
+| [MVP02-BT-T06](#mvp02-bt-t06) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_06_session_journal.md) | MVP02-BT-T01 | APPROVED |
+| [MVP02-BT-T07](#mvp02-bt-t07) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_07_batch_coordinator_retry.md) | MVP02-BT-T02, MVP02-BT-T03, MVP02-BT-T04, MVP02-BT-T05, MVP02-BT-T06 | APPROVED |
+| [MVP02-BT-T08](#mvp02-bt-t08) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_08_cli_composition.md) | MVP02-BT-T07 | APPROVED |
+| [MVP02-BT-T09](#mvp02-bt-t09) | `UPD_DOCS` | `DOCS` | `DEVELOP` | [Plan](task_impl_plan_09_documentation_sync.md) | MVP02-BT-T01, MVP02-BT-T02, MVP02-BT-T03, MVP02-BT-T04, MVP02-BT-T05, MVP02-BT-T06, MVP02-BT-T07, MVP02-BT-T08 | APPROVED |
+| [MVP02-BT-T10](#mvp02-bt-t10) | `GEN_TESTS` | `E2E_TESTS` | `ACCEPT` | [Plan](task_impl_plan_10_acceptance_tests.md) | MVP02-BT-T01, MVP02-BT-T02, MVP02-BT-T03, MVP02-BT-T04, MVP02-BT-T05, MVP02-BT-T06, MVP02-BT-T07, MVP02-BT-T08, MVP02-BT-T09 | APPROVED |
 
 ### MVP02-BT-T01
 
 **Task:** SDD metadata, authorization and task eligibility · **type:** `GEN_CODE` · **area:** `CODE` · **rtype:** `DEVELOP` · **Status:** APPROVED for implementation; acceptance pending.
 
-**Dependencies:** Approved governance transition. **Requirements:** `BT-R01`, `BT-R02`, `BT-R03`, `BT-R11`. **Oracle:** `BT-A01`, `BT-A08`. **Feature IDs:** `SDD.TASK_DISCOVERY`, `SDD.SCOPE_PROGRESS`. **Plan:** [task_impl_plan_01_sdd_metadata_authorization.md](task_impl_plan_01_sdd_metadata_authorization.md).
+**Dependencies:** None. **Requirements:** `BT-R01`, `BT-R02`, `BT-R03`, `BT-R11`. **Oracle:** `BT-A01`, `BT-A08`. **Feature IDs:** `SDD.TASK_DISCOVERY`, `SDD.SCOPE_PROGRESS`. **Plan:** [task_impl_plan_01_sdd_metadata_authorization.md](task_impl_plan_01_sdd_metadata_authorization.md).
 
 **Commit message:**
 
@@ -81,6 +81,8 @@ Parse trusted workstream branches and task commit messages, then resolve
 eligible tasks without treating operational progress as acceptance.
 ```
 
+**Execution prerequisite:** Approved governance transition.
+
 #### Required outcome
 
 Provide deterministic task metadata and eligibility decisions bound to one verified target revision; preserve existing single-task selection and refuse any unapproved batch policy or checkpoint transition.
@@ -89,7 +91,7 @@ Provide deterministic task metadata and eligibility decisions bound to one verif
 
 **Task:** Bounded module-map context archive · **type:** `GEN_CODE` · **area:** `CODE` · **rtype:** `DEVELOP` · **Status:** APPROVED for implementation; acceptance pending.
 
-**Dependencies:** T01. **Requirements:** `BT-R04`, `BT-R05`. **Oracle:** `BT-A02`. **Feature IDs:** `CONTEXT.RULE_BASED`, `CONTEXT.ON_DEMAND`. **Plan:** [task_impl_plan_02_bounded_context_archive.md](task_impl_plan_02_bounded_context_archive.md).
+**Dependencies:** `MVP02-BT-T01`. **Requirements:** `BT-R04`, `BT-R05`. **Oracle:** `BT-A02`. **Feature IDs:** `CONTEXT.RULE_BASED`, `CONTEXT.ON_DEMAND`. **Plan:** [task_impl_plan_02_bounded_context_archive.md](task_impl_plan_02_bounded_context_archive.md).
 
 **Commit message:**
 
@@ -108,7 +110,7 @@ Produce verified portable context input from owning modules and direct public de
 
 **Task:** Verified Codex transport and model profiles · **type:** `GEN_CODE` · **area:** `CODE` · **rtype:** `DEVELOP` · **Status:** APPROVED for offline profile/transport preparation; live execution blocked; acceptance pending.
 
-**Dependencies:** T01 and independent executor isolation gate. **Requirements:** `BT-R01`, `BT-R06`. **Oracle:** `BT-A03`. **Feature IDs:** `EXECUTION.PLUGINS`, `EXECUTION.MODEL_ROUTING`. **Plan:** [task_impl_plan_03_codex_profiles_transport.md](task_impl_plan_03_codex_profiles_transport.md).
+**Dependencies:** `MVP02-BT-T01`. **Requirements:** `BT-R01`, `BT-R06`. **Oracle:** `BT-A03`. **Feature IDs:** `EXECUTION.PLUGINS`, `EXECUTION.MODEL_ROUTING`. **Plan:** [task_impl_plan_03_codex_profiles_transport.md](task_impl_plan_03_codex_profiles_transport.md).
 
 **Commit message:**
 
@@ -119,6 +121,8 @@ Bind work and retry aliases to verified installed capabilities and refuse
 coding execution when isolation or entitlement remains unknown.
 ```
 
+**Live execution prerequisite:** Independent executor isolation gate; offline preparation does not establish or waive this gate.
+
 #### Required outcome
 
 Expose trusted model-profile resolution and a bounded, typed transport request with an injectable fake-process boundary. The built-in transport remains refusal-only: successful capability probes and profile mapping do not establish independent host isolation, model entitlement, or permission to spawn Codex. A separate approved mode-specific protection gate and integration task are required for any live process; the native proposal-agent candidate does not change current offline authorization.
@@ -127,7 +131,7 @@ Expose trusted model-profile resolution and a bounded, typed transport request w
 
 **Task:** Candidate parsing and trusted ZIP handoff · **type:** `GEN_CODE` · **area:** `CODE` · **rtype:** `DEVELOP` · **Status:** APPROVED for offline implementation; acceptance pending.
 
-**Dependencies:** T01, T02. **Requirements:** `BT-R03`, `BT-R07`. **Oracle:** `BT-A04`. **Feature IDs:** `CHANGES.VALIDATION`, `CHANGES.ZIP_HANDOFF`. **Plan:** [task_impl_plan_04_candidate_normalization_handoff.md](task_impl_plan_04_candidate_normalization_handoff.md).
+**Dependencies:** `MVP02-BT-T01`, `MVP02-BT-T02`. **Requirements:** `BT-R03`, `BT-R07`. **Oracle:** `BT-A04`. **Feature IDs:** `CHANGES.VALIDATION`, `CHANGES.ZIP_HANDOFF`. **Plan:** [task_impl_plan_04_candidate_normalization_handoff.md](task_impl_plan_04_candidate_normalization_handoff.md).
 
 **Commit message:**
 
@@ -146,7 +150,7 @@ Accept bounded candidate formats without trusting embedded metadata and emit onl
 
 **Task:** Safe apatch sequencing, diagnostics and recovery · **type:** `GEN_CODE` · **area:** `CODE` · **rtype:** `DEVELOP` · **Status:** APPROVED for offline preparation; acceptance pending.
 
-**Dependencies:** T01, T04. **Requirements:** `BT-R08`, `BT-R09`, `BT-R10`. **Oracle:** `BT-A05`, `BT-A07`. **Feature IDs:** `APATCH.LOCAL_WORKFLOW`, `APATCH.RECOVERY`. **Plan:** [task_impl_plan_05_apatch_diagnostics_recovery.md](task_impl_plan_05_apatch_diagnostics_recovery.md).
+**Dependencies:** `MVP02-BT-T01`, `MVP02-BT-T04`. **Requirements:** `BT-R08`, `BT-R09`, `BT-R10`. **Oracle:** `BT-A05`, `BT-A07`. **Feature IDs:** `APATCH.LOCAL_WORKFLOW`, `APATCH.RECOVERY`. **Plan:** [task_impl_plan_05_apatch_diagnostics_recovery.md](task_impl_plan_05_apatch_diagnostics_recovery.md).
 
 **Commit message:**
 
@@ -165,7 +169,7 @@ Provide inspected-version-compatible local operation planning, bounded evidence 
 
 **Task:** Durable batch session journal · **type:** `GEN_CODE` · **area:** `CODE` · **rtype:** `DEVELOP` · **Status:** APPROVED for offline implementation; acceptance pending.
 
-**Dependencies:** T01. **Requirements:** `BT-R01`, `BT-R02`, `BT-R10`, `BT-R11`. **Oracle:** `BT-A01`, `BT-A07`, `BT-A08`. **Feature IDs:** `OBS.DURABLE_RUNS`, `OBS.STRUCTURED_LOGS`. **Plan:** [task_impl_plan_06_session_journal.md](task_impl_plan_06_session_journal.md).
+**Dependencies:** `MVP02-BT-T01`. **Requirements:** `BT-R01`, `BT-R02`, `BT-R10`, `BT-R11`. **Oracle:** `BT-A01`, `BT-A07`, `BT-A08`. **Feature IDs:** `OBS.DURABLE_RUNS`, `OBS.STRUCTURED_LOGS`. **Plan:** [task_impl_plan_06_session_journal.md](task_impl_plan_06_session_journal.md).
 
 **Commit message:**
 
@@ -184,7 +188,7 @@ Persist bounded task sessions, retries, statuses, evidence identities and summar
 
 **Task:** Batch orchestration and bounded repair · **type:** `GEN_CODE` · **area:** `CODE` · **rtype:** `DEVELOP` · **Status:** APPROVED for offline implementation; acceptance pending.
 
-**Dependencies:** T02–T06. **Requirements:** `BT-R01`, `BT-R02`, `BT-R05`, `BT-R09`, `BT-R11`. **Oracle:** `BT-A01`, `BT-A06`, `BT-A08`. **Feature IDs:** `EXECUTION.TASK_LOOP`, `EXECUTION.BOUNDED_REPAIR`. **Plan:** [task_impl_plan_07_batch_coordinator_retry.md](task_impl_plan_07_batch_coordinator_retry.md).
+**Dependencies:** `MVP02-BT-T02`, `MVP02-BT-T03`, `MVP02-BT-T04`, `MVP02-BT-T05`, `MVP02-BT-T06`. **Requirements:** `BT-R01`, `BT-R02`, `BT-R05`, `BT-R09`, `BT-R11`. **Oracle:** `BT-A01`, `BT-A06`, `BT-A08`. **Feature IDs:** `EXECUTION.TASK_LOOP`, `EXECUTION.BOUNDED_REPAIR`. **Plan:** [task_impl_plan_07_batch_coordinator_retry.md](task_impl_plan_07_batch_coordinator_retry.md).
 
 **Commit message:**
 
@@ -203,7 +207,7 @@ Coordinate up to `iterations` distinct tasks, use the retry profile only for aut
 
 **Task:** Batch CLI and dependency composition · **type:** `GEN_CODE` · **area:** `CODE` · **rtype:** `DEVELOP` · **Status:** APPROVED for guarded offline implementation; acceptance pending.
 
-**Dependencies:** T07. **Requirements:** `BT-R01`, `BT-R06`, `BT-R10`. **Oracle:** `BT-A01`, `BT-A03`, `BT-A07`. **Feature IDs:** `CLI.TASK_CONTROL`. **Plan:** [task_impl_plan_08_cli_composition.md](task_impl_plan_08_cli_composition.md).
+**Dependencies:** `MVP02-BT-T07`. **Requirements:** `BT-R01`, `BT-R06`, `BT-R10`. **Oracle:** `BT-A01`, `BT-A03`, `BT-A07`. **Feature IDs:** `CLI.TASK_CONTROL`. **Plan:** [task_impl_plan_08_cli_composition.md](task_impl_plan_08_cli_composition.md).
 
 **Commit message:**
 
@@ -222,7 +226,7 @@ Provide the proposed CLI syntax and truthful terminal/session reports while reta
 
 **Task:** Batch workflow documentation synchronization · **type:** `UPD_DOCS` · **area:** `DOCS` · **rtype:** `DEVELOP` · **Status:** APPROVED for documentation synchronization; acceptance pending.
 
-**Dependencies:** T01–T08. **Requirements:** `BT-R03`, `BT-R06`, `BT-R08`, `BT-R10`, `BT-R11`. **Oracle:** `BT-A07`, `BT-A08`. **Feature IDs:** `DOCS.SCOPE_SYNC`. **Plan:** [task_impl_plan_09_documentation_sync.md](task_impl_plan_09_documentation_sync.md).
+**Dependencies:** `MVP02-BT-T01`, `MVP02-BT-T02`, `MVP02-BT-T03`, `MVP02-BT-T04`, `MVP02-BT-T05`, `MVP02-BT-T06`, `MVP02-BT-T07`, `MVP02-BT-T08`. **Requirements:** `BT-R03`, `BT-R06`, `BT-R08`, `BT-R10`, `BT-R11`. **Oracle:** `BT-A07`, `BT-A08`. **Feature IDs:** `DOCS.SCOPE_SYNC`. **Plan:** [task_impl_plan_09_documentation_sync.md](task_impl_plan_09_documentation_sync.md).
 
 **Commit message:**
 
@@ -241,7 +245,7 @@ Synchronize operator-facing guides and navigation with observed supported and bl
 
 **Task:** Batch integration and acceptance tests · **type:** `GEN_TESTS` · **area:** `E2E_TESTS` · **rtype:** `ACCEPT` · **Status:** APPROVED for offline acceptance-test implementation and verification; acceptance pending.
 
-**Dependencies:** T01–T09. **Requirements:** `BT-R01`–`BT-R12`. **Oracle:** `BT-A01`–`BT-A09`. **Feature IDs:** `TESTING.E2E`, `CHECKS.NON_LLM`. **Plan:** [task_impl_plan_10_acceptance_tests.md](task_impl_plan_10_acceptance_tests.md).
+**Dependencies:** `MVP02-BT-T01`, `MVP02-BT-T02`, `MVP02-BT-T03`, `MVP02-BT-T04`, `MVP02-BT-T05`, `MVP02-BT-T06`, `MVP02-BT-T07`, `MVP02-BT-T08`, `MVP02-BT-T09`. **Requirements:** `BT-R01`, `BT-R02`, `BT-R03`, `BT-R04`, `BT-R05`, `BT-R06`, `BT-R07`, `BT-R08`, `BT-R09`, `BT-R10`, `BT-R11`, `BT-R12`. **Oracle:** `BT-A01`–`BT-A09`. **Feature IDs:** `TESTING.E2E`, `CHECKS.NON_LLM`. **Plan:** [task_impl_plan_10_acceptance_tests.md](task_impl_plan_10_acceptance_tests.md).
 
 **Commit message:**
 

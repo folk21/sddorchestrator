@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
-import json
 import re
 import sys
 from pathlib import Path
 
 import jsonschema
 import yaml
-from validate_docs import document, feature_ids, spec_identity, validate_subspec
+from validate_docs import document, feature_ids, validate_subspec
+
+from sddorchestrator.mo_sdd.selection import spec_identity, strict_json
 
 ROOT = Path(__file__).resolve().parents[2]
 SPEC = ROOT / "docs/specs"
@@ -17,8 +18,8 @@ SPEC = ROOT / "docs/specs"
 
 def main() -> int:
     try:
-        checkpoint = json.loads((SPEC / "STATE.json").read_text(encoding="utf-8"))
-        schema = json.loads((SPEC / "state.schema.json").read_text(encoding="utf-8"))
+        checkpoint = strict_json((SPEC / "STATE.json").read_text(encoding="utf-8"))
+        schema = strict_json((SPEC / "state.schema.json").read_text(encoding="utf-8"))
         jsonschema.validate(checkpoint, schema)
         streams = checkpoint["workstreams"]
         ids = [entry["id"] for entry in streams]

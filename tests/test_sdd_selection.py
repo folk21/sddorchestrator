@@ -76,9 +76,20 @@ def make_fixture(root: Path) -> Path:
         "description: Minimal normative task example.\n"
         "---\n"
         "# Example Sub-spec\n"
+        "- **Stage:** `MVP-01`.\n"
+        "- **Workstream:** `mvp-01-task-loop`.\n"
+        "- **Status:** APPROVED.\n"
         "- **Requirements approval:** APPROVED.\n"
+        "- **Implementation authorization:** GRANTED for `MVP01-T02`.\n"
+        "| [MVP01-T01](#mvp01-t01) | `GEN_CODE` | `CODE` | `DEVELOP` "
+        "| [Plan](task_impl_plan_01_fixture.md) | None | DRAFT |\n"
         "| [MVP01-T02](#mvp01-t02) | `GEN_CODE` | `CODE` | `DEVELOP` "
-        f"| [Plan]({PLAN_NAME}) | T01 | APPROVED |\n"
+        f"| [Plan]({PLAN_NAME}) | MVP01-T01 | APPROVED |\n"
+        "### MVP01-T01\n"
+        "**Task:** Prior fixture · **type:** `GEN_CODE` · **area:** `CODE` · "
+        "**rtype:** `DEVELOP` · **Status:** DRAFT.\n"
+        "**Dependencies:** None. · **Advisory plan:** [Plan](task_impl_plan_01_fixture.md).\n"
+        "**Feature IDs:** `SDD.TASK_DISCOVERY`.\n"
         "### MVP01-T02\n"
         "**Task:** Discovery · **type:** `GEN_CODE` · **area:** `CODE` · "
         "**rtype:** `DEVELOP` · **Status:** APPROVED: selected.\n"
@@ -200,7 +211,7 @@ class SddSelectionTests(TestCase):
             spec.write_text(
                 spec.read_text(encoding="utf-8")
                 .replace("**Status:** APPROVED: selected.", "**Status:** DRAFT: not authorized.")
-                .replace("| T01 | APPROVED |", "| T01 | DRAFT |"),
+                .replace("| MVP01-T01 | APPROVED |", "| MVP01-T01 | DRAFT |"),
                 encoding="utf-8",
             )
             with self.assertRaises(TaskSelectionError) as invalid:

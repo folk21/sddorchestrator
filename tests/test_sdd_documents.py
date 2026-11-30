@@ -1,12 +1,23 @@
 """Check evolving SDD documents and reject malformed independent workstreams."""
 
 import json
+import os
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
+
+from sddorchestrator.mo_sdd.api import (
+    BatchTaskAuthorization,
+    BatchTaskProgress,
+    GitSnapshot,
+    TaskAuthorization,
+    TaskSelectionError,
+)
+from sddorchestrator.mo_sdd.batch import BatchTaskSelector
+from sddorchestrator.mo_sdd.selection import TaskSelector
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -15,6 +26,7 @@ def run_validator(root: Path, name: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         [sys.executable, "-B", str(root / "tools/specs" / name)],
         cwd=root,
+        env={**os.environ, "PYTHONPATH": str(ROOT / "src")},
         capture_output=True,
         text=True,
         check=False,
@@ -22,9 +34,17 @@ def run_validator(root: Path, name: str) -> subprocess.CompletedProcess[str]:
     )
 
 
-def write_fixture(root: Path, task_id: str, *, count: int = 1) -> tuple[Path, Path]:
+def write_fixture(
+    root: Path,
+    task_id: str,
+    *,
+    count: int = 1,
+    workstream: str = "sample-workstream",
+    stage: str = "RELEASE-7",
+    feature_branch: str | None = None,
+) -> tuple[Path, Path]:
     """Use a different target workstream and task IDs, not repository-specific fixtures."""
-    scope = root / "docs/specs/active/sample-workstream"
+    scope = root / "docs/specs/active" / workstream
     scope.mkdir(parents=True)
     tools = root / "tools/specs"
     tools.mkdir(parents=True)
@@ -57,6 +77,12 @@ def write_fixture(root: Path, task_id: str, *, count: int = 1) -> tuple[Path, Pa
             f"· **rtype:** `DEVELOP` · **Status:** {status}.\n\n"
             f"**Dependencies:** {dependency}. · **Advisory plan:** [Plan]({name}).\n\n"
             "**Feature IDs:** `SAMPLE.SELECT`.\n"
+            + (
+                f"\n**Commit message:**\n\n```text\nImplement {identifier}\n\n"
+                "Complete the approved fixture task.\n```\n"
+                if feature_branch is not None
+                else ""
+            )
         )
         (scope / name).write_text(
             "---\ntype: GEN_CODE\ntitle: Fixture plan\ndescription: Fixture\n"
@@ -67,10 +93,12 @@ def write_fixture(root: Path, task_id: str, *, count: int = 1) -> tuple[Path, Pa
     spec = scope / "subspec.md"
     spec.write_text(
         "---\ntype: Specification\ntitle: Sample\ndescription: Fixture\n---\n# Sample\n\n"
-        "- **Stage:** `RELEASE-7`.\n- **Workstream:** `sample-workstream`.\n"
+        f"- **Stage:** `{stage}`.\n- **Workstream:** `{workstream}`.\n"
         "- **Status:** APPROVED.\n- **Requirements approval:** APPROVED.\n"
         f"- **Implementation authorization:** GRANTED for `{task_id}`.\n"
-        "- **Acceptance:** PENDING.\n\n## Task boundaries\n\n"
+        "- **Acceptance:** PENDING.\n"
+        + (f"- **Feature branch:** `{feature_branch}`.\n" if feature_branch is not None else "")
+        + "\n## Task boundaries\n\n"
         "| Task | Type | Area | Run type | Advisory plan | Dependencies | Status |\n"
         "| --- | --- | --- | --- | --- | --- | --- |\n"
         + "\n".join(rows)
@@ -84,12 +112,12 @@ def write_fixture(root: Path, task_id: str, *, count: int = 1) -> tuple[Path, Pa
             {
                 "schemaVersion": 1,
                 "mode": "SINGLE",
-                "selectedWorkstreamId": "sample-workstream",
+                "selectedWorkstreamId": workstream,
                 "workstreams": [
                     {
-                        "id": "sample-workstream",
+                        "id": workstream,
                         "specPath": spec.relative_to(root).as_posix(),
-                        "stageId": "RELEASE-7",
+                        "stageId": stage,
                         "phase": "READY_FOR_IMPLEMENTATION",
                     }
                 ],
@@ -100,6 +128,47 @@ def write_fixture(root: Path, task_id: str, *, count: int = 1) -> tuple[Path, Pa
         encoding="utf-8",
     )
     return spec, state
+
+
+class FixtureGit:
+    def inspect(self, repository: Path) -> GitSnapshot:
+        return GitSnapshot("a" * 40, "main", True)
+
+
+class FixtureSingleApproval:
+    def __init__(self, workstream: str, task: str) -> None:
+        self.decision = TaskAuthorization(workstream, task, True, True, frozenset())
+
+    def assess(self, workstream_id: str, task_id: str) -> TaskAuthorization:
+        return self.decision
+
+
+class FixtureBatchApproval:
+    def __init__(self, workstream: str, task: str, branch: str) -> None:
+        self.decision = BatchTaskAuthorization(
+            workstream_id=workstream,
+            source_commit="a" * 40,
+            source_branch="main",
+            feature_branch=branch,
+            permitted_task_ids=frozenset({task}),
+            allowed_operations=frozenset({"STS"}),
+            max_iterations=1,
+            max_retries=0,
+            policy_version="batch-v1",
+            requirements_approved=True,
+            implementation_authorized=True,
+            per_task_checks_authorized=True,
+        )
+
+    def assess(
+        self, repository: Path, snapshot: GitSnapshot, workstream_id: str
+    ) -> BatchTaskAuthorization:
+        return self.decision
+
+
+class FixtureProgress:
+    def inspect(self, repository: Path, workstream_id: str) -> BatchTaskProgress:
+        return BatchTaskProgress(frozenset())
 
 
 class SddDocumentTests(TestCase):
@@ -116,6 +185,85 @@ class SddDocumentTests(TestCase):
                 for name in ("validate_docs.py", "validate_state.py"):
                     result = run_validator(root, name)
                     self.assertEqual(0, result.returncode, result.stderr)
+
+    def test_both_runtime_selectors_use_independent_workstream_metadata(self) -> None:
+        for task, count, stream, stage, branch in (
+            ("ACME-Q01", 1, "sample-one", "RELEASE-7", "feature/sample-one"),
+            ("OTHER-RELEASE-T01", 3, "sample-three", "OTHER-12", "feature/sample-three"),
+        ):
+            with self.subTest(task=task), TemporaryDirectory() as directory:
+                root = Path(directory)
+                write_fixture(
+                    root, task, count=count, workstream=stream, stage=stage, feature_branch=branch
+                )
+                single = TaskSelector(FixtureSingleApproval(stream, task), FixtureGit()).select(
+                    root
+                )
+                batch = BatchTaskSelector(
+                    FixtureBatchApproval(stream, task, branch), FixtureProgress(), FixtureGit()
+                ).select_next(root)
+                self.assertEqual(task, single.task_id)
+                self.assertEqual(single.task_id, batch.task_id)
+                self.assertEqual(stream, batch.workstream_id)
+                self.assertEqual(single.task_section, batch.task_section)
+                self.assertEqual(single.plan_path, batch.plan_path)
+                self.assertEqual(single.dependencies, batch.dependencies)
+                self.assertEqual(branch, batch.feature_branch)
+                self.assertEqual(
+                    f"Implement {task}\n\nComplete the approved fixture task.", batch.commit_message
+                )
+
+    def test_both_selectors_reject_invalid_dependency_graph_and_metadata(self) -> None:
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            task, stream, branch = "ACME-Q01", "sample-workstream", "feature/fixture"
+            spec, state = write_fixture(root, task, count=3, feature_branch=branch)
+            original = spec.read_text(encoding="utf-8")
+            single = TaskSelector(FixtureSingleApproval(stream, task), FixtureGit())
+            batch = BatchTaskSelector(
+                FixtureBatchApproval(stream, task, branch), FixtureProgress(), FixtureGit()
+            )
+
+            def reject(code: str) -> None:
+                for select in (single.select, batch.select_next):
+                    with self.assertRaises(TaskSelectionError) as raised:
+                        select(root)
+                    self.assertEqual(code, raised.exception.code)
+
+            for bad in ("ACME-Q99", "ACME-Q01, ACME-Q01", "ACME-Q03"):
+                with self.subTest(dependency=bad):
+                    spec.write_text(
+                        original.replace("| ACME-Q01 | DRAFT |", f"| {bad} | DRAFT |").replace(
+                            "**Dependencies:** ACME-Q01.", f"**Dependencies:** {bad}."
+                        ),
+                        encoding="utf-8",
+                    )
+                    reject("DEPENDENCY_INVALID")
+            spec.write_text(
+                original.replace("**Dependencies:** ACME-Q01.", "**Dependencies:** None."),
+                encoding="utf-8",
+            )
+            reject("DEPENDENCY_INVALID")
+            spec.write_text(
+                original.replace("title: Sample", "title: Sample\ntitle: Sample"), encoding="utf-8"
+            )
+            reject("DOCUMENT_INVALID")
+            spec.write_text(original, encoding="utf-8")
+            state_text = state.read_text(encoding="utf-8")
+            state.write_text(
+                state_text.replace('"mode": "SINGLE"', '"mode": "SINGLE", "mode": "SINGLE"'),
+                encoding="utf-8",
+            )
+            reject("STATE_INVALID")
+            self.assertNotEqual(0, run_validator(root, "validate_state.py").returncode)
+            state.write_text(state_text, encoding="utf-8")
+            plan = spec.parent / "task_impl_plan_01_fixture.md"
+            plan.write_text(
+                plan.read_text(encoding="utf-8") + "\n[Other](subspec.md#acme-q02)\n",
+                encoding="utf-8",
+            )
+            reject("PLAN_INVALID")
+            self.assertNotEqual(0, run_validator(root, "validate_docs.py").returncode)
 
     def test_selected_task_must_exist_and_be_approved(self) -> None:
         with TemporaryDirectory() as directory:

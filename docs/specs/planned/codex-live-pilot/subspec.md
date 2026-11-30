@@ -178,7 +178,7 @@ separate developer authorization before implementation.
 
 | Task | Type | Area | Run type | Advisory plan | Dependencies | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| [MVP02-LP-T01](#mvp02-lp-t01) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_01_security_feasibility.md) | Executor Foundation acceptance decision | DRAFT |
+| [MVP02-LP-T01](#mvp02-lp-t01) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_01_security_feasibility.md) | None | DRAFT |
 | [MVP02-LP-T02](#mvp02-lp-t02) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_02_bounded_transport.md) | MVP02-LP-T01 | DRAFT |
 | [MVP02-LP-T03](#mvp02-lp-t03) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_03_guarded_integration.md) | MVP02-LP-T01, MVP02-LP-T02 | DRAFT |
 | [MVP02-LP-T04](#mvp02-lp-t04) | `UPD_DOCS` | `DOCS` | `DEVELOP` | [Plan](task_impl_plan_04_documentation_sync.md) | MVP02-LP-T01, MVP02-LP-T02, MVP02-LP-T03 | DRAFT |
@@ -188,11 +188,13 @@ separate developer authorization before implementation.
 
 **Task:** Native Codex CLI feasibility and security policy · **type:** `GEN_CODE` · **area:** `CODE` · **rtype:** `DEVELOP` · **Status:** DRAFT.
 
-**Dependencies:** Independent Executor Foundation acceptance and developer-approved pilot prerequisites. · **Requirements:** `LP-R01`, `LP-R02`, `LP-R03`, `LP-R04`. · **Advisory plan:** [task_impl_plan_01_security_feasibility.md](task_impl_plan_01_security_feasibility.md).
+**Dependencies:** None. · **Requirements:** `LP-R01`, `LP-R02`, `LP-R03`, `LP-R04`. · **Advisory plan:** [task_impl_plan_01_security_feasibility.md](task_impl_plan_01_security_feasibility.md).
 
 **Feature IDs:** `EXECUTION.PLUGINS`, `OBS.USAGE`.
 
 **Acceptance oracles:** `LP-A01`, `LP-A02`, `LP-A03`.
+
+**Execution prerequisites:** Independent Executor Foundation acceptance and developer-approved pilot prerequisites.
 
 #### Required outcome
 

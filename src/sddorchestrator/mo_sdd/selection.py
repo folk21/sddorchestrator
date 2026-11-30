@@ -6,11 +6,14 @@ import json
 import os
 import re
 import subprocess
+from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol, cast
 
 import jsonschema
 import yaml
+from yaml.nodes import MappingNode, ScalarNode
 
 from sddorchestrator.mo_sdd.api import (
     GitRevisionReaderProtocol,
@@ -24,16 +27,14 @@ STATE_LIMIT = 65536
 SPEC_LIMIT = 262144
 PLAN_LIMIT = 131072
 _SHA = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})\Z")
-_TASK_ID = re.compile(r"MVP01-T[0-9]{2}\Z")
-PLAN_NAME = re.compile(r"task_impl_plan_([0-9]{2})_[a-z0-9_]+\.md\Z")
-_HEADING = re.compile(r"(?m)^### (MVP01-T[0-9]{2})[ \t]*$")
+TASK_ID = r"[A-Z][A-Za-z0-9.]*(?:-[A-Za-z][A-Za-z0-9.]*)*-(?:[A-Za-z]+)?[0-9]{2}"
+PLAN_NAME = re.compile(r"task_impl_plan_[0-9]{2}_[a-z0-9_]+\.md\Z")
+_HEADING = re.compile(rf"(?ms)^### ({TASK_ID})[ \t]*\n(.*?)(?=^### |^## |\Z)")
 _TABLE_ROW = re.compile(
-    r"^\| \[(MVP01-T[0-9]{2})\]\(#mvp01-t[0-9]{2}\)"
-    r" \| `(GEN_CODE|UPD_DOCS|GEN_TESTS)`"
-    r" \| `(CODE|DOCS|E2E_TESTS)`"
-    r" \| `(DEVELOP|ACCEPT)`"
-    r" \| \[Plan\]\((task_impl_plan_[0-9]{2}_[a-z0-9_]+\.md)\)"
-    r" \| ([^|]+) \| ([^|]+) \|$"
+    rf"^\| \[({TASK_ID})\]\(#([^)]*)\)"
+    r" \| `([^`]+)` \| `([^`]+)` \| `([^`]+)`"
+    r" \| \[Plan\]\(([^)]+)\) \| ([^|]+) \| ([^|]+) \|$",
+    re.MULTILINE,
 )
 _FEATURE = re.compile(r"[A-Z][A-Z0-9]*(?:\.[A-Z][A-Z0-9_]*)+\Z")
 _METADATA_KEYS = frozenset({"type", "title", "description"})
@@ -75,25 +76,55 @@ class _SchemaChecker(Protocol):
     def validate(self, instance: object) -> None: ...
 
 
-def parse_sdd_markdown(text: str, kind: str) -> tuple[dict[str, str], str]:
+def strict_json(text: str) -> object:
+    """Reject duplicate object keys instead of accepting the last value."""
+
+    def pairs(entries: list[tuple[str, object]]) -> dict[str, object]:
+        result: dict[str, object] = {}
+        for key, value in entries:
+            if key in result:
+                raise TaskSelectionError("STATE_INVALID")
+            result[key] = value
+        return result
+
+    value: object = json.loads(text, object_pairs_hook=pairs)
+    return value
+
+
+def strict_frontmatter(header: str) -> dict[str, str]:
+    """Read a flat mapping of unique string keys and values."""
+    try:
+        # PyYAML's compose signature is untyped; normalize it at the library boundary.
+        compose = cast(Callable[[str, type[yaml.SafeLoader]], object], getattr(yaml, "compose"))
+        node = compose(header, yaml.SafeLoader)
+        if not isinstance(node, MappingNode):
+            raise TaskSelectionError("DOCUMENT_INVALID")
+        metadata: dict[str, str] = {}
+        for key, value in node.value:
+            if (
+                not isinstance(key, ScalarNode)
+                or not isinstance(value, ScalarNode)
+                or key.tag != "tag:yaml.org,2002:str"
+                or value.tag != "tag:yaml.org,2002:str"
+                or key.value in metadata
+                or not value.value.strip()
+            ):
+                raise TaskSelectionError("DOCUMENT_INVALID")
+            metadata[key.value] = value.value
+        return metadata
+    except yaml.YAMLError as exc:
+        raise TaskSelectionError("DOCUMENT_INVALID") from exc
+
+
+def parse_sdd_markdown(text: str, kind: str | None) -> tuple[dict[str, str], str]:
     """Validate role-specific metadata without inferring task authorization."""
     if not text.startswith("---\n") or "\n---\n" not in text:
         raise TaskSelectionError("DOCUMENT_INVALID")
     header, body = text[4:].split("\n---\n", 1)
-    try:
-        raw_metadata: object = yaml.safe_load(header)
-    except yaml.YAMLError as exc:
-        raise TaskSelectionError("DOCUMENT_INVALID") from exc
-    if not isinstance(raw_metadata, dict):
-        raise TaskSelectionError("DOCUMENT_INVALID")
-    fields = cast(dict[object, object], raw_metadata)
+    metadata = strict_frontmatter(header)
     keys = _PLAN_METADATA_KEYS if kind == "task_plan" else _METADATA_KEYS
-    if frozenset(fields) != keys or not all(
-        isinstance(key, str) and isinstance(value, str) and value.strip()
-        for key, value in fields.items()
-    ):
+    if frozenset(metadata) != keys:
         raise TaskSelectionError("DOCUMENT_INVALID")
-    metadata = {cast(str, key): cast(str, value) for key, value in fields.items()}
     if kind == "task_plan":
         if (
             metadata["type"],
@@ -101,7 +132,7 @@ def parse_sdd_markdown(text: str, kind: str) -> tuple[dict[str, str], str]:
             metadata["runType"],
         ) not in _ALLOWED_CLASSIFICATIONS:
             raise TaskSelectionError("PLAN_INVALID")
-    elif metadata["type"] != kind:
+    elif kind is not None and metadata["type"] != kind:
         raise TaskSelectionError("DOCUMENT_INVALID")
     first_heading = next(
         (line[2:].strip() for line in body.splitlines() if line.startswith("# ")), None
@@ -111,86 +142,256 @@ def parse_sdd_markdown(text: str, kind: str) -> tuple[dict[str, str], str]:
     return metadata, body
 
 
-def _task_section(body: str, task_id: str) -> str:
-    """Extract only one section, stopping at the next task or top-level subsection."""
-    matches = list(_HEADING.finditer(body))
-    chosen = [index for index, match in enumerate(matches) if match.group(1) == task_id]
-    if len(chosen) != 1:
-        raise TaskSelectionError("TASK_AMBIGUOUS")
-    index = chosen[0]
-    start = matches[index].start()
-    end = matches[index + 1].start() if index + 1 < len(matches) else len(body)
-    next_section = re.search(r"(?m)^## (?!#)", body[start:end])
-    if next_section:
-        end = start + next_section.start()
-    return body[start:end]
+@dataclass(frozen=True)
+class TaskMetadata:
+    task_id: str
+    classification: tuple[str, str, str]
+    plan_name: str
+    dependencies: tuple[str, ...]
+    status: str
+    section: str
+    requirements: tuple[str, ...]
+    features: tuple[str, ...]
 
 
-def _row(body: str, task_id: str) -> tuple[str, str, str, str, str, str]:
-    matches = [match for line in body.splitlines() if (match := _TABLE_ROW.fullmatch(line))]
-    ids = [match.group(1) for match in matches]
-    if len(ids) != len(set(ids)) or ids.count(task_id) != 1:
-        raise TaskSelectionError("TASK_AMBIGUOUS")
-    match = next(match for match in matches if match.group(1) == task_id)
-    return (
-        match.group(2),
-        match.group(3),
-        match.group(4),
-        match.group(5),
-        match.group(6).strip(),
-        match.group(7).strip(),
+def spec_identity(body: str) -> tuple[str, str]:
+    stages = re.findall(r"\*\*Stage:\*\* `([^`]+)`", body)
+    streams = re.findall(r"\*\*[Ww]orkstream:\*\* `([^`]+)`", body)
+    if len(stages) != 1 or len(streams) != 1:
+        raise TaskSelectionError("WORKSTREAM_INVALID")
+    return streams[0], stages[0]
+
+
+def _dependency_ids(raw: str) -> tuple[str, ...]:
+    if raw.strip() == "None":
+        return ()
+    values = tuple(part.strip() for part in raw.split(","))
+    values = tuple(
+        value[1:-1] if value.startswith("`") and value.endswith("`") else value for value in values
     )
-
-
-def _fields(
-    section: str, row: tuple[str, str, str, str, str, str], task_id: str
-) -> tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]]:
-    task_type, area, run_type, plan_name, row_dependencies, row_status = row
-    if (task_type, area, run_type) not in {
-        ("GEN_CODE", "CODE", "DEVELOP"),
-        ("UPD_DOCS", "DOCS", "DEVELOP"),
-        ("GEN_TESTS", "E2E_TESTS", "ACCEPT"),
-    }:
-        raise TaskSelectionError("TASK_INVALID")
-    for label, value in (("type", task_type), ("area", area), ("rtype", run_type)):
-        if f"**{label}:** `{value}`" not in section:
-            raise TaskSelectionError("TASK_INVALID")
-    status_match = re.search(r"\*\*Status:\*\*\s+(APPROVED|DRAFT)[^\n]*", section)
-    if status_match is None or not row_status.startswith(status_match.group(1)):
-        raise TaskSelectionError("TASK_INVALID")
-    if status_match.group(1) != "APPROVED":
-        raise TaskSelectionError("TASK_UNAPPROVED")
-    if section.count(f"({plan_name})") != 1:
-        raise TaskSelectionError("PLAN_AMBIGUOUS")
-    deps_match = re.search(r"\*\*Dependencies:\*\* (.*?)\. · \*\*Requirements:", section)
-    if deps_match is None:
-        raise TaskSelectionError("TASK_INVALID")
-    dependencies = tuple(re.findall(r"`(MVP01-T[0-9]{2})`", deps_match.group(1)))
-    table_dep_ids = tuple(f"MVP01-{value}" for value in re.findall(r"T[0-9]{2}", row_dependencies))
-    if (
-        len(set(dependencies)) != len(dependencies)
-        or task_id in dependencies
-        or dependencies != table_dep_ids
-        or (row_dependencies == "None") != (not dependencies)
-    ):
+    if len(values) != len(set(values)) or any(not re.fullmatch(TASK_ID, value) for value in values):
         raise TaskSelectionError("DEPENDENCY_INVALID")
-    requirements_match = re.search(r"\*\*Requirements:\*\* (.*?)\. · \*\*Advisory plan:", section)
-    if requirements_match is None:
+    return values
+
+
+def _section_field(section: str, label: str) -> str | None:
+    marker = f"**{label}:**"
+    matches = re.findall(rf"{re.escape(marker)} (.*?)(?= *·? +\*\*|\n|$)", section)
+    if not matches and marker not in section:
+        return None
+    if len(matches) != 1 or section.count(marker) != 1:
         raise TaskSelectionError("TASK_INVALID")
-    requirements = tuple(re.findall(r"`(MVP01-R[0-9]{2})`", requirements_match.group(1)))
-    if not requirements or len(set(requirements)) != len(requirements):
+    return matches[0].strip().removesuffix(".").strip()
+
+
+def _reference_ids(raw: str | None, pattern: str) -> tuple[str, ...]:
+    if raw is None:
+        return ()
+    if not re.fullmatch(r"`[^`]+`(?:, `[^`]+`)*", raw):
         raise TaskSelectionError("TASK_INVALID")
-    feature_lines = re.findall(r"(?m)^\*\*Feature IDs:\*\* (.+)$", section)
-    if len(feature_lines) != 1:
+    refs = tuple(re.findall(r"`([^`]+)`", raw))
+    if len(refs) != len(set(refs)) or any(not re.fullmatch(pattern, ref) for ref in refs):
         raise TaskSelectionError("TASK_INVALID")
-    features = tuple(re.findall(r"`([^`]+)`", feature_lines[0]))
+    return refs
+
+
+def parse_task_table(body: str) -> dict[str, TaskMetadata]:
+    """Interpret one normative table and its sections, including the dependency graph."""
+    rows = list(_TABLE_ROW.finditer(body))
+    headings = list(_HEADING.finditer(body))
+    ids = [row.group(1) for row in rows]
     if (
-        not features
-        or len(set(features)) != len(features)
-        or any(not _FEATURE.fullmatch(feature) for feature in features)
+        not ids
+        or len(ids) != len(set(ids))
+        or ids != [item.group(1) for item in headings]
+        or len(re.findall(r"(?m)^\| \[[^]]+\]\(#[^)]*\) \|", body)) != len(rows)
     ):
-        raise TaskSelectionError("TASK_INVALID")
-    return dependencies, requirements, features
+        raise TaskSelectionError("TASK_AMBIGUOUS")
+    tasks: dict[str, TaskMetadata] = {}
+    plans: set[str] = set()
+    known_requirements = set(re.findall(r"(?m)^- \*\*([A-Z][A-Z0-9-]*-R[0-9]{2})\b", body))
+    for row, heading in zip(rows, headings, strict=True):
+        task_id, anchor, kind, area, run_type, plan, raw_deps, raw_status = row.groups()
+        section = heading.group(0)
+        classification = (kind, area, run_type)
+        status = raw_status.strip().split(maxsplit=1)[0] if raw_status.strip() else ""
+        statuses = re.findall(r"\*\*Status:\*\* (APPROVED|DRAFT)\b", section)
+        if (
+            anchor != task_id.lower()
+            or classification not in _ALLOWED_CLASSIFICATIONS
+            or status not in {"APPROVED", "DRAFT"}
+            or statuses != [status]
+            or any(
+                re.findall(rf"\*\*{label}:\*\* `([^`]+)`", section) != [value]
+                for label, value in zip(("type", "area", "rtype"), classification, strict=True)
+            )
+        ):
+            raise TaskSelectionError("TASK_INVALID")
+        plan_fields = [
+            field
+            for label in ("Advisory plan", "Plan")
+            if (field := _section_field(section, label)) is not None
+        ]
+        if (
+            not PLAN_NAME.fullmatch(plan)
+            or plan in plans
+            or section.count(f"({plan})") != 1
+            or len(plan_fields) != 1
+            or not re.fullmatch(rf"\[[^]]+\]\({re.escape(plan)}\)", plan_fields[0])
+        ):
+            raise TaskSelectionError("PLAN_AMBIGUOUS")
+        plans.add(plan)
+        deps = _dependency_ids(raw_deps)
+        declared = _section_field(section, "Dependencies")
+        if declared is None or _dependency_ids(declared) != deps:
+            raise TaskSelectionError("DEPENDENCY_INVALID")
+        features = _reference_ids(_section_field(section, "Feature IDs"), _FEATURE.pattern)
+        refs = _reference_ids(_section_field(section, "Requirements"), r"[A-Z][A-Z0-9-]*-R[0-9]{2}")
+        if not features or (
+            known_requirements and (not refs or not set(refs) <= known_requirements)
+        ):
+            raise TaskSelectionError("TASK_INVALID")
+        tasks[task_id] = TaskMetadata(
+            task_id, classification, plan, deps, status, section, refs, features
+        )
+    # A deterministic topological table is required by both selectors. This
+    # rejects unknown dependencies, forward references and cycles in one pass.
+    seen: set[str] = set()
+    for task in tasks.values():
+        if not set(task.dependencies) <= seen:
+            raise TaskSelectionError("DEPENDENCY_INVALID")
+        seen.add(task.task_id)
+    return tasks
+
+
+def read_plan(root: Path, spec_path: Path, task: TaskMetadata) -> tuple[Path, str]:
+    name = (spec_path.parent.relative_to(root) / task.plan_name).as_posix()
+    path, text = read_sdd_file(root, name, PLAN_LIMIT)
+    meta, body = parse_sdd_markdown(text, "task_plan")
+    if (meta["type"], meta["area"], meta["runType"]) != task.classification or set(
+        re.findall(r"\(subspec\.md#([^)]*)\)", body)
+    ) != {task.task_id.lower()}:
+        raise TaskSelectionError("PLAN_INVALID")
+    return path, text
+
+
+def read_selected_workstream(root: Path) -> tuple[dict[str, object], dict[str, object], Path, str]:
+    _, state_raw = read_sdd_file(root, "docs/specs/STATE.json", STATE_LIMIT)
+    _, schema_raw = read_sdd_file(root, "docs/specs/state.schema.json", STATE_LIMIT)
+    try:
+        state_obj = strict_json(state_raw)
+        schema_obj = strict_json(schema_raw)
+        if not isinstance(schema_obj, dict) or not isinstance(state_obj, dict):
+            raise TaskSelectionError("STATE_INVALID")
+        schema = cast(dict[str, object], schema_obj)
+        jsonschema.Draft202012Validator.check_schema(schema)
+        validator = cast(_SchemaChecker, jsonschema.Draft202012Validator(schema))
+        validator.validate(cast(dict[str, object], state_obj))
+    except (
+        json.JSONDecodeError,
+        jsonschema.ValidationError,
+        jsonschema.SchemaError,
+        TypeError,
+    ) as exc:
+        raise TaskSelectionError("STATE_INVALID") from exc
+    state = cast(dict[str, object], state_obj)
+    if state.get("mode") != "SINGLE" or not isinstance(state.get("workstreams"), list):
+        raise TaskSelectionError("STATE_INVALID")
+    streams: list[dict[str, object]] = []
+    for raw in cast(list[object], state["workstreams"]):
+        if not isinstance(raw, dict):
+            raise TaskSelectionError("STATE_INVALID")
+        streams.append(cast(dict[str, object], raw))
+    ids = [item.get("id") for item in streams]
+    paths = [item.get("specPath") for item in streams]
+    if (
+        not all(isinstance(v, str) for v in (*ids, *paths))
+        or len(set(cast(list[str], ids))) != len(ids)
+        or len(set(cast(list[str], paths))) != len(paths)
+    ):
+        raise TaskSelectionError("WORKSTREAM_AMBIGUOUS")
+    chosen = [item for item in streams if item.get("id") == state.get("selectedWorkstreamId")]
+    if len(chosen) != 1:
+        raise TaskSelectionError("WORKSTREAM_AMBIGUOUS")
+    workstream = chosen[0]
+    if workstream.get("phase") != "READY_FOR_IMPLEMENTATION":
+        raise TaskSelectionError("TASK_NOT_READY")
+    name = workstream.get("specPath")
+    if not isinstance(name, str) or not re.fullmatch(
+        r"docs/specs/active/[a-z][a-z0-9-]{2,63}/subspec\.md", name
+    ):
+        raise TaskSelectionError("WORKSTREAM_INVALID")
+    path, text = read_sdd_file(root, name, SPEC_LIMIT)
+    _, body = parse_sdd_markdown(text, "Specification")
+    if spec_identity(body) != (workstream.get("id"), workstream.get("stageId")):
+        raise TaskSelectionError("WORKSTREAM_INVALID")
+    approvals = re.findall(r"(?m)^- \*\*Requirements approval:\*\* (.+)$", body)
+    statuses = re.findall(r"(?m)^- \*\*Status:\*\* (.+)$", body)
+    if len(approvals) != 1 or not re.match(r"APPROVED\b", approvals[0]):
+        raise TaskSelectionError("REQUIREMENTS_UNAPPROVED")
+    if len(statuses) != 1 or not re.match(r"APPROVED\b", statuses[0]) or "ON_HOLD" in statuses[0]:
+        raise TaskSelectionError("TASK_NOT_READY")
+    return state, workstream, path, body
+
+
+def validate_task_grants(body: str, tasks: dict[str, TaskMetadata]) -> None:
+    grants = re.findall(r"(?m)^- \*\*Implementation authorization:\*\* (.+)$", body)
+    approvals = re.findall(r"(?m)^- \*\*Requirements approval:\*\* (.+)$", body)
+    if len(grants) != 1 or len(approvals) != 1:
+        raise TaskSelectionError("TASK_UNAUTHORIZED")
+    ids = re.findall(rf"`({TASK_ID})`", grants[0]) if re.match(r"GRANTED\b", grants[0]) else []
+    approved = {task.task_id for task in tasks.values() if task.status == "APPROVED"}
+    if (
+        len(ids) != len(set(ids))
+        or set(ids) != approved
+        or (approved and not re.match(r"APPROVED\b", approvals[0]))
+    ):
+        raise TaskSelectionError("TASK_UNAUTHORIZED")
+
+
+def check_task_grant(body: str, tasks: dict[str, TaskMetadata], task: TaskMetadata) -> None:
+    if task.status != "APPROVED":
+        raise TaskSelectionError("TASK_UNAPPROVED")
+    validate_task_grants(body, tasks)
+
+
+_BRANCH = re.compile(r"feature/[A-Za-z0-9][A-Za-z0-9._/-]*\Z")
+
+
+def workstream_branch(body: str) -> str:
+    matches = re.findall(r"(?m)^- \*\*Feature branch:\*\* `([^`\n]+)`", body)
+    if len(matches) != 1 or _BRANCH.fullmatch(matches[0]) is None:
+        raise TaskSelectionError("BATCH_BRANCH_INVALID")
+    branch = matches[0]
+    if any(
+        not part or part.startswith(".") or ".." in part or part.endswith((".", ".lock"))
+        for part in branch.split("/")
+    ):
+        raise TaskSelectionError("BATCH_BRANCH_INVALID")
+    return branch
+
+
+def commit_message(section: str) -> str:
+    messages = re.findall(
+        r"(?m)^\*\*Commit message:\*\*[ \t]*\n+```text\n(.*?)\n```[ \t]*$",
+        section,
+        flags=re.DOTALL,
+    )
+    if len(messages) != 1:
+        raise TaskSelectionError("BATCH_COMMIT_INVALID")
+    message = messages[0]
+    lines = message.split("\n")
+    if (
+        len(lines) < 3
+        or not (1 <= len(lines[0].strip()) <= 72)
+        or lines[0] != lines[0].strip()
+        or lines[1] != ""
+        or not "\n".join(lines[2:]).strip()
+        or message != message.strip()
+        or any(ord(c) < 32 and c != "\n" for c in message)
+    ):
+        raise TaskSelectionError("BATCH_COMMIT_INVALID")
+    return message
 
 
 class LocalGitRevisionReader:
@@ -245,69 +446,17 @@ class TaskSelector:
         before = self._git.inspect(root)
         if not before.clean:
             raise TaskSelectionError("GIT_DIRTY")
-        _, state_raw = read_sdd_file(root, "docs/specs/STATE.json", STATE_LIMIT)
-        _, schema_raw = read_sdd_file(root, "docs/specs/state.schema.json", STATE_LIMIT)
-        try:
-            state: object = json.loads(state_raw)
-            raw_schema: object = json.loads(schema_raw)
-            if not isinstance(raw_schema, dict):
-                raise TaskSelectionError("STATE_INVALID")
-            schema = cast(dict[str, object], raw_schema)
-            jsonschema.Draft202012Validator.check_schema(schema)
-            validator = cast(_SchemaChecker, jsonschema.Draft202012Validator(schema))
-            validator.validate(state)
-        except (
-            json.JSONDecodeError,
-            jsonschema.ValidationError,
-            jsonschema.SchemaError,
-            TypeError,
-        ) as exc:
-            raise TaskSelectionError("STATE_INVALID") from exc
-        if not isinstance(state, dict):
-            raise TaskSelectionError("STATE_INVALID")
-        selected_state = cast(dict[str, object], state)
-        selected_id = selected_state.get("selectedTaskId")
-        if not isinstance(selected_id, str) or _TASK_ID.fullmatch(selected_id) is None:
+        state, workstream, spec_path, body = read_selected_workstream(root)
+        selected_id = state.get("selectedTaskId")
+        if not isinstance(selected_id, str) or not re.fullmatch(TASK_ID, selected_id):
             raise TaskSelectionError("TASK_NOT_SELECTED")
-        raw_workstreams = selected_state.get("workstreams")
-        if not isinstance(raw_workstreams, list):
-            raise TaskSelectionError("STATE_INVALID")
-        workstreams: list[dict[str, object]] = []
-        for raw_item in cast(list[object], raw_workstreams):
-            if not isinstance(raw_item, dict):
-                raise TaskSelectionError("STATE_INVALID")
-            item = cast(dict[str, object], raw_item)
-            if item.get("id") == selected_state.get("selectedWorkstreamId"):
-                workstreams.append(item)
-        if len(workstreams) != 1:
-            raise TaskSelectionError("WORKSTREAM_AMBIGUOUS")
-        workstream = workstreams[0]
-        if workstream.get("stageId") != "MVP-01":
-            raise TaskSelectionError("WORKSTREAM_INVALID")
-        spec_name = workstream.get("specPath")
-        workstream_id = workstream.get("id")
-        if not isinstance(spec_name, str) or not isinstance(workstream_id, str):
-            raise TaskSelectionError("WORKSTREAM_INVALID")
-        spec_path, subspec_text = read_sdd_file(root, spec_name, SPEC_LIMIT)
-        _, spec_body = parse_sdd_markdown(subspec_text, "Specification")
-        if "- **Requirements approval:** APPROVED" not in spec_body:
-            raise TaskSelectionError("REQUIREMENTS_UNAPPROVED")
-        row = _row(spec_body, selected_id)
-        section = _task_section(spec_body, selected_id)
-        dependencies, requirements, features = _fields(section, row, selected_id)
-        plan_name = row[3]
-        filename = PLAN_NAME.fullmatch(plan_name)
-        if filename is None or filename.group(1) != selected_id[-2:]:
-            raise TaskSelectionError("PLAN_INVALID")
-        plan_path, plan_text = read_sdd_file(
-            root, f"{spec_path.parent.relative_to(root)}/{plan_name}", PLAN_LIMIT
-        )
-        plan_metadata, _ = parse_sdd_markdown(plan_text, "task_plan")
-        if (plan_metadata["type"], plan_metadata["area"], plan_metadata["runType"]) != row[:3]:
-            raise TaskSelectionError("PLAN_INVALID")
-        referenced = re.findall(r"\(subspec\.md#(mvp01-t[0-9]{2})\)", plan_text)
-        if referenced != [selected_id.lower()]:
-            raise TaskSelectionError("PLAN_INVALID")
+        workstream_id = cast(str, workstream["id"])
+        tasks = parse_task_table(body)
+        task = tasks.get(selected_id)
+        if task is None:
+            raise TaskSelectionError("TASK_AMBIGUOUS")
+        check_task_grant(body, tasks, task)
+        plan_path, plan_text = read_plan(root, spec_path, task)
         decision = self._authorization.assess(workstream_id, selected_id)
         if (
             decision is None
@@ -317,10 +466,8 @@ class TaskSelector:
             or not decision.implementation_authorized
         ):
             raise TaskSelectionError("TASK_UNAUTHORIZED")
-        if not set(dependencies).issubset(decision.verified_dependencies):
+        if not set(task.dependencies).issubset(decision.verified_dependencies):
             raise TaskSelectionError("DEPENDENCY_INCOMPLETE")
-        if workstream["phase"] != "READY_FOR_IMPLEMENTATION":
-            raise TaskSelectionError("TASK_NOT_READY")
         after = self._git.inspect(root)
         if after != before or not after.clean:
             raise TaskSelectionError("GIT_DRIFT")
@@ -331,12 +478,12 @@ class TaskSelector:
             branch=before.branch,
             subspec_path=spec_path,
             plan_path=plan_path,
-            task_type=plan_metadata["type"],
-            area=plan_metadata["area"],
-            run_type=plan_metadata["runType"],
-            dependencies=dependencies,
-            requirements=requirements,
-            feature_ids=features,
-            task_section=section,
+            task_type=task.classification[0],
+            area=task.classification[1],
+            run_type=task.classification[2],
+            dependencies=task.dependencies,
+            requirements=task.requirements,
+            feature_ids=task.features,
+            task_section=task.section,
             plan_text=plan_text,
         )

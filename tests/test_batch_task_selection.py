@@ -73,13 +73,8 @@ def fixture(root: Path) -> None:
     specdir = root / "docs/specs/active/batch-task-implementation"
     specdir.mkdir(parents=True)
     shutil.copy2(SOURCE / "subspec.md", specdir / "subspec.md")
-    for index in (1, 2):
-        name = (
-            "task_impl_plan_01_sdd_metadata_authorization.md"
-            if index == 1
-            else "task_impl_plan_02_bounded_context_archive.md"
-        )
-        shutil.copy2(SOURCE / name, specdir / name)
+    for plan in SOURCE.glob("task_impl_plan_*.md"):
+        shutil.copy2(plan, specdir / plan.name)
     shutil.copy2(ROOT / "docs/specs/state.schema.json", root / "docs/specs/state.schema.json")
     (root / "docs/specs/STATE.json").write_text(
         json.dumps(
@@ -183,6 +178,21 @@ class BatchTaskSelectionTests(TestCase):
         self.assertEqual("MVP02-BT-T02", selected.task_id)
         self.assertEqual(("MVP02-BT-T01",), selected.dependencies)
 
+    def test_t03_offline_dependencies_exclude_live_execution_prerequisite(self) -> None:
+        self.progress.result = BatchTaskProgress(frozenset({"MVP02-BT-T01", "MVP02-BT-T02"}))
+        self.authorization.decision = replace(
+            self.authorization.decision,
+            permitted_task_ids=frozenset({"MVP02-BT-T01", "MVP02-BT-T02", "MVP02-BT-T03"}),
+        )
+        state_path = self.root / "docs/specs/STATE.json"
+        state = json.loads(state_path.read_text(encoding="utf-8"))
+        state["selectedTaskId"] = "MVP02-BT-T03"
+        state_path.write_text(json.dumps(state), encoding="utf-8")
+        result = self.selector.select_next(self.root)
+        self.assertEqual("MVP02-BT-T03", result.task_id)
+        self.assertEqual(("MVP02-BT-T01",), result.dependencies)
+        self.assertIn("**Live execution prerequisite:**", result.task_section)
+
     def test_interrupted_and_nonsequential_progress_block(self) -> None:
         self.progress.result = BatchTaskProgress(frozenset(), interrupted_task_id="MVP02-BT-T02")
         self.reject("BATCH_INTERRUPTED")
@@ -205,14 +215,18 @@ class BatchTaskSelectionTests(TestCase):
         state = json.loads(state_path.read_text(encoding="utf-8"))
         state["workstreams"][0]["specPath"] = "docs/specs/active/other-workstream/subspec.md"
         state_path.write_text(json.dumps(state), encoding="utf-8")
-        self.reject("BATCH_NOT_SELECTED")
+        self.reject("UNSAFE_PATH")
         state["workstreams"][0]["specPath"] = (
             "docs/specs/active/batch-task-implementation/subspec.md"
         )
         state_path.write_text(json.dumps(state), encoding="utf-8")
         self.edit_spec(
-            "| Approved governance transition | APPROVED |",
-            "| Approved governance transition | DRAFT |",
+            "| None | APPROVED |",
+            "| None | DRAFT |",
+        )
+        self.edit_spec(
+            "**Task:** SDD metadata, authorization and task eligibility · **type:** `GEN_CODE` · **area:** `CODE` · **rtype:** `DEVELOP` · **Status:** APPROVED for implementation; acceptance pending.",
+            "**Task:** SDD metadata, authorization and task eligibility · **type:** `GEN_CODE` · **area:** `CODE` · **rtype:** `DEVELOP` · **Status:** DRAFT.",
         )
         self.reject("TASK_UNAPPROVED")
 

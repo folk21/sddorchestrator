@@ -7,7 +7,7 @@ description: Current workstream, suspended references and developer-controlled c
 
 ## Current work
 
-[Architecture and SDD Stabilization](active/architecture-stabilization/subspec.md) is the selected workstream. [STATE.json](STATE.json) is the processing pointer; S01 is a manual governance candidate awaiting review. No feature is accepted. The six tasks address governance, generic selection, source context, authorization/path policy, shared execution and final acceptance.
+[Architecture and SDD Stabilization](active/architecture-stabilization/subspec.md) is the selected workstream. [STATE.json](STATE.json) is the processing pointer; The selected stabilization task is a manual implementation candidate awaiting review. No feature is accepted. The six tasks address governance, generic selection, source context, authorization/path policy, shared execution and final acceptance.
 
 ## Suspended workstreams
 

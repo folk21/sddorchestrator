@@ -160,16 +160,16 @@ remain the operative requirements.
 | Task | Type | Area | Run type | Advisory plan | Dependencies | Status |
 | --- | --- | --- | --- | --- | --- | --- |
 | [MVP01-T01](#mvp01-t01) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_01_cli_feasibility.md) | None | APPROVED — suspended; evidence pending |
-| [MVP01-T02](#mvp01-t02) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_02_sdd_discovery.md) | T01 | DRAFT — not authorized |
-| [MVP01-T03](#mvp01-t03) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_03_context_builder.md) | T02 | DRAFT — not authorized |
-| [MVP01-T04](#mvp01-t04) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_04_controlled_executor.md) | T01, T03 | DRAFT — not authorized |
-| [MVP01-T05](#mvp01-t05) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_05_change_validation.md) | T01 | DRAFT — not authorized |
-| [MVP01-T06](#mvp01-t06) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_06_zip_handoff.md) | T01, T05 | DRAFT — not authorized |
-| [MVP01-T07](#mvp01-t07) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_07_apatch_recovery.md) | T01, T06 | DRAFT — not authorized |
-| [MVP01-T08](#mvp01-t08) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_08_durable_evidence.md) | T02 | DRAFT — not authorized |
-| [MVP01-T09](#mvp01-t09) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_09_task_loop.md) | T02–T08 | DRAFT — not authorized |
-| [MVP01-T10](#mvp01-t10) | `UPD_DOCS` | `DOCS` | `DEVELOP` | [Plan](task_impl_plan_10_documentation_sync.md) | T01–T09 | DRAFT — not authorized |
-| [MVP01-T11](#mvp01-t11) | `GEN_TESTS` | `E2E_TESTS` | `ACCEPT` | [Plan](task_impl_plan_11_acceptance_tests.md) | T10 and prior tasks | DRAFT — not authorized |
+| [MVP01-T02](#mvp01-t02) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_02_sdd_discovery.md) | MVP01-T01 | DRAFT — not authorized |
+| [MVP01-T03](#mvp01-t03) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_03_context_builder.md) | MVP01-T02 | DRAFT — not authorized |
+| [MVP01-T04](#mvp01-t04) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_04_controlled_executor.md) | MVP01-T01, MVP01-T03 | DRAFT — not authorized |
+| [MVP01-T05](#mvp01-t05) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_05_change_validation.md) | MVP01-T01 | DRAFT — not authorized |
+| [MVP01-T06](#mvp01-t06) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_06_zip_handoff.md) | MVP01-T01, MVP01-T05 | DRAFT — not authorized |
+| [MVP01-T07](#mvp01-t07) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_07_apatch_recovery.md) | MVP01-T01, MVP01-T06 | DRAFT — not authorized |
+| [MVP01-T08](#mvp01-t08) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_08_durable_evidence.md) | MVP01-T02 | DRAFT — not authorized |
+| [MVP01-T09](#mvp01-t09) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_09_task_loop.md) | MVP01-T02, MVP01-T03, MVP01-T04, MVP01-T05, MVP01-T06, MVP01-T07, MVP01-T08 | DRAFT — not authorized |
+| [MVP01-T10](#mvp01-t10) | `UPD_DOCS` | `DOCS` | `DEVELOP` | [Plan](task_impl_plan_10_documentation_sync.md) | MVP01-T01, MVP01-T02, MVP01-T03, MVP01-T04, MVP01-T05, MVP01-T06, MVP01-T07, MVP01-T08, MVP01-T09 | DRAFT — not authorized |
+| [MVP01-T11](#mvp01-t11) | `GEN_TESTS` | `E2E_TESTS` | `ACCEPT` | [Plan](task_impl_plan_11_acceptance_tests.md) | MVP01-T01, MVP01-T02, MVP01-T03, MVP01-T04, MVP01-T05, MVP01-T06, MVP01-T07, MVP01-T08, MVP01-T09, MVP01-T10 | DRAFT — not authorized |
 
 Task-plan YAML headers repeat only `type`, `area`, and `runType` for deterministic
 context and execution routing. The adjacent plan filename identifies the task,
@@ -472,7 +472,7 @@ Integrate the approved selection, context, executor, ChangeSet validation, apatc
 
 **Task:** Documentation synchronization · **type:** `UPD_DOCS` · **area:** `DOCS` · **rtype:** `DEVELOP` · **Status:** DRAFT; implementation NOT GRANTED.
 
-**Dependencies:** MVP01-T01–T09 implementation evidence · **Requirements:** `MVP01-R07`, `MVP01-R08` · **Advisory plan:** [task_impl_plan_10_documentation_sync.md](task_impl_plan_10_documentation_sync.md)
+**Dependencies:** `MVP01-T01`, `MVP01-T02`, `MVP01-T03`, `MVP01-T04`, `MVP01-T05`, `MVP01-T06`, `MVP01-T07`, `MVP01-T08`, `MVP01-T09`. · **Requirements:** `MVP01-R07`, `MVP01-R08` · **Advisory plan:** [task_impl_plan_10_documentation_sync.md](task_impl_plan_10_documentation_sync.md)
 
 **Feature IDs:** `DOCS.CHANGE_JOURNAL`, `CLI.TASK_CONTROL`, `EXECUTION.TASK_LOOP`.
 
@@ -499,7 +499,7 @@ Synchronize the concise README, installation, external-tool integration, archite
 
 **Task:** MVP-01 acceptance tests · **type:** `GEN_TESTS` · **area:** `E2E_TESTS` · **rtype:** `ACCEPT` · **Status:** DRAFT; implementation NOT GRANTED.
 
-**Dependencies:** MVP01-T10 and all applicable preceding tasks · **Requirements:** `MVP01-R01`–`MVP01-R08` · **Advisory plan:** [task_impl_plan_11_acceptance_tests.md](task_impl_plan_11_acceptance_tests.md)
+**Dependencies:** `MVP01-T01`, `MVP01-T02`, `MVP01-T03`, `MVP01-T04`, `MVP01-T05`, `MVP01-T06`, `MVP01-T07`, `MVP01-T08`, `MVP01-T09`, `MVP01-T10`. · **Requirements:** `MVP01-R01`, `MVP01-R02`, `MVP01-R03`, `MVP01-R04`, `MVP01-R05`, `MVP01-R06`, `MVP01-R07`, `MVP01-R08` · **Advisory plan:** [task_impl_plan_11_acceptance_tests.md](task_impl_plan_11_acceptance_tests.md)
 
 **Feature IDs:** `SDD.TASK_DISCOVERY`, `CONTEXT.RULE_BASED`, `CONTEXT.ON_DEMAND`, `EXECUTION.CONTROLLED`, `EXECUTION.TASK_LOOP`, `CHANGES.VALIDATION`, `CHANGES.ZIP_HANDOFF`, `APATCH.LOCAL_WORKFLOW`, `APATCH.RECOVERY`, `CHECKS.NON_LLM`, `OBS.DURABLE_RUNS`, `OBS.STRUCTURED_LOGS`, `OBS.USAGE`, `CLI.TASK_CONTROL`, `DOCS.CHANGE_JOURNAL`.
 
