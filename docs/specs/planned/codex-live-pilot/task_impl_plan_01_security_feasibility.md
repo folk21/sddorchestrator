@@ -1,11 +1,11 @@
 ---
 type: GEN_CODE
-title: MVP02-LP-T01 — Security and CLI Feasibility (Advisory)
-description: Investigate installed CLI contracts and isolation evidence without granting model execution.
+title: MVP02-LP-T01 — Native CLI Feasibility and Security Policy (Advisory)
+description: Investigate native CLI contracts, file protection and explicit trust without granting model execution.
 area: CODE
 runType: DEVELOP
 ---
-# MVP02-LP-T01 — Security and CLI Feasibility (Advisory)
+# MVP02-LP-T01 — Native CLI Feasibility and Security Policy (Advisory)
 
 - **Normative task:** [MVP02-LP-T01](subspec.md#mvp02-lp-t01).
 
@@ -15,13 +15,14 @@ runType: DEVELOP
 
 ### Feasibility procedure
 
-Inspect locally verified `codex --version`/`codex exec --help` evidence and version-specific machine-event documentation without invoking a coding model. Record whether the host can enforce disposable-root, filesystem, network, credential and process containment independently of Codex flags. Design a typed attestation with issuer, trusted policy ID, bounded expiry and workspace identity; distinguish actual host enforcement from plugin-reported claims. Identify authentication material available inside the proposed execution boundary without copying ambient configuration into it. Do not fabricate evidence or enable `ISOLATED_AGENT` as a side effect of metadata observation.
+Inspect the locally observed Codex 0.171.0 version/help and version-specific event contract without invoking a model. Use the native macOS executable; Docker/VM setup is not required. Observe login status without accessing token material. Investigate a private scratch directory, read-only Codex sandbox and native OS protections for target writes using synthetic markers and harmless commands. Verify actual denied writes and effective configuration; test permitted reads as a positive control. Record residual read, credential and network risks rather than claiming isolation. Propose a distinct `NATIVE_PROPOSAL_AGENT` capability and typed, trusted policy evidence (issuer, policy identity, expiry, source/workspace digest, verified protections and separately recorded operator risk approval). Keep existing refusal-only and strict-mode behavior unchanged until separately authorized implementation. No real model process in T01.
 
 ### Boundary and regression inventory
 
 | Candidate fixture | Expected observation |
 | --- | --- |
-| `tests/test_codex_pilot_security.py::test_missing_isolation_attestation_blocks` | Preflight refuses before subprocess creation |
+| `tests/test_codex_pilot_security.py` native-policy fixtures | Missing, stale or unapproved protection/risk evidence refuses before subprocess creation |
+| Existing isolation-attestation fixtures | Existing isolated-mode refusal stays intact |
 | `::test_untrusted_or_stale_policy_evidence_blocks` | No reuse of untrusted or expired proof |
 | `::test_ambient_credentials_do_not_authorize_execution` | Privilege decisions remain external to the plugin |
 | `tests/test_codex_executor.py` | Existing controlled-mode refusal remains intact |

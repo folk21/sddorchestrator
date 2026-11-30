@@ -68,7 +68,7 @@ accept `planned/` spec paths, so no feature status or owner is promoted here.
 
 [**MVP-02 — Live Codex Pilot**](planned/codex-live-pilot/subspec.md) is an
 unselected **DRAFT** for a first bounded Codex invocation through an
-independently isolated disposable workspace. It defines candidate security,
+private native CLI workspace with verified file protection and explicit residual-risk approval. It defines candidate security,
 transport, authorization and review-only handoff requirements, with five
 draft task sections and five matching advisory plans. These documents do
 not authorize Agent Mode, claim tool-free Controlled Mode, activate a CLI
@@ -83,7 +83,7 @@ workstream, activate a live runner or promote any feature status.
 
 The pilot still requires a separate developer acceptance decision for its
 Executor Foundation predecessor, verified branch/SDD transition, approval of
-workspace containment and explicit live-execution authorization. A successful
+the native protection policy and residual risks, and explicit live-execution authorization. A successful
 manual Codex smoke test or final Python checks do not satisfy those gates.
 
 ## Approved batch SDD task implementation (not selected)

@@ -192,3 +192,20 @@ required to preserve a future check result.
   the separately authorized `apatch` publication lifecycle. The active MVP-01
   checkpoint and `featureAcceptances` stay unchanged.
 - **Normative source:** [Live Pilot draft](../planned/codex-live-pilot/subspec.md#scoped-offline-foundation-release-decision-2026-11-24).
+
+## 2026-11-30 — Native Codex proposal-agent direction
+
+- **Developer decision:** Containers and virtual machines are not required for
+  the MVP; protect target files by other verified means. The Live Pilot draft
+  proposes native Codex with independent proposal validation. Strict tool-free
+  and isolated modes retain their separate requirements.
+- **Operator observations:** Codex CLI 0.171.0 on macOS Intel reported ChatGPT
+  login and non-interactive JSONL/schema options. Offline OrbStack canaries
+  reported resource limits, scoped read-only mounts and native Linux CLI
+  startup; nested Bubblewrap failed to create a namespace (exit 1). These
+  observations are not native file-protection or live transport proof.
+- **Limits:** No model was invoked by these probes. Exact native file protection,
+  authentication/tool policy, residual-risk acceptance, model entitlement and
+  live event evidence remain open. Existing refusal-only adapters, checkpoint,
+  task authorizations, acceptance and publication gates are unchanged.
+- **Normative source:** [Live Pilot draft](../planned/codex-live-pilot/subspec.md#candidate-operating-mode).

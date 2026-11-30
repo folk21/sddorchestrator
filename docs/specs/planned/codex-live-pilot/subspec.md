@@ -1,7 +1,7 @@
 ---
 type: Specification
 title: MVP-02 — Live Codex Pilot (Draft)
-description: Candidate bounded first live Codex invocation through an explicitly isolated, authorized task path.
+description: Candidate bounded native Codex invocation with explicit trust, file protection and independent proposal review.
 ---
 # MVP-02 — Live Codex Pilot (Draft)
 
@@ -22,14 +22,14 @@ CLI from `sddorchestrator`, observe its actual outcome, and produce only a
 reviewable candidate for the existing ChangeSet/ZIP handoff path. The first
 pilot uses an expendable fixture project. A real SDD task is eligible only
 after independently verified task authorization, source identity and
-containment; the fixture run does not constitute acceptance of a real task.
+verified native protection policy; the fixture run does not constitute acceptance of a real task.
 
 The current `MVP01-T01` checkpoint, MVP-01 approval boundaries and the separate
 Executor Foundation draft remain unchanged. Reported passing tests for
 Executor Foundation do not prove an accepted workstream, a merged branch, or
 an authorized live run. Entry into implementation requires explicit developer
 requirements approval, a selected and valid SDD task/plan, evidence for the
-exact installed CLI, and a reviewed isolation policy. A new task cannot be
+exact installed CLI, and a reviewed native protection and residual-risk policy. A new task cannot be
 selected by this draft alone.
 
 The existing `CodexCliExecutor` and `TrustedExecutorRegistry` deliberately
@@ -51,31 +51,39 @@ positive decisions are not production containment evidence. Operator-reported
 post-commit checks for this offline subset are recorded in the
 [engineering history](../../archive/engineering-history.md#2026-11-24--offline-codex-foundation-scoped-release-decision).
 
-**Still open:** independent host filesystem/process/network isolation and
-credential controls (`LP-A02`), authorized real CLI transport/canary evidence
+**Still open:** native file-protection and process-policy evidence (`LP-A02`), authorized real CLI transport/canary evidence
 (`LP-A03`), the predecessor's acceptance, and complete `LP-A06` workstream
-acceptance. A release of the offline subset cannot waive these requirements.
+acceptance. A release of the offline subset cannot waive the applicable approval and evidence requirements. The native policy below supersedes the earlier mandatory independent isolation design for this candidate only.
 The original five candidate tasks remain `DRAFT`; `STATE.json` and feature
 acceptance are unchanged. Final publication of the scoped subset requires a
 new successful canonical `apatch CHK` on the exact clean HEAD **after** this
 release-documentation change, followed by developer review and the separate
 `apatch` push/PR/merge/sync lifecycle. Any later live work requires its own
-SDD approvals, independently verified containment and a fresh source baseline.
+SDD approvals, verified native protections and a fresh source baseline.
 
 ## Candidate operating mode
 
-Use **`ISOLATED_AGENT` only after separate approval** of an independently
-enforced disposable execution boundary. The proposed pilot is not a
-`CONTROLLED_PROPOSAL` implementation: a read-only Codex sandbox can still
-allow tools and therefore is not proof of tool-free operation. The proposed
-workspace boundary must constrain host filesystem reads, writes and command
-side effects, not merely supply a temporary working directory. If the required
-containment cannot be demonstrated with the installed CLI and execution host,
-the pilot remains `BLOCKED` rather than falling back to an unisolated process.
+The developer decision of 2026-11-30 removes mandatory containers and virtual
+machines from the MVP. Propose a distinct `NATIVE_PROPOSAL_AGENT` mode using
+local Codex CLI and its existing ChatGPT authentication. This is a trusted-tool
+proposal mode, not `CONTROLLED_PROPOSAL` or `ISOLATED_AGENT`. The name is a
+candidate API value, not an implemented capability. Strict tool-free mode
+retains its existing refusal; independently isolated agents remain optional
+future work. No fallback between modes is permitted.
 
-An isolated fixture may establish transport feasibility; permission to operate
-on a real task requires its own SDD and operator approval. Direct OpenAI API
-fallback, model-initiated mode changes and unattended publication are excluded.
+Run the CLI from a private disposable directory outside the target checkout,
+with a read-only Codex sandbox and verified additional native file protections
+as needed. A scoped input bundle limits supplied context, not all possible
+reads. Native CLI and its sandbox are trusted components; residual access to
+other readable files, authentication and network must be assessed and explicitly
+accepted by the operator before any live attempt. Do not claim comprehensive
+host, credential or network isolation. Refuse when required protections cannot
+be verified, when the operator requires stronger guarantees than the mode offers,
+or when authorization is missing. Only the controller may validate proposals and
+invoke external `apatch` under separate authority.
+
+The initial live canary uses expendable synthetic data, not a real task or
+private repository. Direct API fallback and unattended publication are excluded.
 
 ## Candidate requirements (not operative)
 
@@ -84,17 +92,25 @@ fallback, model-initiated mode changes and unattended publication are excluded.
   exact selected task and plan, pinned clean source identity and a finite
   model/time/output budget. A plugin capability claim, a smoke test or an
   executable version cannot supply these approvals.
-- **LP-R02 — Contained disposable workspace:** Prepare a fresh fixture/workspace
-  with only allowlisted task material. Independently restrict access to host
-  repository files, Git metadata, unrelated directories, ambient credentials,
-  network destinations and writable roots. A temporary directory, Codex
-  `--sandbox read-only`, and prompt instructions alone are insufficient.
-  Failure to establish or attest containment is an explicit refusal.
-- **LP-R03 — Authenticated process separation:** The selected CLI and identity
-  must be revalidated before invocation. Provide only the authentication
-  mechanism needed by the approved runtime boundary; do not inherit broad user
-  config, secrets, arbitrary environment variables, MCP integrations or tool
-  privileges by default. Unsupported credential isolation blocks the pilot.
+- **LP-R02 — Native workspace and file protection:** Prepare a private, bounded
+  disposable working directory outside the checkout with only allowlisted task
+  material; do not copy `.git`, runtime records, user configuration or secrets.
+  Use the verified read-only Codex sandbox and a reviewed native write policy
+  covering the target checkout, Git metadata and protected paths. Independently
+  test denied writes on synthetic fixtures before approval; a digest check
+  detects changes but does not prevent them. A temporary directory or prompt
+  alone is insufficient. Reconcile source and protected state before and after
+  the attempt; any drift or uncertain side effect blocks handoff and retry.
+- **LP-R03 — Native authentication and tool policy:** Revalidate the executable
+  and installed CLI behavior. Use the existing operator-authorized ChatGPT login
+  without reading, exporting or copying credentials into context or logs. Pass
+  an explicit minimal environment; disable unapproved integrations, hooks,
+  rules/config inheritance and network-enabled tools where supported and verify
+  the effective configuration. Do not use sandbox/approval bypass flags. Record
+  remaining readable-file, credential, process and network risks and obtain
+  explicit operator acceptance of the exact policy; an unacceptable or unknown
+  required protection blocks execution. Do not infer model entitlement from login.
+
 - **LP-R04 — Bounded machine-readable transport:** Determine the supported
   non-interactive command and its event/output contract on the developer's
   installed Codex version. Limit process lifetime, output and event size,
@@ -106,7 +122,7 @@ fallback, model-initiated mode changes and unattended publication are excluded.
   messages nor workspace contents may broaden readable/editable paths, change
   SDD statuses or grant tools. A changed source base invalidates the result.
 - **LP-R06 — Independent proposal validation:** Treat all model output and
-  isolated workspace changes as untrusted. Only a separate validated ChangeSet
+  any workspace changes as untrusted. Only a separate validated ChangeSet
   for approved paths can enter the existing ZIP handoff; an agent's working
   tree, message, exit code or self-reported test result is never authoritative.
   No direct edits, commits or `apatch` commands on the target checkout.
@@ -117,7 +133,7 @@ fallback, model-initiated mode changes and unattended publication are excluded.
   credentials and raw provider output in private storage.
 - **LP-R08 — Independent final gates:** Initial verification uses synthetic
   fixtures and fake subprocesses, then one explicitly approved disposable live
-  canary if the containment and CLI contracts pass. Full acceptance includes
+  canary if the approved native protection and CLI contracts pass. Full acceptance includes
   canonical checks on a clean HEAD and a separate developer decision. No
   automatic GitHub publication or full-agent fallback is permitted.
 
@@ -125,11 +141,15 @@ fallback, model-initiated mode changes and unattended publication are excluded.
 
 - **LP-A01 — Preflight refusal:** Missing operator approval, unselected task,
   stale source, changed executable, unknown model entitlement or unverified
-  workspace containment each block before any live coding-model process.
-- **LP-A02 — Isolation evidence:** An authorized disposable canary demonstrates
-  bounded workspace access and rejected attempts outside approved filesystem,
-  command and network scope. Claims based only on CLI flags or model text do
-  not pass; unavailable proof yields `BLOCKED`.
+  native protection policy each block before any live coding-model process.
+- **LP-A02 — Native protection evidence:** Harmless local probes and synthetic
+  fixtures verify the effective native sandbox, denied writes to protected
+  fixture paths, bounded context delivery and unchanged protected state. Test
+  required tool/config restrictions and report remaining read, credential and
+  network exposure honestly. A missing required protection or residual-risk
+  approval yields `BLOCKED`; flags and model claims alone are insufficient.
+  No container, VM or universal host-isolation proof is required for this mode.
+
 - **LP-A03 — Transport evidence:** The exact installed CLI can emit a bounded,
   independently parsed terminal event or produces a truthful unsupported,
   timeout, malformed-output or cancelled result. Usage counts are recorded only
@@ -151,7 +171,7 @@ fallback, model-initiated mode changes and unattended publication are excluded.
 ## Proposed task sequence (not selected or authorized)
 
 The following task definitions and plans are **DRAFT**. They do not select an SDD
-checkpoint, authorize live Codex execution, approve an isolation boundary or
+checkpoint, authorize live Codex execution, approve a native execution policy or
 accept the Executor Foundation predecessor. Each candidate must receive a
 separate developer authorization before implementation.
 
@@ -165,7 +185,7 @@ separate developer authorization before implementation.
 
 ### MVP02-LP-T01
 
-**Task:** Security and Codex CLI feasibility · **type:** `GEN_CODE` · **area:** `CODE` · **rtype:** `DEVELOP` · **Status:** DRAFT.
+**Task:** Native Codex CLI feasibility and security policy · **type:** `GEN_CODE` · **area:** `CODE` · **rtype:** `DEVELOP` · **Status:** DRAFT.
 
 **Dependencies:** Independent Executor Foundation acceptance and developer-approved pilot prerequisites. · **Requirements:** `LP-R01`, `LP-R02`, `LP-R03`, `LP-R04`. · **Advisory plan:** [task_impl_plan_01_security_feasibility.md](task_impl_plan_01_security_feasibility.md).
 
@@ -175,13 +195,13 @@ separate developer authorization before implementation.
 
 #### Required outcome
 
-Establish evidence requirements for the exact CLI and independently enforced
-workspace, credential and network boundary. Without demonstrable containment,
-return a pre-execution refusal; no live model process is authorized by this task.
+Establish the exact CLI evidence, native protection requirements, explicit
+trust/risk policy and preflight refusal conditions. Demonstrate required file
+protections on harmless fixtures; no live model process is authorized by this task.
 
 ### MVP02-LP-T02
 
-**Task:** Bounded isolated Codex transport · **type:** `GEN_CODE` · **area:** `CODE` · **rtype:** `DEVELOP` · **Status:** DRAFT.
+**Task:** Bounded native Codex subprocess transport · **type:** `GEN_CODE` · **area:** `CODE` · **rtype:** `DEVELOP` · **Status:** DRAFT.
 
 **Dependencies:** `MVP02-LP-T01`. · **Requirements:** `LP-R02`, `LP-R03`, `LP-R04`, `LP-R07`. · **Advisory plan:** [task_impl_plan_02_bounded_transport.md](task_impl_plan_02_bounded_transport.md).
 
@@ -192,7 +212,8 @@ return a pre-execution refusal; no live model process is authorized by this task
 #### Required outcome
 
 Expose an injectable bounded transport and disposable-workspace lifecycle that
-refuse to spawn a model without valid independent containment and credentials.
+refuse to spawn a model without verified native policy, approved authentication
+and separate live authorization.
 Represent malformed, partial and indeterminate CLI outcomes without fallback.
 
 ### MVP02-LP-T03
@@ -224,12 +245,12 @@ messages cannot write the target checkout, invoke `apatch` or accept a task.
 #### Required outcome
 
 Document only observed and reviewed pilot capabilities, their refusal codes,
-containment and credential prerequisites, review-only output and verification
+native protection, authentication and residual-risk prerequisites, review-only output and verification
 steps. Do not describe an unapproved live runner as available.
 
 ### MVP02-LP-T05
 
-**Task:** Isolation and integration acceptance · **type:** `GEN_TESTS` · **area:** `E2E_TESTS` · **rtype:** `ACCEPT` · **Status:** DRAFT.
+**Task:** Native protection and integration acceptance · **type:** `GEN_TESTS` · **area:** `E2E_TESTS` · **rtype:** `ACCEPT` · **Status:** DRAFT.
 
 **Dependencies:** `MVP02-LP-T01`, `MVP02-LP-T02`, `MVP02-LP-T03`, `MVP02-LP-T04`. · **Requirements:** `LP-R01`, `LP-R02`, `LP-R03`, `LP-R04`, `LP-R05`, `LP-R06`, `LP-R07`, `LP-R08`. · **Advisory plan:** [task_impl_plan_05_acceptance_tests.md](task_impl_plan_05_acceptance_tests.md).
 
@@ -239,10 +260,10 @@ steps. Do not describe an unapproved live runner as available.
 
 #### Required outcome
 
-Reconcile independent containment evidence, fake-process regressions and any
+Reconcile native protection and explicit trust-policy evidence, fake-process regressions and any
 separately approved disposable canary; perform the full checks and final
 clean-HEAD `apatch CHK` before a distinct developer acceptance decision.
-Unknown containment or authorization is a blocking result, not a waiver.
+Missing required protection or authorization is a blocking result, not a waiver.
 
 This proposed sequence does not alter the active MVP-01 checkpoint, feature
 traceability status, the existing Codex refusal gates or the `DEVELOP` test
@@ -262,8 +283,9 @@ changes; this draft is not executable through task selection.
 
 1. Confirm completion and developer acceptance of the Executor Foundation
    workstream independently from its passing checks or pending Git lifecycle.
-2. Decide whether an independently enforceable isolated runtime is available,
-   including auth and network constraints; otherwise keep the pilot blocked.
+2. Approve the exact native sandbox and file-protection policy, auth use and
+   residual read/tool/network risks after harmless local tests; otherwise keep
+   the pilot blocked. Mandatory containerization is not a prerequisite.
 3. Approve the bounded live invocation, fixture data, model/usage budget and
    authorized execution mode, independently from SDD task authorization.
 4. Confirm the current SDD checkpoint and branch transition, then approve the

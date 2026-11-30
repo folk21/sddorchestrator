@@ -1,11 +1,11 @@
 ---
 type: GEN_TESTS
-title: MVP02-LP-T05 — Isolation and Integration Acceptance (Advisory)
-description: Reconcile isolated pilot security, transport and review-only handoff evidence.
+title: MVP02-LP-T05 — Native Protection and Integration Acceptance (Advisory)
+description: Reconcile native pilot security, transport and review-only handoff evidence.
 area: E2E_TESTS
 runType: ACCEPT
 ---
-# MVP02-LP-T05 — Isolation and Integration Acceptance (Advisory)
+# MVP02-LP-T05 — Native Protection and Integration Acceptance (Advisory)
 
 - **Normative task:** [MVP02-LP-T05](subspec.md#mvp02-lp-t05).
 
@@ -15,7 +15,7 @@ runType: ACCEPT
 
 ### Verification procedure
 
-Use fake transports and a disposable fixture checkout to exercise denied authorization, unsupported or changed CLI, missing workspace evidence, bounded JSONL parsing, cancellation/timeout, unknown cleanup, source drift and review-only handoff without any target source or Git mutation. If an independent workspace enforcement mechanism is approved and verifiable, separately request explicit operator authorization and bounded model budget for a disposable live canary; report `NOT_RUN` otherwise. A successful canary is evidence for that environment only, not universal isolation proof.
+Use fake transports and a disposable fixture checkout to exercise denied authorization, unsupported or changed CLI, missing workspace or approved native policy evidence, bounded JSONL parsing, cancellation/timeout, unknown cleanup, source drift and review-only handoff without any target source or Git mutation. After harmless native protection probes and explicit residual-risk review, separately request operator authorization and bounded model budget for a disposable live canary; report `NOT_RUN` otherwise. Check protected state before and after, and retain strict-mode refusal regressions. A successful canary is evidence for that environment only, not universal isolation proof.
 
 Execute focused tests, `sh ./run-tests.sh`, both structural SDD validators and the installed canonical `apatch CHK` on the exact final clean HEAD. Distinguish recorded check results from developer authorization, acceptance and GitHub publication.
 

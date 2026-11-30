@@ -26,7 +26,7 @@ See the [external handoff guide](../APATCH.md) for operational details.
 - **G-01 — Delegation:** Execute already-approved, narrowly scoped SDD tasks using simpler models and their individual task implementation plans.
 - **G-02 — Determinism:** Select tasks and advance workflows from explicit state, dependencies, policies, and verification rather than model improvisation.
 - **G-03 — apatch compatibility:** Preserve the existing incremental ZIP, verification, recovery, and Git/GitHub lifecycle; avoid duplicating it.
-- **G-04 — Dual execution:** Support a strict context-controlled editing mode and a separately authorized full agent mode for complex changes.
+- **G-04 — Execution modes:** Support strict context-controlled editing, a separately authorized native proposal-agent mode for MVP delivery, and future independently isolated full agents for complex changes.
 - **G-05 — Independent validation:** Support non-LLM checks, independent model review, static analysis, and scheduled E2E/UI test runners.
 - **G-06 — Evidence:** Persist model attempts, Git identities, changes, check results, logs, and review findings for subsequent analysis.
 - **G-07 — Documentation:** Record change impact during implementation; package README, installation, contracts, and other documentation for a separate strong-model synchronization pass after a sub-spec.
@@ -87,7 +87,7 @@ the umbrella does not repeat their file layout, parser schema or checkpoint rule
 - **EX-01:** Supply bounded context from one authorized task, its plan, repository policies and relevant source contracts.
 - **EX-02:** Tool-free proposal mode requires enforceable denial of model filesystem, shell, Git and network tools; return structured proposals or an explicit blocked result.
 - **EX-03–04:** Independently validate edits and gate additional context by read policy and resource budgets.
-- **EX-05:** Treat CLI capabilities as installation-specific evidence; read-only filesystem controls alone do not prove tool-free execution.
+- **EX-05:** Treat CLI capabilities as installation-specific evidence; read-only filesystem controls alone do not prove tool-free execution. A separately approved native proposal-agent mode may use a trusted local CLI with verified file protections, bounded structured proposals and explicit residual-risk acceptance; containers and VMs are not mandatory. See the [Live Pilot draft](planned/codex-live-pilot/subspec.md).
 
 The exact supported executor mode, output schema and task acceptance gates belong
 to the [active sub-specification](active/task-execution-loop/subspec.md), not
@@ -197,7 +197,7 @@ Meaningful SDD decisions belong in the non-normative `docs/specs/archive/enginee
 ## 17. Security
 
 - **SEC-01:** Treat model output, repository text, configuration, test logs, and ZIPs as untrusted inputs relative to orchestration policy.
-- **SEC-02:** Protect credentials, other repositories, local system files, and remote services; agent execution and unattended tests require real isolation.
+- **SEC-02:** Protect credentials, other repositories, local system files, and remote services. Full agent execution and unattended tests require real isolation. The native proposal-agent candidate requires its own verified protection policy and explicit acceptance of residual read, credential and network risks; it must not be represented as isolated or tool-free.
 - **SEC-03:** Validate all additions, modifications, removals, renames, and protected file types; an `allowed_paths` string does not itself enforce OS access boundaries.
 - **SEC-04:** Workers cannot change the orchestrator's authorization policy or `apatch` runtime config, and cannot self-approve SDD checkpoints.
 - **SEC-05:** Test and build scripts can execute arbitrary repository code; schedule them only with reviewed safety policies.
