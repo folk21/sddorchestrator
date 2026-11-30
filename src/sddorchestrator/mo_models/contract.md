@@ -75,7 +75,7 @@ launching Codex, accessing credentials or calling a capture source.
 `inspect_pilot_capture()` only classifies preexisting bounded JSONL: valid
 UTF-8/JSON, unique fields, event order/type, single terminal turn, elapsed time,
 output/workspace/event budgets and explicit exit/cleanup evidence. Missing
-terminal or cleanup evidence remains `UNKNOWN`; failed/cancelled/timed-out and
+terminal events fail; uncertain cleanup remains `UNKNOWN`; failed/cancelled/timed-out and
 blocked outcomes are distinct. Usage is recorded only from valid nonnegative
 terminal token counts; missing usage is unknown and excessive counts fail.
 Raw captures stay private; normal observations contain bounded diagnostics,
@@ -100,3 +100,31 @@ a typed, read-only transport request. `RefusalOnlyBatchCodexTransport` always
 returns `TOOL_FREE_ISOLATION_UNVERIFIED` without launching Codex or touching a
 workspace. Trusted fake transports are test seams, not production isolation
 proof; usage remains unknown unless a real transport reports it.
+
+## Native transport development boundary
+
+`NativePilotFixtureTransport` coordinates explicitly injected synthetic-fixture
+verification, workspace preparation, capture, source-state revalidation and
+cleanup. Without the complete trusted fixture composition it blocks; its
+fixture decision is not a live authorization. Lease identity must match the
+workspace, context manifest and native evidence. Missing or uncertain cleanup
+or source integrity prevents returning a candidate. The existing production
+security inspector, registry and executor remain refusal-only.
+
+The private bounded POSIX capture mechanism accepts only host-prepared invocation
+inputs and an owner-private scratch directory. It sends finite stdin without a
+shell, caps combined output, bounds elapsed time and samples workspace size;
+only stdout and stderr byte counts survive capture. It kills and reaps the
+process group on termination, reports unconfirmed cleanup, and does not retry.
+Workspace size sampling is not a filesystem quota, and group cleanup does not
+prove that escaped descendants or other effects are absent. These mechanisms
+are exercised only by harmless process fixtures; no actual Codex invocation or
+credential handling is composed. The candidate CLI arguments require separate
+version-specific effective-policy verification before live use.
+
+Native proposal inspection requires a successful bounded capture and exactly one
+completed agent-message candidate with a valid source-pinned reply schema.
+The reply remains private and untrusted; invalid, ambiguous or stale messages
+produce no candidate. The sanitized observation carries no source or provider
+text. No candidate implies permission to apply changes. Usage limits based on
+reported tokens are post-capture checks, not guaranteed provider-side quotas.
