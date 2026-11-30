@@ -209,3 +209,7 @@ required to preserve a future check result.
   live event evidence remain open. Existing refusal-only adapters, checkpoint,
   task authorizations, acceptance and publication gates are unchanged.
 - **Normative source:** [Live Pilot draft](../planned/codex-live-pilot/subspec.md#candidate-operating-mode).
+
+## 2026-11-30 — Stabilization before live execution
+
+At baseline `b9b2de153cbf5581aeca205089a733a461d4e884`, independent review identified repository-specific selectors, source-provenance and authorization gaps, duplicated execution paths and checkpoint-bound checks. The developer approved bounded stabilization and early focused verification, suspending the existing workstreams without accepting their features. The next product objective remains one separately authorized native proposal, followed by the local lifecycle and only then batch automation. No live execution or publication was granted. The normative scope is the [stabilization sub-specification](../active/architecture-stabilization/subspec.md).

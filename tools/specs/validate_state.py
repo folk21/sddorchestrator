@@ -1,4 +1,4 @@
-"""Validate the developer-owned SDD checkpoint against normative task sections."""
+"""Validate the developer-owned checkpoint against its declared workstreams."""
 
 from __future__ import annotations
 
@@ -8,10 +8,11 @@ import sys
 from pathlib import Path
 
 import jsonschema
+import yaml
+from validate_docs import document, feature_ids, spec_identity, validate_subspec
 
 ROOT = Path(__file__).resolve().parents[2]
 SPEC = ROOT / "docs/specs"
-TASK_HEADER = re.compile(r"(?m)^### (MVP01-T[0-9]{2})\s*$")
 
 
 def main() -> int:
@@ -19,35 +20,65 @@ def main() -> int:
         checkpoint = json.loads((SPEC / "STATE.json").read_text(encoding="utf-8"))
         schema = json.loads((SPEC / "state.schema.json").read_text(encoding="utf-8"))
         jsonschema.validate(checkpoint, schema)
-        selected_workstreams = [
-            workstream for workstream in checkpoint["workstreams"]
-            if workstream["id"] == checkpoint["selectedWorkstreamId"]
-        ]
-        if len(selected_workstreams) != 1:
-            raise ValueError("selectedWorkstreamId must match one workstream")
-        spec_path = ROOT / selected_workstreams[0]["specPath"]
-        if not spec_path.is_file():
-            raise ValueError("Selected normative sub-spec is missing")
-        text = spec_path.read_text(encoding="utf-8")
+        streams = checkpoint["workstreams"]
+        ids = [entry["id"] for entry in streams]
+        if len(ids) != len(set(ids)) or checkpoint["selectedWorkstreamId"] not in ids:
+            raise ValueError("Workstream identities must be unique and the selection must exist")
+        known = feature_ids(ROOT)
+        selected_tasks: dict[str, str] = {}
+        selected_phase = ""
+        selected_body = ""
+        paths: set[str] = set()
+        for entry in streams:
+            spec_name = entry["specPath"]
+            if spec_name in paths:
+                raise ValueError("Multiple workstreams reference the same specification")
+            paths.add(spec_name)
+            spec_path = ROOT / spec_name
+            if not spec_path.is_file() or spec_path.resolve() != spec_path:
+                raise ValueError("Missing or noncanonical normative sub-spec")
+            _, body = document(spec_path)
+            if spec_identity(body) != (entry["id"], entry["stageId"]):
+                raise ValueError("Checkpoint workstream or stage does not match its specification")
+            tasks = validate_subspec(spec_path, known)
+            if entry["id"] == checkpoint["selectedWorkstreamId"]:
+                selected_tasks = tasks
+                selected_phase = entry["phase"]
+                selected_body = body
         task_id = checkpoint.get("selectedTaskId")
-        if task_id is not None:
-            if TASK_HEADER.findall(text).count(task_id) != 1:
-                raise ValueError("selectedTaskId does not match exactly one normative heading")
-            if selected_workstreams[0]["stageId"] != "MVP-01":
-                raise ValueError("selectedTaskId belongs to an incompatible stage")
-            match = re.search(
-                rf"(?ms)^### {re.escape(task_id)}[ \t]*\n(.*?)(?=^### [^#]|^## [^#]|\Z)", text
-            )
-            if match is None:
-                raise ValueError("Selected task block not found")
-            names = re.findall(r"task_impl_plan_[0-9]{2}_[a-z0-9_]+\.md", match.group(1))
-            if len(set(names)) != 1 or not (spec_path.parent / names[0]).is_file():
-                raise ValueError("Selected task has no unique linked advisory plan")
-        if "selectedTaskPath" in checkpoint:
-            raise ValueError("Deprecated selectedTaskPath is not permitted")
+        if task_id is not None and task_id not in selected_tasks:
+            raise ValueError("Selected task does not exist in the selected workstream")
+        if selected_phase in {"READY_FOR_IMPLEMENTATION", "READY_FOR_REVIEW"}:
+            if (
+                selected_tasks.get(task_id) != "APPROVED"
+                or not re.search(r"(?m)^- \*\*Requirements approval:\*\* APPROVED\b", selected_body)
+                or not re.search(
+                    r"(?m)^- \*\*Implementation authorization:\*\* GRANTED\b", selected_body
+                )
+                or re.search(r"(?m)^- \*\*Status:\*\* .*\bON_HOLD\b", selected_body)
+            ):
+                raise ValueError(
+                    "Ready checkpoint requires an approved task and active authorization"
+                )
+        accepted = checkpoint["featureAcceptances"]
+        features = [entry["featureId"] for entry in accepted]
+        if len(features) != len(set(features)) or not set(features) <= known:
+            raise ValueError("Invalid feature acceptance identities")
+        for entry in accepted:
+            for name in [*entry["evidenceFiles"], entry["approvalReference"]]:
+                path = ROOT / name
+                if not path.is_file() or path.resolve() != path:
+                    raise ValueError("Missing or noncanonical acceptance evidence")
         print(f"SDD checkpoint: PASS; selected task: {task_id or 'none'}")
         return 0
-    except (ValueError, KeyError, OSError, json.JSONDecodeError, jsonschema.ValidationError) as exc:
+    except (
+        ValueError,
+        KeyError,
+        TypeError,
+        OSError,
+        jsonschema.ValidationError,
+        yaml.YAMLError,
+    ) as exc:
         print(f"SDD checkpoint validation FAILED: {exc}", file=sys.stderr)
         return 1
 

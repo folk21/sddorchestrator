@@ -15,14 +15,14 @@ sh ./run-format.sh
 sh ./run-tests.sh
 ```
 
-`run-format.sh` runs `ruff check --fix` and `ruff format` over `src`, `tests`
-and `scripts`; it **modifies** files and invalidates prior canonical check
+`run-format.sh` runs `ruff check --fix` and `ruff format` over `src`, `tests`,
+`scripts` and `tools/specs`; it **modifies** files and invalidates prior canonical check
 evidence. `run-tests.sh` is intended to be read-only and runs, in order:
 
-1. Standard-library `unittest` discovery for `tests/test_*.py`.
-2. `pytest` for `tests` with its cache plugin disabled.
-3. Ruff lint (`check --no-cache`) and formatting (`format --check`).
-4. Pyright strict type check using `pyproject.toml`.
+1. SDD document and checkpoint structural validation.
+2. Ruff lint and formatting checks, including `tools/specs`.
+3. Pyright strict type check using `pyproject.toml`.
+4. A single `pytest` collection of unit, architecture and integration tests (including `unittest.TestCase`).
 
 Both scripts use `python3` and require installed tools in that interpreter's
 environment. Missing Ruff, Pyright or other dev dependencies fail rather
@@ -114,7 +114,7 @@ task for reconciling these regressions, running focused and full checks,
 recording actual versions/outcomes and obtaining canonical `apatch CHK`
 on the final clean HEAD. No real Codex invocation, entitlement test or
 independent tool-free isolation proof is provided by the mock fixtures.
-The active MVP-01 checkpoint and its existing acceptance rules are unchanged.
+This is historical coverage; stabilization is the selected workstream.
 
 ## Live Codex Pilot regression inventory (draft)
 
@@ -178,25 +178,9 @@ compatibility remain `BLOCKED` or `NOT_RUN`; fixture success cannot replace
 those gates. A real canary requires separate authorization and an isolated
 environment, not the ordinary Python suite.
 
-## Active SDD-stage testing policy
+## Verification policy
 
-- MVP-01 `GEN_CODE/CODE` (`DEVELOP`) authors focused regression tests but does not
-  execute/debug them or run canonical `CHK` as part of the task.
-- For an activated batch workstream, per-task `FMT`, `CHK` and `CMT` require
-  explicit task and operation authorization; the final clean-HEAD `CHK` is not waived.
-- `UPD_DOCS/DOCS` (`DEVELOP`, MVP-01 T10 / batch T09) reviews guide accuracy and links without
-  running application tests, editing CODE-owned contracts or claiming acceptance.
-- `GEN_TESTS/E2E_TESTS` (`ACCEPT`, MVP-01 T11 / batch T10) reconciles unit/integration coverage,
-  runs the full suite and obtains a final clean-HEAD canonical `CHK` before an
-  explicitly authorized merge. A failed check returns to the owning CODE
-  task for a new follow-up change; changed source invalidates earlier evidence.
-
-Developers may run checks independently for diagnosis, but a previously green
-run cannot substitute for checks on the **final** revision. No commit, push,
-mock-based test or ZIP means an SDD task or feature has been accepted. The
-proposed FAST/SCOPED/FULL adaptive checks belong to an inactive v2
-specification; they do not override this policy.
-
-See [external apatch integration](APATCH.md) and the
-[MVP-01 final acceptance plan](specs/active/task-execution-loop/task_impl_plan_11_acceptance_tests.md)
-and the [batch final acceptance plan](specs/planned/batch-task-implementation/task_impl_plan_10_acceptance_tests.md).
+DEVELOP uses authorized static and focused regression checks; DOCS verifies
+structure and links. ACCEPT reconciles coverage and runs the full canonical
+suite. Final clean-HEAD CHK and separate developer acceptance remain required.
+See [repository guidance](../AGENTS.md) and the [selected workstream](specs/active/architecture-stabilization/subspec.md).

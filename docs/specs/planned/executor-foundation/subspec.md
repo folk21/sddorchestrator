@@ -14,6 +14,8 @@ description: Candidate executor plugin, capability evidence, and fail-closed sel
 - **Roadmap:** [Umbrella specification](../../umbrella_spec_sddorchestrator.md#20-delivery-stages).
 - **Related candidate policy:** [MVP-01 v2 draft](../../active/task-execution-loop/subspec.md#proposed-v2-amendment-cost-aware-execution-draft-not-operative), especially `MVP01-V2-R01`, `MVP01-V2-R02` and `MVP01-V2-A01`.
 
+Execution planning is on hold during [architecture stabilization](../../active/architecture-stabilization/subspec.md). Existing approval history is retained; no task is selected and no live execution is authorized.
+
 ## Purpose and boundaries
 
 Define a trusted, provider-neutral plugin interface, observable executor capabilities,
@@ -23,11 +25,7 @@ approve or replace the existing MVP-01 requirements, task sequence, or acceptanc
 oracles. Its requirements and task decomposition are review candidates until a
 developer decision explicitly activates them.
 
-The active `mvp-01-task-loop` workstream, its `MVP01-T01` processing checkpoint,
-its `DEVELOP` test-deferral rule, and the current safe no-execution Codex boundary
-remain operative. This draft does not assert that the existing MVP-01 vertical
-slice has passed its acceptance oracles. The developer must separately resolve
-MVP-01 acceptance evidence and decide how to activate this proposal.
+The previously selected `mvp-01-task-loop` is now on hold. The safe no-execution Codex boundary remains operative. Activation of any successor requires a separate developer decision and verified predecessor evidence.
 
 ## Candidate requirements (not operative)
 
@@ -186,7 +184,7 @@ is under `planned/`. No task may be executed merely because its plan exists.
 - No live Codex invocation, agent workspace, automatic tool enablement,
   `task run` CLI exposure, provider/model routing, Luna/Sol profile resolution,
   bounded repair, adaptive checks, multi-task scheduling or context sessions.
-- No modification of the active MVP-01 sub-spec, its existing task IDs,
+- No modification of the suspended MVP-01 sub-spec, its existing task IDs,
   `docs/specs/STATE.json`, either `AGENTS.md`, or accepted-feature records.
 - The developer must separately approve these requirements, explicitly
   authorize the selected implementation tasks, and eventually accept results.

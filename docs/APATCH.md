@@ -30,7 +30,7 @@ a way to bypass a populated local registry.
 
 ## Local branch and stage policy
 
-The current MVP-01 workstream uses **one feature branch**. An initial
+Use **one feature branch** for an unfinished workstream. Stabilization continues the existing native-policy branch after STS confirmation. An initial
 approved handoff uses `APL,BRN`, while later eligible handoffs use a **new**
 ZIP with `APL` and `followup=true` on the same unfinished feature branch,
 without another `BRN`. Existing committed changes must not be reapplied.
@@ -48,13 +48,10 @@ for that same ZIP. If `FMT` or `CHK` fails after application, inspect `STS`
 and resume the failed step from the existing applied state; never replay
 `APL` merely to repeat a check.
 
-The **MVP-01** `DEVELOP` policy writes focused tests without
-running/debugging them and defers canonical `CHK` until `MVP01-T11`.
-Intermediate local commits require the installed tool's approved deferred-
-check mechanism (for inspected reference versions,
-`disabledWithoutChk=MRG`); it does not remove the final clean-HEAD `CHK`
-requirement before any merge. `skipApproves=true` affects confirmation
-prompts, **not** safety checks or publication authorization.
+Authorized `DEVELOP` work runs early static and focused checks; canonical
+`CHK` may be run when explicitly authorized. Final clean-HEAD `CHK` remains
+mandatory before separately authorized publication. `skipApproves=true` affects
+confirmation prompts, **not** safety checks or publication authorization.
 
 ## What the partial programmatic adapter can do
 

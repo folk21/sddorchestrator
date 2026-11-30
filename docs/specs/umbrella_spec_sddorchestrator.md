@@ -5,11 +5,10 @@ description: Long-term architecture, operating constraints and staged capabiliti
 ---
 # SDD Orchestrator — Umbrella Specification (Draft)
 
-- **Status:** DRAFT for the broader roadmap; the previously approved MVP-01 baseline is unchanged. A cost-aware plugin execution revision is proposed, not approved.
+- **Status:** DRAFT broader roadmap; architecture stabilization is the current approved workstream.
 - **Date:** 2026-11-18.
-- **Scope:** Product goals, architectural invariants, staged delivery, and unresolved decisions. Detailed sub-specifications and task plans are approved separately; the 2026-11-22 revision proposal is not an implementation authorization.
-- **Requirements approval:** MVP-01 approved on 2026-11-19; later stages remain pending.
-- **Implementation authorization:** Granted only within approved MVP-01 scope, starting with selected `MVP01-T01`; no authorization for later stages or unrelated tasks.
+- **Scope:** Product goals, invariants and staged delivery; detailed approvals belong to sub-specifications.
+- **Requirements approval:** See the [selected stabilization sub-spec](active/architecture-stabilization/subspec.md); prior workstreams are suspended.
 - **Acceptance:** PENDING; no features accepted.
 
 ## 1. Existing development process
@@ -63,7 +62,8 @@ The **target Git repository** is authoritative for files and source SHA. The tar
 - `sddorchestrator` remains a deterministic controller with narrow, replaceable module interfaces and no cyclic dependencies. Module naming and package contracts are governed by [repository guidance](../../AGENTS.md).
 - The external `apatch` tool, Git and target SDD state remain independent authorities; neither model responses nor local persistence can override them.
 - Execute only selected, authorized SDD work; context visibility never grants file, tool, network or publication privileges.
-- All execution modes converge on verified `ChangeSet` validation and independent handoff checks.
+- Single-task and batch share one execution lifecycle; mode-specific policy and transport do not duplicate it. All candidates converge on verified `ChangeSet` validation and independent handoff checks.
+- Production selection and source layout derive from validated target metadata, not this repository’s task IDs or package name. Authorization and context bind to one source identity.
 - Interrupted or uncertain external effects remain unresolved until reconciled with their actual owner.
 - Resource limits, private evidence and trustworthy audit trails apply to every executable stage.
 
@@ -77,7 +77,7 @@ scope; advisory implementation plans select modules and API shapes.
 - **SDD-05–07:** Support separately authorized execution modes without privilege escalation, prohibit unilateral requirement changes, and advance progress only on verified developer-controlled decisions.
 
 The [specification engineering rules](AGENTS.md) define document ownership.
-The [active MVP-01 sub-specification](active/task-execution-loop/subspec.md)
+The [selected sub-specification](active/architecture-stabilization/subspec.md)
 owns its actual task IDs, classifications, prerequisites, approval gates and
 acceptance criteria. Individual task plans describe the implementation approach;
 the umbrella does not repeat their file layout, parser schema or checkpoint rules.
@@ -90,7 +90,7 @@ the umbrella does not repeat their file layout, parser schema or checkpoint rule
 - **EX-05:** Treat CLI capabilities as installation-specific evidence; read-only filesystem controls alone do not prove tool-free execution. A separately approved native proposal-agent mode may use a trusted local CLI with verified file protections, bounded structured proposals and explicit residual-risk acceptance; containers and VMs are not mandatory. See the [Live Pilot draft](planned/codex-live-pilot/subspec.md).
 
 The exact supported executor mode, output schema and task acceptance gates belong
-to the [active sub-specification](active/task-execution-loop/subspec.md), not
+to the applicable approved sub-specification, not
 this roadmap.
 
 ## 8. Full agent execution
@@ -221,15 +221,12 @@ retry rules and user-visible operations belong to the applicable sub-specificati
 
 | Stage | Output | Key capabilities |
 | --- | --- | --- |
-| 0 — Research and contracts | Approved execution and integration assumptions | Inspect `apatch`/Codex interfaces, task metadata, safe patch formats, context/usage feasibility |
-| 1 — Single task working MVP | One real approved task completed with evidence | Strict controlled execution if verified, context requests, change-set validation, ZIP handoff, checks, durable logs and CLI inspection |
-| 2 — Cost-aware task execution and multiple tasks | Several scoped tasks with truthful resource and check evidence | Trusted Codex CLI plugin, task complexity/routing, candidate adaptive checks after policy approval, bounded repairs, and multi-task recovery |
-| 3 — Review and scheduling | Nightly code review with results | Independent review, scheduled jobs, interrupted-run handling, evidence packages |
-| 4 — E2E/UI testing | Reproducible scheduled regression run | Browser runner, lifecycle and resource controls, traces/screenshots/reports |
-| 5 — Context reuse and documentation analytics | Verified reuse across sequential module tasks and scope review | Module context sessions, provider cache evidence, contract gate, scope summary, model context resync, usage-quality metrics |
-| 6 — Optional expansion | Measured improvements | Additional CLI adapters, richer context indexing, notifications, UI, parallelism |
+| 1 — Architecture and SDD stabilization | Generic, coherent offline task lifecycle | Source-pinned context, independent authorization, common validation, repaired engineering rules |
+| 2 — Native Codex single task | One separately authorized real proposal | Verified native file protection, bounded Codex transport, independently validated review-only ZIP |
+| 3 — Verified local lifecycle | One task through installed apatch | Authorized local checks, commit, recovery and durable evidence |
+| 4 — Batch and optimization | Multiple tasks through the same engine | Sequencing, measured routing/cost improvements; scheduling and other modes only after evidence |
 
-No future stage is automatically authorized by this roadmap. Stage 1 must deliver a small **working application**; scaffold-only completion does not satisfy it.
+No future stage is automatically authorized by this roadmap. Stage 2 must deliver a real useful proposal; fixture-only results do not satisfy it.
 
 The Stage 0 research must include source-level examination of relevant orchestration and coding tools (including Aider, SWE-agent, OpenHands, Continue, OpenCode, and suitable non-Python implementations). Reuse ideas and verified algorithms where appropriate; do not vendor or copy source without license, dependency, and version review. Codex CLI features and `apatch` behavior must be confirmed against installed versions before selecting an execution strategy.
 
@@ -241,9 +238,9 @@ A successful product must avoid false success and unsafe retries; preserve trace
 
 Insufficient context can produce locally plausible but architecturally invalid code. A separate orchestrator implementation of existing `apatch` behavior can drift. Strict Codex tool prohibition may be infeasible; it requires verification, not assumption. Worktrees do not isolate dangerous commands. A passing test/review can miss defects. The strong model may have stale source snapshots. Outdated `contract.md` files can corrupt dependent tasks. Correction loops and unattended testing can consume unbounded resources without explicit gates. Overbuilding infrastructure before one working execution loop is a major delivery risk.
 
-## 23. Open decisions before authorizing MVP-01
+## 23. Open decisions before live execution
 
-The active [MVP-01 task definition](active/task-execution-loop/subspec.md)
+The suspended [MVP-01 task definition](active/task-execution-loop/subspec.md)
 and [T01 feasibility plan](active/task-execution-loop/task_impl_plan_01_cli_feasibility.md)
 track the outstanding installed Codex/`apatch` behavior and safety evidence.
 Broader future-stage decisions remain open: supported isolation and executor

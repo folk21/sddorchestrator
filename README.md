@@ -12,7 +12,7 @@ evidence. The long-term goal is lower-cost task implementation without delegatin
 project policy or Git authority to a model.
 
 **Current state:** the single-task library and offline batch foundation provide
-source-pinned SDD selection, bounded context, candidate validation, verified ZIP
+Git-identified SDD selection and bounded context (tracked-only provenance is pending), candidate validation, verified ZIP
 handoffs, local `apatch` planning, and durable SQLite evidence. Both `sddo` and
 `sddorchestrator` expose `doctor`, `--version`, guarded `context export`, and
 batch `impl-tasks` preview/status. The default batch run is **BLOCKED** with
@@ -21,15 +21,11 @@ Luna/Sol profile resolution and bounded repair coordination exist as library
 interfaces, not verified live model execution. Context caching and adaptive
 verification remain proposals.
 
-Implementation is not the same as acceptance. The normative
-[active sub-specification](docs/specs/active/task-execution-loop/subspec.md)
-and [checkpoint](docs/specs/STATE.json) still select only MVP-01 T01 as explicitly
-authorized; MVP-01 T02–T11 remain DRAFT. The separately approved
-[batch design](docs/specs/planned/batch-task-implementation/subspec.md) has
-T01–T08 offline components and T09 documentation, but is not selected. Local PATCHes,
-commits, pushes or green tests do not change that approval state or establish
-feature acceptance. The [feature cross-reference](docs/specs/feature-cross-ref.yaml)
-uses `partial` for implemented-but-unaccepted surfaces.
+The selected [stabilization workstream](docs/specs/active/architecture-stabilization/subspec.md)
+addresses architecture and source-integrity defects before live execution. Prior
+workstreams are suspended, not accepted. The [checkpoint](docs/specs/STATE.json)
+and [specification index](docs/specs/README.md) own current selection; neither
+passing checks nor committed code grants live execution or feature acceptance.
 
 ## Install and inspect
 
@@ -54,7 +50,7 @@ and Git gates, builds a bounded, source-hashed context, and writes a private
 UTF-8 file **outside** the repository. It takes a separately supplied,
 Git-pinned operator approval file, not a self-approval flag. If the selected
 task is DRAFT, or the checkpoint/approval does not match, the command refuses
-to export.
+to export. The current stabilization checkpoint is not dispatchable; the existing selector is still limited to the original task format.
 
 For syntax, scope selectors, approval-file requirements and limitations see
 [installation and manual export](docs/INSTALLATION.md) and the
@@ -93,37 +89,14 @@ These components belong to the unselected
 Their presence in source code is not workstream activation, acceptance or
 permission for an automated run.
 
-## Draft Live Codex Pilot (offline library only)
+## Native Codex development boundary
 
-The [Live Codex Pilot draft](docs/specs/planned/codex-live-pilot/subspec.md)
-has candidate T01-T03 library interfaces, not an approved live runner:
-
-- `PilotSecurityPreflight` inspects task and claimed containment evidence, but
-  **always returns `BLOCKED`**. Its shape and freshness checks are not
-  independent proof of filesystem, network, process or credential isolation.
-- `inspect_pilot_capture` classifies **already captured** Codex JSONL events
-  with bounded limits and explicit unknown/failure outcomes.
-  `RefusalOnlyCodexPilotTransport` does not start a process or workspace.
-- `PilotProposalReviewer` checks task/source identity and can pass a validated
-  candidate to the existing review-only ZIP producer **only after** an
-  independently trusted, successful security decision. The built-in preflight
-  never grants that decision; fake positive gates are test seams, not an
-  operational execution path.
-
-There is no approved live workspace adapter, credential injection, isolated
-`codex exec` invocation, or public `task run` command. Codex CLI metadata help
-showing `--json` does not verify safe execution, structured event compatibility
-or model entitlement. Any future live attempt requires separate developer
-authorization, independently attested disposable containment and task-pinned
-review gates. See [installation and pilot boundaries](docs/INSTALLATION.md#draft-live-codex-pilot-boundaries)
-and [pilot verification](docs/TESTS.md#live-codex-pilot-regression-inventory-draft).
-
-The developer chose a **separate offline-only foundation release** following
-operator-reported successful post-commit checks. The full Live Codex Pilot is
-still `DRAFT`, and publishing this bounded library subset does not approve
-live execution, SDD tasks or feature acceptance. The
-[scoped release boundary](docs/specs/planned/codex-live-pilot/subspec.md#scoped-offline-foundation-release-decision-2026-11-24)
-requires final checks on the release commit before external publication.
+The native proposal-agent candidate uses a bounded local CLI and private
+workspace, with verified file protections and explicit residual-risk approval.
+Existing preflight and production executor remain refusal-only. Synthetic
+process and review fixtures exercise the transport and ChangeSet/ZIP boundary;
+there is no supported live CLI command. A read-only sandbox is not tool-free
+or complete isolation. See [pilot boundaries](docs/INSTALLATION.md#draft-live-codex-pilot-boundaries).
 
 ## Implementation boundaries
 

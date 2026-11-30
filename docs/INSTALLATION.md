@@ -9,8 +9,7 @@ description: Python setup, available CLI commands and guarded manual context exp
 
 - Python 3.12+ and a local checkout when using Git-pinned task selection.
 - Git for clean-HEAD task selection; `doctor` also accepts a non-Git scaffold.
-- Developer dependencies for SDD selection/context export (`PyYAML` and
-  `jsonschema`) and repository checks (`pytest`, `ruff`, `pyright`).
+- Runtime dependencies `PyYAML` and `jsonschema` are installed with the package; `.[dev]` adds repository check tools.
 - External `apatch` only for separately authorized handoffs and Git operations.
   Codex CLI is **not** required for the currently supported CLI commands.
 
@@ -31,8 +30,7 @@ The console-script aliases are `sddorchestrator` and `sddo`; both use the same e
 Refresh the editable installation with `python -m pip install -e '.[dev]'`
 if the new `sddo` script is missing. `doctor` checks the
 scaffold and discovers optional external tools; it neither runs a coding
-model nor changes Git or the selected SDD task. Runtime imports for manual
-SDD selection use `PyYAML` and `jsonschema`, currently installed by `.[dev]`.
+model nor changes Git or the selected SDD task. Runtime SDD selection uses the installed package dependencies.
 
 ## Guarded manual context export
 
@@ -73,9 +71,7 @@ The `base_commit` placeholder is intentionally **not** a valid SHA. Replace
 values with independently verified authorization and current clean Git HEAD;
 do not copy this sample as a claim of approval. The implementation checks the
 record, file permissions, exact HEAD and cleanliness, task status and
-prerequisites. **A valid-looking file cannot authorize a DRAFT task.** With
-the current normative T01 checkpoint, the illustrative T03 owner scope is not
-an executable example.
+prerequisites. **A valid-looking file cannot authorize a DRAFT task.** The example is historical syntax only; the current stabilization checkpoint does not authorize model execution or automated export.
 
 Exported snapshots must use an unused `.txt` or `.md` destination outside the
 checkout, in an existing writable directory. The command never overwrites a
@@ -155,7 +151,7 @@ request; it cannot be rebound by changing arguments. The target needs an
 activated batch checkpoint, eligible individual tasks, explicit read/write
 scopes, approved dependencies, current Git identity and permitted operations.
 The default launcher has no such live composition or approval source. The
-repository's current `STATE.json` still selects MVP-01, not batch execution.
+repository's current `STATE.json` selects stabilization, not batch execution.
 
 The context builder produces a reproducible ZIP with `manifest.json` and
 numbered `files/*.txt` entries. The manifest binds one task and plan, Git
@@ -320,8 +316,6 @@ sh ./run-tests.sh
 ```
 
 `run-format.sh` mutates formatting; `run-tests.sh` is intended to be read-only.
-MVP-01 `DEVELOP` stages defer tests and canonical `CHK` until final acceptance.
-The separately approved batch policy permits per-task local checks only within
-an activated target workstream and explicit operation authorization. Final
+Authorized `DEVELOP` stages run inexpensive static and focused checks early. Full canonical checks are required for acceptance; target operations still require explicit authorization. Final
 clean-HEAD verification and separate developer acceptance still apply.
 See [verification policy](TESTS.md) and [external apatch](APATCH.md).

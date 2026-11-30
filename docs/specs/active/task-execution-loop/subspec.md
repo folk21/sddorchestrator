@@ -7,12 +7,14 @@ description: Approved MVP-01 requirements and authoritative task acceptance orac
 
 - **Stage:** `MVP-01`.
 - **Workstream:** `mvp-01-task-loop`.
-- **Status:** APPROVED on 2026-11-19 for bounded implementation.
+- **Status:** APPROVED on 2026-11-19 for bounded implementation; ON_HOLD since 2026-11-30.
 - **Requirements approval:** APPROVED.
-- **Implementation authorization:** GRANTED for selected `MVP01-T01` only; subsequent tasks require explicit selection and approval.
+- **Implementation authorization:** GRANTED historically for `MVP01-T01` only; suspended during stabilization. No task in this workstream is currently selected.
 - **Acceptance:** PENDING; no feature or task accepted.
 - **Umbrella:** [Product specification](../../umbrella_spec_sddorchestrator.md).
 - **Task index:** [Task boundaries](#task-boundaries).
+
+The [stabilization workstream](../architecture-stabilization/subspec.md) supersedes the execution order while this workstream is on hold. Historical stage-specific test rules below are not operative during stabilization.
 
 ## Outcome and constraints
 
@@ -157,7 +159,7 @@ remain the operative requirements.
 
 | Task | Type | Area | Run type | Advisory plan | Dependencies | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| [MVP01-T01](#mvp01-t01) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_01_cli_feasibility.md) | None | APPROVED — selected; evidence pending |
+| [MVP01-T01](#mvp01-t01) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_01_cli_feasibility.md) | None | APPROVED — suspended; evidence pending |
 | [MVP01-T02](#mvp01-t02) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_02_sdd_discovery.md) | T01 | DRAFT — not authorized |
 | [MVP01-T03](#mvp01-t03) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_03_context_builder.md) | T02 | DRAFT — not authorized |
 | [MVP01-T04](#mvp01-t04) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_04_controlled_executor.md) | T01, T03 | DRAFT — not authorized |

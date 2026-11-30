@@ -28,13 +28,14 @@ run_with_heartbeat() {
     return "$check_status"
 }
 
-printf '%s\n' '==> Bootstrap and architecture tests'
-run_with_heartbeat python3 -B -m unittest discover -s tests -p 'test_*.py' -v
-printf '%s\n' '==> Pytest'
-run_with_heartbeat python3 -B -m pytest -p no:cacheprovider tests
+printf '%s\n' '==> SDD structural validation'
+run_with_heartbeat python3 -B tools/specs/validate_docs.py
+run_with_heartbeat python3 -B tools/specs/validate_state.py
 printf '%s\n' '==> Ruff check'
-run_with_heartbeat python3 -m ruff check --no-cache src tests scripts
+run_with_heartbeat python3 -m ruff check --no-cache src tests scripts tools/specs
 printf '%s\n' '==> Ruff format check'
-run_with_heartbeat python3 -m ruff format --check src tests scripts
+run_with_heartbeat python3 -m ruff format --check src tests scripts tools/specs
 printf '%s\n' '==> Pyright strict type check'
 run_with_heartbeat python3 -m pyright --project pyproject.toml
+printf '%s\n' '==> Pytest (unit, architecture and integration)'
+run_with_heartbeat python3 -B -m pytest -p no:cacheprovider tests

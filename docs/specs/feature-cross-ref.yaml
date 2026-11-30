@@ -5,6 +5,7 @@ features:
     stages:
       - MVP-01
     spec_paths:
+      - docs/specs/active/architecture-stabilization/subspec.md
       - docs/specs/active/task-execution-loop/subspec.md
     owners:
       - src/sddorchestrator/mo_sdd/api.py
@@ -16,6 +17,7 @@ features:
     stages:
       - MVP-01
     spec_paths:
+      - docs/specs/active/architecture-stabilization/subspec.md
       - docs/specs/active/task-execution-loop/subspec.md
     owners:
       - src/sddorchestrator/mo_context/api.py
@@ -30,6 +32,7 @@ features:
     stages:
       - MVP-01
     spec_paths:
+      - docs/specs/active/architecture-stabilization/subspec.md
       - docs/specs/active/task-execution-loop/subspec.md
     owners:
       - src/sddorchestrator/mo_context/api.py
@@ -55,6 +58,7 @@ features:
     stages:
       - MVP-01
     spec_paths:
+      - docs/specs/active/architecture-stabilization/subspec.md
       - docs/specs/active/task-execution-loop/subspec.md
     owners:
       - src/sddorchestrator/mo_orchestration/api.py
@@ -71,6 +75,7 @@ features:
     stages:
       - MVP-01
     spec_paths:
+      - docs/specs/active/architecture-stabilization/subspec.md
       - docs/specs/active/task-execution-loop/subspec.md
     owners:
       - src/sddorchestrator/mo_changes/api.py
@@ -86,6 +91,7 @@ features:
     stages:
       - MVP-01
     spec_paths:
+      - docs/specs/active/architecture-stabilization/subspec.md
       - docs/specs/active/task-execution-loop/subspec.md
     owners:
       - src/sddorchestrator/mo_handoff/api.py
@@ -129,6 +135,7 @@ features:
     stages:
       - MVP-01
     spec_paths:
+      - docs/specs/active/architecture-stabilization/subspec.md
       - docs/specs/active/task-execution-loop/subspec.md
     owners: []
     test_files: []
@@ -181,6 +188,7 @@ features:
     stages:
       - MVP-01
     spec_paths:
+      - docs/specs/active/architecture-stabilization/subspec.md
       - docs/specs/active/task-execution-loop/subspec.md
     owners:
       - src/sddorchestrator/mo_cli/api.py
@@ -208,6 +216,7 @@ features:
     stages:
       - MVP-02
     spec_paths:
+      - docs/specs/active/architecture-stabilization/subspec.md
       - docs/specs/active/task-execution-loop/subspec.md
     owners:
       - src/sddorchestrator/mo_models/api.py
