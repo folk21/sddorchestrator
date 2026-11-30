@@ -16,6 +16,7 @@ import yaml
 from yaml.nodes import MappingNode, ScalarNode
 
 from sddorchestrator.mo_sdd.api import (
+    TASK_ID,
     GitRevisionReaderProtocol,
     GitSnapshot,
     SelectedTask,
@@ -27,7 +28,6 @@ STATE_LIMIT = 65536
 SPEC_LIMIT = 262144
 PLAN_LIMIT = 131072
 _SHA = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})\Z")
-TASK_ID = r"[A-Z][A-Za-z0-9.]*(?:-[A-Za-z][A-Za-z0-9.]*)*-(?:[A-Za-z]+)?[0-9]{2}"
 PLAN_NAME = re.compile(r"task_impl_plan_[0-9]{2}_[a-z0-9_]+\.md\Z")
 _HEADING = re.compile(rf"(?ms)^### ({TASK_ID})[ \t]*\n(.*?)(?=^### |^## |\Z)")
 _TABLE_ROW = re.compile(
@@ -398,6 +398,9 @@ class LocalGitRevisionReader:
     """Inspect the current checkout using bounded, read-only Git commands."""
 
     def inspect(self, repository: Path) -> GitSnapshot:
+        env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+        env.update(GIT_OPTIONAL_LOCKS="0", GIT_TERMINAL_PROMPT="0", GIT_NO_REPLACE_OBJECTS="1")
+
         def read(*args: str) -> str:
             try:
                 result = subprocess.run(
@@ -407,7 +410,7 @@ class LocalGitRevisionReader:
                     text=True,
                     timeout=10,
                     check=False,
-                    env={**os.environ, "GIT_OPTIONAL_LOCKS": "0", "GIT_TERMINAL_PROMPT": "0"},
+                    env=env,
                 )
             except (OSError, subprocess.TimeoutExpired) as exc:
                 raise TaskSelectionError("GIT_UNAVAILABLE") from exc

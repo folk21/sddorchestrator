@@ -25,23 +25,22 @@ from sddorchestrator.mo_context.api import (
 from sddorchestrator.mo_context.builder import ContextBuilder
 from sddorchestrator.mo_context.exporter import ManualContextExporter
 from sddorchestrator.mo_context.policy import (
-    module_files,
-    read_source,
+    PinnedSource,
     relative_path,
     safe_resolve,
+    target_layout,
 )
 from sddorchestrator.mo_sdd.api import (
+    TASK_ID,
     GitRevisionReaderProtocol,
     GitSnapshot,
     SelectedTask,
     TaskSelectionError,
 )
 
-_MODULE_ROOT = Path("src/sddorchestrator")
-_MODULE = re.compile(r"mo_[a-z][a-z0-9_]*\Z")
-_IMPORT = re.compile(r"sddorchestrator\.(mo_[a-z][a-z0-9_]*)(?:\.(.+))?\Z")
+_MODULE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\Z")
 _FEATURES = re.compile(r"\*\*Feature IDs:\*\*\s*([^\n]+)")
-_TASK_HEADING = re.compile(r"^### MVP[0-9]+-[A-Z]+-T[0-9]+\s*$", re.MULTILINE)
+_TASK_HEADING = re.compile(rf"^### {TASK_ID}[ \t]*$", re.MULTILINE)
 _ARCHIVE_DATE = (1980, 1, 1, 0, 0, 0)
 _SOURCE_SUFFIXES = frozenset(
     {".py", ".pyi", ".md", ".json", ".yaml", ".yml", ".toml", ".txt", ".sh"}
@@ -105,40 +104,36 @@ def _snapshot(git: GitRevisionReaderProtocol, root: Path) -> GitSnapshot:
         raise ContextError("GIT_UNAVAILABLE") from exc
 
 
-def _module_names(root: Path) -> dict[str, str]:
-    folder = safe_resolve(root, _MODULE_ROOT.as_posix())
-    if not folder.is_dir():
-        raise ContextError("MODULE_ROOT_MISSING")
-    try:
-        children = sorted(folder.iterdir(), key=lambda item: item.name)
-    except OSError as exc:
-        raise ContextError("SOURCE_UNAVAILABLE") from exc
+def _module_names(source: PinnedSource, module_root: str) -> dict[str, str]:
+    paths = source.paths_under(module_root)
+    relative_names = [path[len(module_root) + 1 :] for path in paths]
+    children = {name.split("/", 1)[0] for name in relative_names if "/" in name}
     if len(children) > 128:
         raise ContextError("MODULE_MAP_TOO_LARGE")
     modules: dict[str, str] = {}
-    for child in children:
-        if child.name.startswith("mo_"):
-            if child.is_symlink() or not child.is_dir() or not _MODULE.fullmatch(child.name):
-                raise ContextError("MODULE_MAP_INVALID")
-            prefix = (_MODULE_ROOT / child.name).as_posix()
-            for name in ("api.py", "contract.md"):
-                if not safe_resolve(root, f"{prefix}/{name}").is_file():
-                    raise ContextError("MODULE_BOUNDARY_MISSING")
-            modules[child.name] = prefix
+    for name in sorted(children):
+        prefix = f"{module_root}/{name}"
+        public = tuple(source.has(f"{prefix}/{file}") for file in ("api.py", "contract.md"))
+        if not all(public) or not _MODULE.fullmatch(name):
+            raise ContextError("MODULE_BOUNDARY_MISSING")
+        modules[name] = prefix
     if not modules:
         raise ContextError("MODULE_ROOT_MISSING")
     return modules
 
 
-def _import_edges(root: Path, modules: dict[str, str]) -> dict[str, frozenset[str]]:
+def _import_edges(
+    source: PinnedSource, modules: dict[str, str], package: str
+) -> dict[str, frozenset[str]]:
+    imports = re.compile(rf"{re.escape(package)}\.([A-Za-z_][A-Za-z0-9_]*)(?:\.(.+))?\Z")
     observed: dict[str, frozenset[str]] = {}
     for name, directory in modules.items():
         direct: set[str] = set()
-        for source in module_files(root, directory):
-            if not source.endswith((".py", ".pyi")):
+        for path in source.module_files(directory):
+            if not path.endswith((".py", ".pyi")):
                 continue
             try:
-                tree = ast.parse(read_source(root, source, 65536))
+                tree = ast.parse(source.read(path, 65536))
             except (SyntaxError, ValueError) as exc:
                 raise ContextError("MODULE_SOURCE_INVALID") from exc
             for node in ast.walk(tree):
@@ -148,7 +143,7 @@ def _import_edges(root: Path, modules: dict[str, str]) -> dict[str, frozenset[st
                 elif isinstance(node, ast.Import):
                     sources = tuple(item.name for item in node.names)
                 for source_name in sources:
-                    match = _IMPORT.fullmatch(source_name)
+                    match = imports.fullmatch(source_name)
                     if match and match.group(1) != name:
                         if match.group(2) != "api":
                             raise ContextError("MODULE_PRIVATE_IMPORT")
@@ -168,7 +163,7 @@ def _map_edges(text: str, modules: dict[str, str]) -> dict[str, frozenset[str]]:
     edges: dict[str, frozenset[str]] = {}
     for row in rows:
         cells = row.split(" | ")
-        if len(cells) != 3 or not cells[0].startswith("`mo_"):
+        if len(cells) != 3 or not cells[0].startswith("`"):
             continue
         name = cells[0].strip("`")
         if name in edges or name not in modules:
@@ -176,7 +171,7 @@ def _map_edges(text: str, modules: dict[str, str]) -> dict[str, frozenset[str]]:
         deps: list[str] = []
         if cells[2] != "None":
             for value in cells[2].split(", "):
-                if not re.fullmatch(r"`mo_[a-z][a-z0-9_]*`", value):
+                if not re.fullmatch(r"`[A-Za-z_][A-Za-z0-9_]*`", value):
                     raise ContextError("MODULE_MAP_INVALID")
                 dep = value[1:-1]
                 if dep not in modules or dep == name or dep in deps:
@@ -274,6 +269,7 @@ class BatchContextArchiveBuilder:
             raise ContextError("CONTEXT_ROUND_MISMATCH")
         if previous is not None and (
             previous.extra_round != request.extra_round - 1
+            or previous.context.repository.resolve() != root
             or previous.context.task_id != selected.task_id
             or previous.context.base_commit != selected.source_commit
             or previous.context.branch != selected.source_branch
@@ -281,25 +277,33 @@ class BatchContextArchiveBuilder:
             or _digest(previous.zip_bytes) != previous.sha256
         ):
             raise ContextError("CONTEXT_ROUND_MISMATCH")
-        modules = _module_names(root)
+        source = PinnedSource(root, selected.source_commit)
+        layout = target_layout(source)
+        parents = {relative_path(owner).parent.as_posix() for owner in request.owning_modules}
+        if layout.module_root is None and len(parents) != 1:
+            raise ContextError("OWNER_SCOPE_REQUIRED")
+        module_root = layout.module_root or next(iter(parents))
+        if relative_path(module_root).parts[0] not in layout.source_roots:
+            raise ContextError("AREA_SCOPE_DENIED")
+        package = layout.import_package or Path(module_root).name
+        if not all(_MODULE.fullmatch(part) for part in package.split(".")):
+            raise ContextError("TARGET_LAYOUT_INVALID")
+        modules = _module_names(source, module_root)
         owners: set[str] = set()
         for owner in request.owning_modules:
             if owner not in modules.values():
                 raise ContextError("OWNER_SCOPE_REQUIRED")
             owners.add(owner)
-        map_name = (_MODULE_ROOT / "MODULES.md").as_posix()
-        map_path = safe_resolve(root, map_name)
+        map_name = f"{module_root}/MODULES.md"
         map_text: str | None = None
         map_sha: str | None = None
         mode = "fallback"
         deps: set[str] = set()
-        if map_path.exists() and not map_path.is_file():
-            raise ContextError("MODULE_MAP_INVALID")
-        if map_path.is_file():
-            map_text = read_source(root, map_name, self._limits.max_file_bytes)
+        if source.has(map_name):
+            map_text = source.read(map_name, self._limits.max_file_bytes)
             map_sha = _digest(map_text.encode("utf-8"))
             declared = _map_edges(map_text, modules)
-            if declared != _import_edges(root, modules):
+            if declared != _import_edges(source, modules, package):
                 raise ContextError("MODULE_MAP_STALE")
             mode = "direct"
             for owner in owners:
@@ -347,7 +351,7 @@ class BatchContextArchiveBuilder:
                 break
         if relative_spec is None:
             raise ContextError("TASK_SCOPE_INVALID")
-        text = read_source(root, relative_spec, self._limits.max_file_bytes)
+        text = source.read(relative_spec, self._limits.max_file_bytes)
         rules = _workstream_rules(text, selected.task_id)
         if rules:
             name = f"{relative_spec}#workstream"
@@ -388,13 +392,25 @@ class BatchContextArchiveBuilder:
                     raise ContextError("EXTRA_CONTEXT_DENIED")
                 if path in entries:
                     continue
-                content = read_source(root, path, self._limits.max_file_bytes)
+                content = source.read(path, self._limits.max_file_bytes)
                 data = content.encode("utf-8")
                 extra_bytes += len(data)
                 if extra_bytes > self._max_extra_bytes:
                     raise ContextError("EXTRA_CONTEXT_BUDGET_EXCEEDED")
                 entries[path] = ContextFile(path, "approved-extra-read", _digest(data), content)
         if previous is not None:
+            previous_base = {
+                (item.path, item.reason)
+                for item in previous.context.files
+                if item.reason != "approved-extra-read"
+            }
+            current_base = {
+                (item.path, item.reason)
+                for item in entries.values()
+                if item.reason != "approved-extra-read"
+            }
+            if previous_base != current_base:
+                raise ContextError("CONTEXT_ROUND_MISMATCH")
             previous_hashes = {item.path: item.sha256 for item in previous.context.files}
             if (
                 any(
@@ -455,7 +471,7 @@ class BatchContextArchiveBuilder:
         for item in ordered:
             if "#" in item.path:
                 continue
-            actual = _digest(read_source(root, item.path, self._limits.max_file_bytes).encode())
+            actual = _digest(source.read(item.path, self._limits.max_file_bytes).encode())
             if actual != item.sha256:
                 raise ContextError("SOURCE_DRIFT")
         if _snapshot(self._git, root) != before:

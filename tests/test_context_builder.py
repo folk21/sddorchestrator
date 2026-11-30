@@ -7,12 +7,14 @@ from tempfile import TemporaryDirectory
 from typing import Any
 from unittest import TestCase
 
+from integration.fixture_repo import fixture_git
+
 from sddorchestrator.mo_context.api import ContextError, ContextLimits, ContextRequest
 from sddorchestrator.mo_context.builder import ContextBuilder
 from sddorchestrator.mo_context.exporter import ManualContextExporter
 from sddorchestrator.mo_sdd.api import GitSnapshot, SelectedTask
+from sddorchestrator.mo_sdd.selection import LocalGitRevisionReader
 
-_HEAD = "a" * 40
 _BRANCH = "feature/manual-context"
 _SPEC = "docs/specs/active/example/subspec.md"
 _PLAN = "docs/specs/active/example/task_impl_plan_03_context_builder.md"
@@ -24,8 +26,16 @@ _PLAN_BODY = (
 
 
 class StableGit:
+    """Inject a clean status to exercise blob verification independently."""
+
     def inspect(self, repository: Path) -> GitSnapshot:
-        return GitSnapshot(_HEAD, _BRANCH, True)
+        return replace(LocalGitRevisionReader().inspect(repository), clean=True)
+
+
+def commit_fixture(root: Path) -> str:
+    fixture_git(root, "add", "-A")
+    fixture_git(root, "commit", "--quiet", "-m", "Update disposable context fixture")
+    return fixture_git(root, "rev-parse", "HEAD")
 
 
 class DriftingGit:
@@ -60,10 +70,12 @@ def make_fixture(root: Path) -> SelectedTask:
         path = root / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content, encoding="utf-8")
+    fixture_git(root, "init", "--quiet", f"--initial-branch={_BRANCH}")
+    head = commit_fixture(root)
     return SelectedTask(
         task_id="MVP01-T03",
         workstream_id="example",
-        base_commit=_HEAD,
+        base_commit=head,
         branch=_BRANCH,
         subspec_path=root / _SPEC,
         plan_path=root / _PLAN,
@@ -177,16 +189,19 @@ class ContextBuilderTests(TestCase):
             self.assertEqual("UNSAFE_PATH", traversal.exception.code)
             link = root / "src/sample/mo_owner/link.py"
             link.symlink_to(root / "src/sample/mo_dep/internal.py")
+            task = replace(task, base_commit=commit_fixture(root))
             with self.assertRaises(ContextError) as symlink:
                 self._build(root, task)
             self.assertEqual("SYMLINK_DENIED", symlink.exception.code)
             link.unlink()
             (root / "src/sample/mo_owner/token.json").write_text("secret", encoding="utf-8")
+            task = replace(task, base_commit=commit_fixture(root))
             with self.assertRaises(ContextError) as secret:
                 self._build(root, task)
             self.assertEqual("PROTECTED_PATH", secret.exception.code)
             (root / "src/sample/mo_owner/token.json").unlink()
             (root / "src/sample/mo_owner/binary.py").write_bytes(b"a\x00b")
+            task = replace(task, base_commit=commit_fixture(root))
             with self.assertRaises(ContextError) as binary:
                 self._build(root, task)
             self.assertEqual("BINARY_SOURCE", binary.exception.code)
@@ -236,6 +251,7 @@ class ContextBuilderTests(TestCase):
                 path = root / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(content, encoding="utf-8")
+            task = replace(task, base_commit=commit_fixture(root))
             bundle = self._build(
                 root,
                 task,
@@ -277,3 +293,51 @@ class ContextBuilderTests(TestCase):
             with self.assertRaises(ContextError) as in_checkout:
                 exporter.export(bundle, root / "snapshot.txt")
             self.assertEqual("EXPORT_INSIDE_REPOSITORY", in_checkout.exception.code)
+
+    def test_ignored_and_untracked_sources_are_not_context(self) -> None:
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            task = make_fixture(root)
+            (root / ".gitignore").write_text("private_settings.json\n", encoding="utf-8")
+            task = replace(task, base_commit=commit_fixture(root))
+            owner = root / "src/sample/mo_owner"
+            (owner / "private_settings.json").write_text('"PRIVATE_SENTINEL"', encoding="utf-8")
+            git = LocalGitRevisionReader()
+            self.assertTrue(git.inspect(root).clean)
+            bundle = ContextBuilder(git).build(root, ContextRequest(task))
+            self.assertNotIn("PRIVATE_SENTINEL", ManualContextExporter().render(bundle))
+            (owner / "untracked.py").write_text("UNTRACKED = True\n", encoding="utf-8")
+            with self.assertRaises(ContextError) as dirty:
+                ContextBuilder(git).build(root, ContextRequest(task))
+            self.assertEqual("STALE_REVISION", dirty.exception.code)
+            bundle = self._build(root, task)
+            self.assertNotIn("PRIVATE_SENTINEL", ManualContextExporter().render(bundle))
+            self.assertNotIn("untracked.py", ManualContextExporter().render(bundle))
+            extra = "src/sample/mo_dep/api.py"
+            (root / extra).unlink()
+            fixture_git(root, "add", "-A", "--", extra)
+            fixture_git(root, "commit", "--quiet", "-m", "Remove tracked extra")
+            task = replace(task, base_commit=fixture_git(root, "rev-parse", "HEAD"))
+            (root / extra).write_text("UNTRACKED = True\n", encoding="utf-8")
+            with self.assertRaises(ContextError) as rejected:
+                self._build(
+                    root,
+                    task,
+                    extra_read_paths=(extra,),
+                    allowed_extra_paths=(extra,),
+                    extra_round=1,
+                )
+            self.assertEqual("SOURCE_NOT_TRACKED", rejected.exception.code)
+
+    def test_clean_status_cannot_hide_modified_tracked_bytes(self) -> None:
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            task = make_fixture(root)
+            path = "src/sample/mo_owner/internal.py"
+            fixture_git(root, "update-index", "--assume-unchanged", path)
+            (root / path).write_text("PRIVATE_SENTINEL = True\n", encoding="utf-8")
+            git = LocalGitRevisionReader()
+            self.assertTrue(git.inspect(root).clean)
+            with self.assertRaises(ContextError) as rejected:
+                ContextBuilder(git).build(root, ContextRequest(task))
+            self.assertEqual("SOURCE_DRIFT", rejected.exception.code)

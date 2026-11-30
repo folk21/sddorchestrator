@@ -21,8 +21,12 @@ require an allowlist and bounded context round and cannot enlarge
 
 ## Integrity and export
 
-Files must be canonical regular UTF-8 sources within the allowed checkout,
-not symlinks, secrets, protected paths or unrelated task plans. Symlink-free
+Context enumeration uses the selected commit's Git tree, not a filesystem
+walk. Each admitted regular UTF-8 file must match its committed blob bytes;
+tracked symlinks, special files, source mismatch, secrets and protected paths
+are refused. Untracked and ignored-only files are not admitted, even if
+explicitly requested; ignored local metadata cannot configure the builder.
+The source identity check does not authorize external sharing. Symlink-free
 OS ancestor aliases may resolve to the same checkout. Limits on files, bytes
 and rounds are enforced without truncating required context. Missing contracts,
 unsafe paths, invalid source or Git drift fail with stable `ContextError` codes.
@@ -37,12 +41,33 @@ external sharing.
 ## Batch context archive
 
 `BatchContextArchiveBuilder` accepts a trusted `BatchSelectedTask` and explicit
-CODE module owners. A verified `MODULES.md` supplies only direct public
-dependencies; a missing map permits a bounded public-only fallback. Malformed,
-stale or cyclic maps block archive creation. It embeds the selected task, its
-plan and workstream-wide constraints without unrelated task bodies, with a
+CODE module owners. The optional committed `docs/specs/project-layout.json`
+contains exactly `source_roots` (a nonempty subset of `src`, `backend`,
+`frontend`), `module_root` (a canonical path within those roots), and
+`import_package` (a dotted Python package name). For example:
+
+```json
+{
+  "source_roots": ["backend"],
+  "module_root": "backend/services/acme",
+  "import_package": "company.acme"
+}
+```
+
+Without this file, the single-task builder uses the existing source roots;
+the batch builder derives the module root from the common parent of explicit
+owners and the Python package name from that parent's basename. Target layout
+cannot expand global path or candidate permissions. The batch module root
+contains immediate modules with `api.py` and `contract.md`; a committed
+`MODULES.md` there declares direct public dependencies. The Python absolute
+import check detects stale maps; it is not a general language or dynamic import
+analyzer. A missing committed map permits bounded public-only fallback.
+Malformed, stale or cyclic maps block archive creation. The archive embeds
+the selected task, its plan and workstream-wide constraints without unrelated
+task bodies, with a
 reproducible ZIP, immutable manifest and Git/source digests.
 
 Additional file or symbol requests require an independent read allowlist,
-reason, round and byte budgets; they never enlarge the candidate write scope.
+reason, round and byte budgets; they never enlarge the candidate write scope
+or replace the original owner/dependency context.
 Archive creation remains read-only and cannot execute a model or `apatch`.

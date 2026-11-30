@@ -12,6 +12,8 @@ from typing import Any
 from unittest import TestCase
 from zipfile import ZipFile
 
+from integration.fixture_repo import fixture_git
+
 from sddorchestrator.mo_context.api import (
     BatchContextArchiveRequest,
     BatchContextExtension,
@@ -21,7 +23,6 @@ from sddorchestrator.mo_context.api import (
 from sddorchestrator.mo_context.archive import BatchContextArchiveBuilder
 from sddorchestrator.mo_sdd.api import BatchSelectedTask, GitSnapshot
 
-_HEAD = "a" * 40
 _BRANCH = "feature/context-fixture"
 _SPEC = "docs/specs/active/batch/subspec.md"
 _PLAN = "docs/specs/active/batch/task_impl_plan_02_bounded_context_archive.md"
@@ -46,8 +47,8 @@ _MAP = (
 
 
 class FakeGit:
-    def __init__(self) -> None:
-        self.snapshot = GitSnapshot(_HEAD, _BRANCH, True)
+    def __init__(self, head: str) -> None:
+        self.snapshot = GitSnapshot(head, _BRANCH, True)
         self.drift = False
         self.calls = 0
 
@@ -99,10 +100,13 @@ def _fixture(root: Path) -> BatchSelectedTask:
     }
     for name, contents in files.items():
         _write(root, name, contents)
+    fixture_git(root, "init", "--quiet", f"--initial-branch={_BRANCH}")
+    fixture_git(root, "add", "-A")
+    fixture_git(root, "commit", "--quiet", "-m", "Initialize disposable archive fixture")
     return BatchSelectedTask(
         task_id="MVP02-BT-T02",
         workstream_id="batch",
-        source_commit=_HEAD,
+        source_commit=fixture_git(root, "rev-parse", "HEAD"),
         source_branch=_BRANCH,
         feature_branch="feature/batch-fixture",
         commit_message="Build context\n\nBounded batch context.",
@@ -125,8 +129,15 @@ class BatchContextArchiveTests(TestCase):
         self.root = Path(self.temporary.name) / "checkout"
         self.root.mkdir()
         self.task = _fixture(self.root)
-        self.git = FakeGit()
+        self.git = FakeGit(self.task.source_commit)
         self.builder = BatchContextArchiveBuilder(self.git)
+
+    def commit_fixture(self) -> None:
+        fixture_git(self.root, "add", "-A")
+        fixture_git(self.root, "commit", "--quiet", "-m", "Update disposable archive fixture")
+        head = fixture_git(self.root, "rev-parse", "HEAD")
+        self.task = replace(self.task, source_commit=head)
+        self.git.snapshot = GitSnapshot(head, _BRANCH, True)
 
     def request(self, **options: Any) -> BatchContextArchiveRequest:
         return BatchContextArchiveRequest(
@@ -168,7 +179,7 @@ class BatchContextArchiveTests(TestCase):
             _SPEC + "#MVP02-BT-T02",
             {item.path for item in result.context.files},
         )
-        self.assertEqual(_HEAD, result.context.base_commit)
+        self.assertEqual(self.task.source_commit, result.context.base_commit)
 
     def test_deterministic_verified_archive_and_manifest(self) -> None:
         first = self.builder.build(self.root, self.request())
@@ -180,7 +191,7 @@ class BatchContextArchiveTests(TestCase):
             manifest_raw = archive.read("manifest.json")
             self.assertEqual(first.manifest_sha256, hashlib.sha256(manifest_raw).hexdigest())
             manifest = json.loads(manifest_raw)
-            self.assertEqual(_HEAD, manifest["git_sha"])
+            self.assertEqual(self.task.source_commit, manifest["git_sha"])
             self.assertEqual("direct", manifest["dependency_mode"])
             self.assertEqual(first.module_map_sha256, manifest["module_map_sha256"])
             for item in manifest["files"]:
@@ -191,6 +202,7 @@ class BatchContextArchiveTests(TestCase):
 
     def test_no_map_uses_public_only_bounded_fallback(self) -> None:
         (self.root / "src/sddorchestrator/MODULES.md").unlink()
+        self.commit_fixture()
         result = self.builder.build(self.root, self.request())
         paths = {item.path for item in result.context.files}
         self.assertEqual("fallback", result.dependency_mode)
@@ -213,6 +225,7 @@ class BatchContextArchiveTests(TestCase):
             ),
             encoding="utf-8",
         )
+        self.commit_fixture()
         with self.assertRaises(ContextError) as rejected:
             self.builder.build(self.root, self.request())
         self.assertEqual("MODULE_MAP_STALE", rejected.exception.code)
@@ -222,6 +235,7 @@ class BatchContextArchiveTests(TestCase):
             ),
             encoding="utf-8",
         )
+        self.commit_fixture()
         with self.assertRaises(ContextError) as rejected:
             self.builder.build(self.root, self.request())
         self.assertEqual("MODULE_MAP_CYCLE", rejected.exception.code)
@@ -232,11 +246,13 @@ class BatchContextArchiveTests(TestCase):
             "import sddorchestrator.mo_dep.api as other_api\n",
             encoding="utf-8",
         )
+        self.commit_fixture()
         self.assertEqual("direct", self.builder.build(self.root, self.request()).dependency_mode)
         owner_api.write_text(
             "from sddorchestrator.mo_dep.internal import PRIVATE\n",
             encoding="utf-8",
         )
+        self.commit_fixture()
         with self.assertRaises(ContextError) as rejected:
             self.builder.build(self.root, self.request())
         self.assertEqual("MODULE_PRIVATE_IMPORT", rejected.exception.code)
@@ -306,7 +322,7 @@ class BatchContextArchiveTests(TestCase):
         with self.assertRaises(ContextError) as rejected:
             self.builder.build(self.root, self.request())
         self.assertEqual("STALE_REVISION", rejected.exception.code)
-        self.git.snapshot = GitSnapshot(_HEAD, _BRANCH, True)
+        self.git.snapshot = GitSnapshot(self.task.source_commit, _BRANCH, True)
         self.git.calls = 0
         self.git.drift = True
         with self.assertRaises(ContextError) as rejected:
@@ -317,6 +333,7 @@ class BatchContextArchiveTests(TestCase):
         root = self.root / "src/sddorchestrator"
         (root / "mo_other/internal.py").unlink()
         (root / "mo_other/internal.py").symlink_to(root / "mo_dep/api.py")
+        self.commit_fixture()
         with self.assertRaises(ContextError) as rejected:
             self.builder.build(self.root, self.request())
         self.assertEqual("SYMLINK_DENIED", rejected.exception.code)
@@ -395,3 +412,105 @@ class BatchContextArchiveTests(TestCase):
             with self.subTest(non_text=non_text), self.assertRaises(ContextError) as rejected:
                 parse_context_extension(non_text)
             self.assertEqual("CONTEXT_REQUEST_INVALID", rejected.exception.code)
+
+    def test_other_package_layout_and_generic_task_heading(self) -> None:
+        old = self.root / "src/sddorchestrator"
+        new = self.root / "backend/services/acme"
+        new.parent.mkdir(parents=True)
+        old.rename(new)
+        for name in ("owner", "dep", "other"):
+            (new / f"mo_{name}").rename(new / name)
+        mapping = new / "MODULES.md"
+        mapping.write_text(mapping.read_text().replace("mo_", ""), encoding="utf-8")
+        owner = "backend/services/acme/owner"
+        _write(self.root, owner + "/api.py", "from company.acme.dep.api import public_value\n")
+        feature_path = self.root / "docs/specs/feature-cross-ref.yaml"
+        feature_path.write_text(
+            feature_path.read_text().replace("src/sddorchestrator/mo_", "backend/services/acme/"),
+            encoding="utf-8",
+        )
+        section = self.task.task_section.replace("MVP02-BT-T02", "ACME-Q01")
+        spec = self.root / _SPEC
+        spec.write_text(
+            spec.read_text()
+            .replace("MVP02-BT-T02", "ACME-Q01")
+            .replace("MVP02-BT-T03", "ACME-Q02"),
+            encoding="utf-8",
+        )
+        _write(
+            self.root,
+            "docs/specs/project-layout.json",
+            json.dumps(
+                {
+                    "source_roots": ["backend"],
+                    "module_root": "backend/services/acme",
+                    "import_package": "company.acme",
+                }
+            ),
+        )
+        self.task = replace(self.task, task_id="ACME-Q01", task_section=section)
+        self.commit_fixture()
+        request = BatchContextArchiveRequest(self.task, (owner,), change_paths=(owner + "/api.py",))
+        result = self.builder.build(self.root, request)
+        paths = {item.path for item in result.context.files}
+        self.assertEqual("direct", result.dependency_mode)
+        self.assertIn("backend/services/acme/dep/api.py", paths)
+        self.assertNotIn("backend/services/acme/dep/internal.py", paths)
+        self.assertIn("docs/specs/project-layout.json", paths)
+        self.assertNotIn("### ACME-Q02", "\n".join(item.content for item in result.context.files))
+        _write(
+            self.root,
+            "docs/specs/project-layout.json",
+            json.dumps(
+                {
+                    "source_roots": ["docs"],
+                    "module_root": "docs/specs",
+                    "import_package": "company.acme",
+                }
+            ),
+        )
+        self.commit_fixture()
+        with self.assertRaises(ContextError) as rejected:
+            self.builder.build(self.root, replace(request, task=self.task))
+        self.assertEqual("TARGET_LAYOUT_INVALID", rejected.exception.code)
+
+    def test_ignored_module_map_and_extra_file_never_enter_archive(self) -> None:
+        mapping = self.root / "src/sddorchestrator/MODULES.md"
+        mapping.unlink()
+        _write(self.root, ".gitignore", "MODULES.md\nprivate_settings.json\n")
+        self.commit_fixture()
+        mapping.write_text("PRIVATE_SENTINEL", encoding="utf-8")
+        private = "src/sddorchestrator/mo_owner/private_settings.json"
+        _write(self.root, private, "PRIVATE_SENTINEL")
+        base = self.builder.build(self.root, self.request())
+        self.assertEqual("fallback", base.dependency_mode)
+        self.assertNotIn(b"PRIVATE_SENTINEL", base.zip_bytes)
+        with self.assertRaises(ContextError) as rejected:
+            self.builder.build(
+                self.root,
+                self.request(
+                    allowed_extra_paths=(private,),
+                    extension=BatchContextExtension((private,), reason="Extra"),
+                    extra_round=1,
+                    previous=base,
+                ),
+            )
+        self.assertEqual("SOURCE_NOT_TRACKED", rejected.exception.code)
+
+    def test_extension_cannot_add_an_owner(self) -> None:
+        base = self.builder.build(self.root, self.request())
+        extension = self.request(
+            allowed_extra_paths=("docs/EXTRA.md",),
+            extension=BatchContextExtension(("docs/EXTRA.md",), reason="Extra"),
+            extra_round=1,
+            previous=base,
+        )
+        with self.assertRaises(ContextError) as rejected:
+            self.builder.build(
+                self.root,
+                replace(
+                    extension,
+                    owning_modules=extension.owning_modules + ("src/sddorchestrator/mo_other",),
+                ),
+            )
+        self.assertEqual("CONTEXT_ROUND_MISMATCH", rejected.exception.code)

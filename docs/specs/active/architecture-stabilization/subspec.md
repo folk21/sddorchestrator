@@ -9,7 +9,7 @@ description: Bounded correction of architecture, SDD governance and source integ
 - **Workstream:** `architecture-stabilization`.
 - **Status:** APPROVED for bounded stabilization on 2026-11-30.
 - **Requirements approval:** APPROVED.
-- **Implementation authorization:** GRANTED for `STAB-S01` manual governance and checks and `STAB-S02` manual selector consolidation; subsequent tasks require explicit selection and authorization.
+- **Implementation authorization:** GRANTED for `STAB-S01` manual governance and checks and `STAB-S02` manual selector consolidation and `STAB-S03` manual source-context consolidation; subsequent tasks require explicit selection and authorization.
 - **Acceptance:** PENDING.
 - **Manual branch continuation:** `feature/native-codex-policy-20261130` (continue the existing unfinished branch; verify STS before applying).
 - **Umbrella:** [Product specification](../../umbrella_spec_sddorchestrator.md).
@@ -24,7 +24,7 @@ Restore one generic, source-pinned task lifecycle before expanding execution mod
 | --- | --- | --- | --- | --- | --- | --- |
 | [STAB-S01](#stab-s01) | `UPD_DOCS` | `DOCS` | `DEVELOP` | [Plan](task_impl_plan_01_governance.md) | None | APPROVED |
 | [STAB-S02](#stab-s02) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_02_task_discovery.md) | STAB-S01 | APPROVED |
-| [STAB-S03](#stab-s03) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_03_source_context.md) | STAB-S02 | DRAFT |
+| [STAB-S03](#stab-s03) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_03_source_context.md) | STAB-S02 | APPROVED |
 | [STAB-S04](#stab-s04) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_04_authorization_paths.md) | STAB-S03 | DRAFT |
 | [STAB-S05](#stab-s05) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_05_execution_boundaries.md) | STAB-S04 | DRAFT |
 | [STAB-S06](#stab-s06) | `GEN_TESTS` | `E2E_TESTS` | `ACCEPT` | [Plan](task_impl_plan_06_acceptance.md) | STAB-S05 | DRAFT |
@@ -65,7 +65,7 @@ Use one data-driven SDD metadata interpretation for single and batch selection. 
 
 ### STAB-S03
 
-**Task:** Generalize target project layout and Git-pinned context · **type:** `GEN_CODE` · **area:** `CODE` · **rtype:** `DEVELOP` · **Status:** DRAFT.
+**Task:** Generalize target project layout and Git-pinned context · **type:** `GEN_CODE` · **area:** `CODE` · **rtype:** `DEVELOP` · **Status:** APPROVED.
 
 **Dependencies:** `STAB-S02`. · **Advisory plan:** [task_impl_plan_03_source_context.md](task_impl_plan_03_source_context.md).
 
