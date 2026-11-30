@@ -126,6 +126,8 @@ def parse_trusted_codex_profiles(raw: object) -> BatchCodexProfilePolicy:
             mode = ExecutionMode(mode_value)
         except ValueError as error:
             raise BatchCodexProfileError("BATCH_PROFILE_CONFIG_INVALID") from error
+        if mode is ExecutionMode.NATIVE_PROPOSAL_AGENT:
+            raise BatchCodexProfileError("BATCH_PROFILE_CONFIG_INVALID")
         profiles.append(
             BatchCodexProfile(
                 alias=alias,
@@ -180,7 +182,7 @@ class CodexBatchProfileResolver:
             if not isinstance(candidate, BatchCodexProfile):
                 raise BatchCodexProfileError("BATCH_PROFILE_CONFIG_INVALID")
             alias = _text(candidate.alias)
-            if alias in profiles:
+            if alias in profiles or candidate.mode is ExecutionMode.NATIVE_PROPOSAL_AGENT:
                 raise BatchCodexProfileError("BATCH_PROFILE_CONFIG_INVALID")
             profiles[alias] = candidate
         if (
@@ -251,6 +253,7 @@ def prepare_batch_codex_request(
         or not archive.context.task_id
         or not archive.context.base_commit
         or not profile.model_id
+        or profile.mode is ExecutionMode.NATIVE_PROPOSAL_AGENT
         or not 1 <= profile.timeout_seconds <= 600
         or not 1024 <= profile.max_output_bytes <= 1048576
         or not 1 <= profile.max_input_tokens <= 100000

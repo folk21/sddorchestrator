@@ -193,6 +193,19 @@ class BatchCodexProfileTests(TestCase):
         self.assertEqual("BATCH_PROFILE_ALIAS_UNMAPPED", missing.exception.code)
         self.assertEqual(0, self.fake.probe_count)
 
+    def test_native_candidate_is_not_admitted_to_existing_batch_policy(self) -> None:
+        raw = policy_bytes(self.fingerprint).replace(
+            b"CONTROLLED_PROPOSAL", b"NATIVE_PROPOSAL_AGENT"
+        )
+        with self.assertRaises(BatchCodexProfileError) as parsed:
+            parse_trusted_codex_profiles(raw)
+        self.assertEqual("BATCH_PROFILE_CONFIG_INVALID", parsed.exception.code)
+        native = replace(self.policy.profiles[0], mode=ExecutionMode.NATIVE_PROPOSAL_AGENT)
+        self.policy = replace(self.policy, profiles=(native, self.policy.profiles[1]))
+        self.fake.capabilities = replace(self.observed, native_proposal_agent=_SUPPORTED)
+        self.reject("BATCH_PROFILE_CONFIG_INVALID")
+        self.assertEqual(0, self.fake.probe_count)
+
     def test_model_output_and_mode_must_have_explicit_supported_evidence(self) -> None:
         self.fake.capabilities = replace(self.observed, structured_output=CapabilityEvidence())
         self.reject("BATCH_CODEX_OUTPUT_UNVERIFIED")
@@ -260,6 +273,10 @@ class BatchCodexProfileTests(TestCase):
             dependency_mode="fallback",
             extra_round=0,
         )
+        native = replace(self.policy.profiles[0], mode=ExecutionMode.NATIVE_PROPOSAL_AGENT)
+        with self.assertRaises(BatchCodexProfileError) as invalid:
+            prepare_batch_codex_request(archive, native, role="work")
+        self.assertEqual("BATCH_CODEX_REQUEST_INVALID", invalid.exception.code)
         request = prepare_batch_codex_request(archive, self.policy.profiles[0], role="work")
         real = RefusalOnlyBatchCodexTransport()
         self.assertEqual(RunStatus.BLOCKED, real.execute(request).status)

@@ -19,7 +19,8 @@ from successful replies; unavailable token usage remains unknown, not zero.
 
 `ExecutorPlugin` exposes read-only `probe()` and `execute()` contracts.
 Capability evidence distinguishes `SUPPORTED`, `UNSUPPORTED` and `UNKNOWN` for
-modes, tool isolation, structured output, usage and exact model IDs. Missing or
+modes (including the candidate `NATIVE_PROPOSAL_AGENT`), tool isolation,
+structured output, usage and exact model IDs. Missing or
 conflicting observations remain `UNKNOWN`. Observed capabilities and installation
 identity are not permissions or isolation attestations.
 
@@ -39,7 +40,7 @@ structured output, Agent Mode or tool-free isolation; uncertain evidence fails
 closed with stable codes and without exposing CLI output or credentials.
 
 `TrustedExecutorRegistry` accepts only trusted, explicitly injected plugins and
-matching authorized task/context identity. It rejects unknown IDs, Agent Mode,
+matching authorized task/context identity. It rejects unknown IDs, isolated and native agent modes,
 stale/future observations (over 60 seconds old), fingerprint drift, unsupported
 model IDs or modes, and missing structured-output evidence. It has **no live
 eligibility path**: even forged `SUPPORTED` capabilities return
@@ -50,10 +51,24 @@ run models, mutate Git or grant `apatch` authority.
 ## Offline pilot boundaries
 
 `PilotSecurityInspectorProtocol` and `default_pilot_security_inspector()`
-expose a refusal-only preflight for claimed host containment. It checks pinned
-task, `ISOLATED_AGENT` mode, workspace digest and at-most-60-second issuer,
-policy and evidence claims. Claims are not authenticated isolation proof;
-even consistent attestations return `PILOT_EXECUTION_NOT_AUTHORIZED`.
+expose a refusal-only preflight for mode-specific claims. Both candidate agent
+modes require an authorized, pinned task and workspace digest. `ISOLATED_AGENT`
+retains its existing containment-attestation checks. `NATIVE_PROPOSAL_AGENT`
+requires separate native evidence, bound to the source commit, context manifest,
+workspace, installation fingerprint and exact policy digest. Evidence from the
+other mode cannot substitute. Issuer and policy must match trusted configuration;
+evidence must be current UTC with a validity interval of at most 60 seconds.
+Missing, malformed, mismatched, stale or negative evidence blocks with sanitized
+codes. Required native claims cover private workspace, scoped input, read-only
+sandbox, denied protected writes, unchanged protected state, minimal environment
+and effective tool policy. A separately supplied host risk decision must match
+the policy digest and installation fingerprint, explicitly approve ChatGPT auth
+and accept residual read, credential, process and network risks. Ambient login
+or credentials cannot supply that decision. Default construction supplies no
+approved policy. Neither typed claims nor matching identifiers authenticate an
+issuer, verify actual OS behavior, prove entitlement or authorize a live call.
+Even fully consistent claims return `PILOT_EXECUTION_NOT_AUTHORIZED`. Native
+proposal mode is neither tool-free nor independently isolated.
 
 `RefusalOnlyCodexPilotTransport` always blocks without creating a workspace,
 launching Codex, accessing credentials or calling a capture source.
@@ -76,7 +91,9 @@ configuration source; parsing does not authenticate ownership, discover model
 entitlement or trust model-authored configuration. `CodexBatchProfileResolver` verifies fresh
 Codex identity and separately observed exact model, mode and output capability
 evidence; `UNKNOWN`, installation drift and unsupported aliases fail closed.
-Profile resolution is **not** permission to run a model.
+Profile resolution is **not** permission to run a model. The existing batch
+profile and request boundary does not admit `NATIVE_PROPOSAL_AGENT` until a
+separately authorized integration defines its policy.
 
 `prepare_batch_codex_request` binds a pinned archive and selected budgets to
 a typed, read-only transport request. `RefusalOnlyBatchCodexTransport` always
