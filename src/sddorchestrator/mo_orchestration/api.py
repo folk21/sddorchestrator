@@ -60,6 +60,7 @@ class TaskContextScope:
     change_paths: tuple[str, ...] = ()
     allowed_extra_paths: tuple[str, ...] = ()
     discover_feature_owners: bool = True
+    approved_read_paths: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -159,6 +160,7 @@ class BatchTaskScope:
     focused_tests: tuple[str, ...] = ()
     allowed_extra_paths: tuple[str, ...] = ()
     symbol_paths: tuple[tuple[str, str], ...] = ()
+    approved_read_paths: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

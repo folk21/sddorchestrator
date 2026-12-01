@@ -12,8 +12,6 @@ from pathlib import Path
 from typing import Protocol, cast
 
 import jsonschema
-import yaml
-from yaml.nodes import MappingNode, ScalarNode
 
 from sddorchestrator.mo_project.api import (
     PinnedSource,
@@ -28,6 +26,7 @@ from sddorchestrator.mo_sdd.api import (
     SelectedTask,
     TaskAuthorizationSourceProtocol,
     TaskSelectionError,
+    strict_yaml,
 )
 
 STATE_LIMIT = 65536
@@ -119,27 +118,15 @@ def strict_json(text: str) -> object:
 
 def strict_frontmatter(header: str) -> dict[str, str]:
     """Read a flat mapping of unique string keys and values."""
-    try:
-        # PyYAML's compose signature is untyped; normalize it at the library boundary.
-        compose = cast(Callable[[str, type[yaml.SafeLoader]], object], getattr(yaml, "compose"))
-        node = compose(header, yaml.SafeLoader)
-        if not isinstance(node, MappingNode):
+    raw = strict_yaml(header)
+    if not isinstance(raw, dict):
+        raise TaskSelectionError("DOCUMENT_INVALID")
+    metadata: dict[str, str] = {}
+    for key, value in cast(dict[object, object], raw).items():
+        if not isinstance(key, str) or not isinstance(value, str) or not value.strip():
             raise TaskSelectionError("DOCUMENT_INVALID")
-        metadata: dict[str, str] = {}
-        for key, value in node.value:
-            if (
-                not isinstance(key, ScalarNode)
-                or not isinstance(value, ScalarNode)
-                or key.tag != "tag:yaml.org,2002:str"
-                or value.tag != "tag:yaml.org,2002:str"
-                or key.value in metadata
-                or not value.value.strip()
-            ):
-                raise TaskSelectionError("DOCUMENT_INVALID")
-            metadata[key.value] = value.value
-        return metadata
-    except yaml.YAMLError as exc:
-        raise TaskSelectionError("DOCUMENT_INVALID") from exc
+        metadata[key] = value
+    return metadata
 
 
 def parse_sdd_markdown(text: str, kind: str | None) -> tuple[dict[str, str], str]:
@@ -303,6 +290,31 @@ def read_plan(
     return path, text
 
 
+def validate_checkpoint_schema(state: dict[str, object], schema: dict[str, object]) -> None:
+    """Use the supported self-contained checkpoint schema, never resolve references."""
+
+    def reject_refs(value: object) -> None:
+        if isinstance(value, dict):
+            fields = cast(dict[str, object], value)
+            if {"$ref", "$dynamicRef", "$recursiveRef"} & fields.keys():
+                raise TaskSelectionError("STATE_SCHEMA_REFERENCE_DENIED")
+            for item in fields.values():
+                reject_refs(item)
+        elif isinstance(value, list):
+            for item in cast(list[object], value):
+                reject_refs(item)
+
+    try:
+        reject_refs(schema)
+        if schema.get("$schema") not in (None, "https://json-schema.org/draft/2020-12/schema"):
+            raise TaskSelectionError("STATE_INVALID")
+        jsonschema.Draft202012Validator.check_schema(schema)
+        validator = cast(_SchemaChecker, jsonschema.Draft202012Validator(schema))
+        validator.validate(state)
+    except (jsonschema.ValidationError, jsonschema.SchemaError, TypeError, RecursionError) as exc:
+        raise TaskSelectionError("STATE_INVALID") from exc
+
+
 def read_selected_workstream(
     root: Path, read: SourceReader = read_sdd_file
 ) -> tuple[dict[str, object], dict[str, object], Path, str]:
@@ -314,9 +326,7 @@ def read_selected_workstream(
         if not isinstance(schema_obj, dict) or not isinstance(state_obj, dict):
             raise TaskSelectionError("STATE_INVALID")
         schema = cast(dict[str, object], schema_obj)
-        jsonschema.Draft202012Validator.check_schema(schema)
-        validator = cast(_SchemaChecker, jsonschema.Draft202012Validator(schema))
-        validator.validate(cast(dict[str, object], state_obj))
+        validate_checkpoint_schema(cast(dict[str, object], state_obj), schema)
     except (
         json.JSONDecodeError,
         jsonschema.ValidationError,

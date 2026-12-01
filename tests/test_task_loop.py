@@ -18,7 +18,12 @@ from sddorchestrator.mo_apatch.api import (
     StepResult,
 )
 from sddorchestrator.mo_changes.api import ChangeAction, ChangeSet, FileChange
-from sddorchestrator.mo_context.api import ContextBundle, ContextFile, ContextRequest
+from sddorchestrator.mo_context.api import (
+    ContextBundle,
+    ContextFile,
+    ContextRequest,
+    bundle_manifest_sha256,
+)
 from sddorchestrator.mo_handoff.api import HandoffRequest, HandoffResult
 from sddorchestrator.mo_models.api import (
     ModelReply,
@@ -92,7 +97,7 @@ class FakeContext:
     def build(self, repository: Path, request: ContextRequest) -> ContextBundle:
         self.rounds.append(request.extra_round)
         self.extras.append(request.extra_read_paths)
-        return ContextBundle(
+        bundle = ContextBundle(
             repository=repository,
             task_id=request.task.task_id,
             base_commit=request.task.base_commit,
@@ -122,6 +127,7 @@ class FakeContext:
             byte_count=0,
             change_paths=request.change_paths,
         )
+        return replace(bundle, manifest_sha256=bundle_manifest_sha256(bundle))
 
 
 class FakeExport:
@@ -226,7 +232,11 @@ class TaskLoopTests(TestCase):
         self.service = TaskContextService(
             FakeSelection(self.repository), self.contexts, self.exporter
         )
-        self.scope = TaskContextScope(owning_modules=("src/sample/mo_doc",), change_paths=(PATH,))
+        self.scope = TaskContextScope(
+            owning_modules=("src/sample/mo_doc",),
+            change_paths=(PATH,),
+            approved_read_paths=("src/sample/mo_doc/",),
+        )
 
     def request(
         self,
@@ -252,6 +262,29 @@ class TaskLoopTests(TestCase):
         return TaskLoop(
             self.service, model, FakeChangeValidator(), FakeHandoff(), self.store, apatch
         )
+
+    def test_missing_or_wrong_disclosure_scope_prevents_dispatch(self) -> None:
+        model = FakeModel([ModelReply(ReplyKind.PATCH, "candidate", BASE)])
+        scope = replace(self.scope, approved_read_paths=("src/sample/mo_other/",))
+        result = self.loop(model).run(self.request(scope=scope))
+        self.assertEqual(LoopStatus.BLOCKED, result.status)
+        self.assertEqual("CONTEXT_DISCLOSURE_DENIED", result.error_code)
+        self.assertEqual(0, model.calls)
+        self.assertFalse(self.store.list_changes(run_id(result)))
+
+    def test_tampered_context_bytes_prevent_dispatch(self) -> None:
+        class TamperedContext(FakeContext):
+            def build(self, repository: Path, request: ContextRequest) -> ContextBundle:
+                bundle = super().build(repository, request)
+                return replace(bundle, files=(replace(bundle.files[0], content="tampered"),))
+
+        self.service = TaskContextService(
+            FakeSelection(self.repository), TamperedContext(), self.exporter
+        )
+        model = FakeModel([ModelReply(ReplyKind.PATCH, "candidate", BASE)])
+        result = self.loop(model).run(self.request())
+        self.assertEqual("CONTEXT_MANIFEST_INVALID", result.error_code)
+        self.assertEqual(0, model.calls)
 
     def test_one_task_successful_local_path(self) -> None:
         model = FakeModel([ModelReply(ReplyKind.PATCH, "candidate", BASE)])
@@ -327,6 +360,7 @@ class TaskLoopTests(TestCase):
         allowed = "src/sample/mo_dep/api.py"
         scope = TaskContextScope(
             owning_modules=("src/sample/mo_doc",),
+            approved_read_paths=("src/sample/mo_doc/",),
             change_paths=(PATH,),
             allowed_extra_paths=(allowed,),
         )
@@ -345,6 +379,7 @@ class TaskLoopTests(TestCase):
         allowed = "src/sample/mo_dep/api.py"
         scope = TaskContextScope(
             owning_modules=("src/sample/mo_doc",),
+            approved_read_paths=("src/sample/mo_doc/",),
             change_paths=(PATH,),
             allowed_extra_paths=(allowed,),
         )
@@ -369,6 +404,7 @@ class TaskLoopTests(TestCase):
         allowed = "src/sample/mo_dep/api.py"
         scope = TaskContextScope(
             owning_modules=("src/sample/mo_doc",),
+            approved_read_paths=("src/sample/mo_doc/",),
             change_paths=(PATH,),
             allowed_extra_paths=(allowed,),
         )
@@ -732,6 +768,7 @@ class PilotProposalReviewTests(TestCase):
             FakeContext().build(self.repository, ContextRequest(task)),
             change_paths=(PATH,),
         )
+        bundle = replace(bundle, manifest_sha256=bundle_manifest_sha256(bundle))
         authorization = TaskAuthorization(
             task.workstream_id,
             task.task_id,
@@ -984,6 +1021,34 @@ class PilotProposalReviewTests(TestCase):
         self.assertEqual("PILOT_REVIEW_CANDIDATE_UNVERIFIED", observed.error_code)
         self.assertEqual(0, self.changes.calls)
         self.assertEqual(0, self.handoffs.calls)
+
+    def test_native_approved_manifest_must_match_actual_fragments(self) -> None:
+        request = self.native_request
+        selection = request.security.selection
+        bundle = selection.model_request.context
+        content = "replacement"
+        altered = replace(
+            bundle,
+            files=(
+                replace(
+                    bundle.files[0],
+                    content=content,
+                    sha256=hashlib.sha256(content.encode()).hexdigest(),
+                ),
+            ),
+        )
+        security = replace(
+            request.security,
+            selection=replace(
+                selection,
+                model_request=replace(selection.model_request, context=altered),
+            ),
+        )
+        observed = self._native_reviewer(allow_fixture=True).review_native_fixture(
+            replace(request, transport=replace(request.transport, security=security))
+        )
+        self.assertEqual("PILOT_REVIEW_TASK_MISMATCH", observed.error_code)
+        self.assertEqual(0, self.changes.calls)
 
     def test_native_default_preflight_prevents_dispatch(self) -> None:
         observed = self._native_reviewer().review_native_fixture(self.native_request)

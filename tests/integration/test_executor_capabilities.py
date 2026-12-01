@@ -38,7 +38,7 @@ from sddorchestrator.mo_sdd.api import TaskSelectionError
 from sddorchestrator.mo_sdd.selection import LocalGitRevisionReader, TaskSelector
 from sddorchestrator.mo_storage.sqlite_store import SqliteRunStore
 
-from .fixture_repo import CHANGE, OWNER, FixtureApproval, prepare_repository
+from .fixture_repo import CHANGE, FIXTURE_READ_PATHS, OWNER, FixtureApproval, prepare_repository
 
 _NOW = datetime(2026, 11, 23, 12, 0, tzinfo=timezone.utc)
 
@@ -99,6 +99,7 @@ class ExecutorFoundationAcceptanceTests(TestCase):
         )
         self.scope = TaskContextScope(
             owning_modules=(OWNER,),
+            approved_read_paths=FIXTURE_READ_PATHS,
             change_paths=(CHANGE,),
             discover_feature_owners=False,
         )

@@ -8,7 +8,13 @@ from sddorchestrator.mo_changes.api import (
     ChangeSetValidatorProtocol,
     ChangeValidationError,
 )
-from sddorchestrator.mo_context.api import ContextBundle, ContextError, context_layout
+from sddorchestrator.mo_context.api import (
+    ContextBundle,
+    ContextError,
+    bundle_manifest_sha256,
+    context_layout,
+    verify_context_files,
+)
 from sddorchestrator.mo_handoff.api import (
     HandoffError,
     HandoffObservationError,
@@ -145,6 +151,12 @@ class PilotProposalReviewer:
         if not _matches_task(request):
             return _blocked("PILOT_REVIEW_TASK_MISMATCH")
         context = request.security.selection.model_request.context
+        try:
+            verify_context_files(context)
+            if bundle_manifest_sha256(context) != request.expected_manifest_sha256:
+                return _blocked("PILOT_REVIEW_TASK_MISMATCH")
+        except ContextError:
+            return _blocked("PILOT_REVIEW_TASK_MISMATCH")
         try:
             repository = request.repository.resolve(strict=True)
             if context.repository.resolve(strict=True) != repository:

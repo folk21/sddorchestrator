@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol
+from typing import Protocol, cast
+
+import yaml
+from yaml.nodes import MappingNode, Node, ScalarNode, SequenceNode
 
 TASK_ID = r"[A-Z][A-Za-z0-9.]*(?:-[A-Za-z][A-Za-z0-9.]*)*-(?:[A-Za-z]+)?[0-9]{2}"
 
@@ -15,6 +19,42 @@ class TaskSelectionError(ValueError):
     def __init__(self, code: str) -> None:
         self.code = code
         super().__init__(code)
+
+
+def strict_yaml(text: str) -> object:
+    """Decode safe YAML with unique string keys and no aliases or merge keys."""
+    compose = cast(Callable[[str, type[yaml.SafeLoader]], object], getattr(yaml, "compose"))
+    seen: set[int] = set()
+
+    def inspect(node: Node) -> None:
+        if id(node) in seen:
+            raise TaskSelectionError("DOCUMENT_INVALID")
+        seen.add(id(node))
+        if isinstance(node, MappingNode):
+            keys: set[str] = set()
+            for key, value in node.value:
+                if (
+                    not isinstance(key, ScalarNode)
+                    or key.tag != "tag:yaml.org,2002:str"
+                    or key.value in keys
+                ):
+                    raise TaskSelectionError("DOCUMENT_INVALID")
+                keys.add(key.value)
+                inspect(key)
+                inspect(value)
+        elif isinstance(node, SequenceNode):
+            for value in node.value:
+                inspect(value)
+
+    try:
+        root = compose(text, yaml.SafeLoader)
+        if not isinstance(root, Node):
+            raise TaskSelectionError("DOCUMENT_INVALID")
+        inspect(root)
+        result: object = yaml.safe_load(text)
+        return result
+    except (yaml.YAMLError, RecursionError) as exc:
+        raise TaskSelectionError("DOCUMENT_INVALID") from exc
 
 
 @dataclass(frozen=True)

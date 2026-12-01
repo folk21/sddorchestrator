@@ -12,6 +12,13 @@ context, an injected model executor, ChangeSet validation, ZIP handoff and
 persistent run evidence. The selected task, plan, source SHA, branch, area,
 feature IDs and change scope remain pinned across additional context requests.
 All proposal routes share the task/context identity and completed-reply checks.
+Single-task and batch model delivery require independently host-supplied
+`approved_read_paths` on the trusted task scope, in addition to task authorization.
+An exact file or explicit directory prefix (trailing slash) is required for every
+actual fragment; requested and authorized extra reads may extend the scope.
+Repository navigation metadata does not grant disclosure rights. Scope grants
+are not inferred from the generated manifest. Empty grants refuse dispatch; local
+manual export remains separate and does not authorize external sharing.
 Single-task, batch and native fixture dispatch use the same guarded invocation
 boundary; each caller supplies its own trusted identity checks and transport.
 A known model-protocol failure is eligible for caller-specific handling only if
@@ -77,7 +84,9 @@ separately injected selected-task source and native fixture transport. It does
 not accept detached native candidate and capture pairs through the isolated
 review entry point. The exact task and plan, approved dependencies, Git identity,
 manifest, change scope, native workspace evidence and external destination are
-pinned before a single fixture call. The default preflight refuses before
+pinned before a single fixture call. The approved manifest digest must match
+recomputed fragment hashes and canonical single-task identity, not merely an
+asserted digest field. The default preflight refuses before
 transport dispatch. Missing adapters, mismatched identity or an unsafe scope
 block; source or destination drift and uncertain effects after dispatch prevent
 handoff. Only the candidate returned with the completed observation by that

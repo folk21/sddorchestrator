@@ -19,7 +19,11 @@ full task identifiers. Dependencies are explicit comma-separated full IDs (or
 `None`), referring only to earlier declared tasks; unknown, repeated, forward
 or cyclic references and inconsistent table/section metadata are refused.
 Execution prerequisites are separate policy gates, not dependency identifiers.
-Duplicate JSON object keys and YAML front-matter keys are refused.
+Duplicate JSON object keys and YAML mapping keys are refused. SDD YAML
+metadata uses unique string keys without aliases or merge keys. Checkpoint
+schemas are self-contained Draft 2020-12 documents; reference keywords (including
+local references) are refused rather than resolved. Runtime and standalone
+checkpoint validation share that offline restriction.
 
 Authorization and verified predecessor completion must come from independently
 injected trusted operator evidence, not the model, task documents, ZIPs or

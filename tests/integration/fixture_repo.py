@@ -172,6 +172,15 @@ def prepare_repository(root: Path) -> None:
 OWNER = _OWNER
 CHANGE = _CHANGE
 SPEC = _SPEC
+FIXTURE_READ_PATHS = (
+    OWNER + "/",
+    "AGENTS.md",
+    "docs/specs/AGENTS.md",
+    SPEC,
+    "docs/specs/active/example/" + _PLAN,
+    "src/sample/mo_dep/api.py",
+    "src/sample/mo_dep/contract.md",
+)
 
 
 class ProposedFileModel:

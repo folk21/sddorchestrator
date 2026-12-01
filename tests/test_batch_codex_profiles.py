@@ -3,16 +3,14 @@
 from __future__ import annotations
 
 import hashlib
-import io
 import json
-import zipfile
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from sddorchestrator.mo_context.api import BatchContextArchive, ContextBundle
+from sddorchestrator.mo_context.api import BatchContextArchive, ContextBundle, pack_context_archive
 from sddorchestrator.mo_models.api import (
     BatchCodexProfileError,
     BatchCodexTransportProtocol,
@@ -245,11 +243,26 @@ class BatchCodexProfileTests(TestCase):
 
     def test_request_binds_archive_and_default_transport_is_refusal_only(self) -> None:
         self.resolve()
-        manifest = json.dumps({"task_id": "MVP02-BT-T03", "git_sha": "a" * 40}).encode()
-        stream = io.BytesIO()
-        with zipfile.ZipFile(stream, "w") as packed:
-            packed.writestr("manifest.json", manifest)
-        content = stream.getvalue()
+        manifest = json.dumps(
+            {
+                "schema_version": 1,
+                "task_id": "MVP02-BT-T03",
+                "git_sha": "a" * 40,
+                "git_branch": "feature/test",
+                "area": "CODE",
+                "extra_round": 0,
+                "dependency_mode": "fallback",
+                "module_map_sha256": None,
+                "plan_sha256": "b" * 64,
+                "task_section_sha256": "c" * 64,
+                "parent_manifest_sha256": None,
+                "files": [],
+                "change_paths": ["src/sddorchestrator/mo_models/batch_codex.py"],
+            },
+            sort_keys=True,
+            separators=(",", ":"),
+        ).encode()
+        content = pack_context_archive(manifest, ())
         context = ContextBundle(
             repository=Path(self.temp.name),
             task_id="MVP02-BT-T03",

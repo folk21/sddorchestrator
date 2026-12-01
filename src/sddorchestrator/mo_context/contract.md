@@ -17,7 +17,8 @@ ownership boundaries and shared project read/write classification are independen
 enforced. Canonical operator metadata may be read within authorized scope, but
 never changed by candidates. Case/Unicode-equivalent aliases are refused.
 
-Feature-index ownership may supply known owners/tests. Explicit owners take
+Feature-index ownership may supply known owners/tests; duplicate keys, aliases
+and merge keys in the index are refused. Explicit owners take
 precedence; ambiguous ownership requires explicit selection. Additional reads
 require an allowlist and bounded context round and cannot enlarge
 `change_paths`. Readable dependency code is never implicitly editable.
@@ -29,7 +30,12 @@ walk. Each admitted regular UTF-8 file must match its committed blob bytes;
 tracked symlinks, special files, source mismatch, secrets and protected paths
 are refused. Untracked and ignored-only files are not admitted, even if
 explicitly requested; ignored local metadata cannot configure the builder.
-The source identity check does not authorize external sharing. Symlink-free
+The source identity check does not authorize external sharing. Before model
+delivery, `require_disclosure` checks every actual fragment against independently
+provided file grants or explicit directory prefixes (trailing slash). Empty grants
+refuse delivery. A grant covers fragments of the specified file, not siblings.
+Fragment hashes, safe paths, reasons and hard limits are independently checked.
+The single-task manifest digest is recomputed from the verified fragments. Symlink-free
 OS ancestor aliases may resolve to the same checkout. Limits on files, bytes
 and rounds are enforced without truncating required context. Missing contracts,
 unsafe paths, invalid source or Git drift fail with stable `ContextError` codes.
@@ -80,4 +86,8 @@ reproducible ZIP, immutable manifest and Git/source digests.
 Additional file or symbol requests require an independent read allowlist,
 reason, round and byte budgets; they never enlarge the candidate write scope
 or replace the original owner/dependency context.
+`verify_batch_archive` requires exact canonical manifest records and ZIP bytes,
+including no unlisted payload, trailing data or alternate ZIP metadata. The
+transport and controller use this shared verifier; the controller also checks
+task, plan and continuation ancestry against its trusted selection.
 Archive creation remains read-only and cannot execute a model or `apatch`.

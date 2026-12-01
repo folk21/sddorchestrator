@@ -96,7 +96,9 @@ profile and request boundary does not admit `NATIVE_PROPOSAL_AGENT` until a
 separately authorized integration defines its policy.
 
 `prepare_batch_codex_request` binds a pinned archive and selected budgets to
-a typed, read-only transport request. `RefusalOnlyBatchCodexTransport` always
+a typed, read-only transport request. It checks the exact canonical archive
+bytes through the shared context verifier, not just the asserted archive digest.
+`RefusalOnlyBatchCodexTransport` always
 returns `TOOL_FREE_ISOLATION_UNVERIFIED` without launching Codex or touching a
 workspace. Trusted fake transports are test seams, not production isolation
 proof; usage remains unknown unless a real transport reports it.

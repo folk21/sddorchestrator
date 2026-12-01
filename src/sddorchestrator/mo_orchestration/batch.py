@@ -20,6 +20,8 @@ from sddorchestrator.mo_context.api import (
     BatchContextArchiveRequest,
     BatchContextExtension,
     ContextError,
+    require_disclosure,
+    verify_batch_archive,
 )
 from sddorchestrator.mo_handoff.api import (
     BatchHandoffProducerProtocol,
@@ -57,11 +59,11 @@ from sddorchestrator.mo_orchestration.lock import exclusive_run_lock
 from sddorchestrator.mo_orchestration.states import (
     ModelAttemptUnverified,
     confirmed_operation,
-    context_additions,
     context_matches,
     invoke_model,
     matches_status,
     require_completed_reply,
+    require_context_extension,
     usage_evidence,
 )
 from sddorchestrator.mo_sdd.api import (
@@ -412,22 +414,31 @@ class BatchCoordinator:
             or archive.sha256 != _sha(archive.zip_bytes)
         ):
             raise LoopError("BATCH_CONTEXT_IDENTITY_INVALID")
+        extra_reads: tuple[str, ...] = ()
         if previous is not None:
-            additions = context_additions(previous.context, bundle)
             if extension is None:
                 raise LoopError("BATCH_CONTEXT_IDENTITY_INVALID")
             requested = set(extension.requested_paths)
             requested.update(
                 path for symbol, path in scope.symbol_paths if symbol in extension.requested_symbols
             )
-            if (
-                additions is None
-                or not additions <= requested
-                or not additions <= set(scope.allowed_extra_paths)
-            ):
-                raise LoopError("BATCH_CONTEXT_IDENTITY_INVALID")
-            if not additions:
-                raise LoopError("BATCH_CONTEXT_ALREADY_PROVIDED")
+            try:
+                additions = require_context_extension(
+                    previous.context, bundle, requested & set(scope.allowed_extra_paths)
+                )
+            except LoopError as exc:
+                raise LoopError("BATCH_" + exc.code) from exc
+            prior_paths = {item.path for item in previous.context.files}
+            extra_reads = tuple(sorted((prior_paths | additions) & set(scope.allowed_extra_paths)))
+        require_disclosure(bundle, scope.approved_read_paths + extra_reads)
+        manifest = verify_batch_archive(archive)
+        if (
+            manifest["plan_sha256"] != _sha(task.plan_text.encode())
+            or manifest["task_section_sha256"] != _sha(task.task_section.encode())
+            or manifest["parent_manifest_sha256"]
+            != (previous.manifest_sha256 if previous is not None else None)
+        ):
+            raise LoopError("BATCH_CONTEXT_IDENTITY_INVALID")
         return archive
 
     def _operations(self, attempt: BatchTaskAttempt) -> tuple[OperationRecord, ...]:

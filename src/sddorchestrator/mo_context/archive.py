@@ -4,10 +4,8 @@ from __future__ import annotations
 
 import ast
 import hashlib
-import io
 import json
 import re
-import zipfile
 from dataclasses import replace
 from importlib.util import resolve_name
 from pathlib import Path
@@ -22,6 +20,8 @@ from sddorchestrator.mo_context.api import (
     ContextFile,
     ContextLimits,
     ContextRequest,
+    archive_file_records,
+    pack_context_archive,
 )
 from sddorchestrator.mo_context.builder import ContextBuilder
 from sddorchestrator.mo_context.exporter import ManualContextExporter
@@ -44,7 +44,6 @@ _MODULE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\Z")
 _DECLARED_MODULE = re.compile(r"[A-Za-z_][A-Za-z0-9_-]*\Z")
 _FEATURES = re.compile(r"\*\*Feature IDs:\*\*\s*([^\n]+)")
 _TASK_HEADING = re.compile(rf"^### {TASK_ID}[ \t]*$", re.MULTILINE)
-_ARCHIVE_DATE = (1980, 1, 1, 0, 0, 0)
 _EXTRA_SUFFIXES = SOURCE_SUFFIXES | {".txt"}
 
 
@@ -136,7 +135,7 @@ def module_import_targets(
 
     def observe(name: str, symbols: tuple[str, ...] = ()) -> None:
         if name == package:
-            if "*" in symbols or any(symbol in modules for symbol in symbols):
+            if not symbols or any(symbol != "__version__" for symbol in symbols):
                 raise ContextError("MODULE_PRIVATE_IMPORT")
             return
         if not name.startswith(prefix):
@@ -257,14 +256,6 @@ def _features(section: str) -> tuple[str, ...]:
     if not values or len(values) != len(set(values)):
         raise ContextError("TASK_SCOPE_INVALID")
     return values
-
-
-def _member(name: str, contents: bytes) -> tuple[zipfile.ZipInfo, bytes]:
-    info = zipfile.ZipInfo(name, date_time=_ARCHIVE_DATE)
-    info.compress_type = zipfile.ZIP_STORED
-    info.create_system = 3
-    info.external_attr = 0o100600 << 16
-    return info, contents
 
 
 class BatchContextArchiveBuilder:
@@ -474,21 +465,7 @@ class BatchContextArchiveBuilder:
         if len(entries) > self._limits.max_files:
             raise ContextError("FILE_COUNT_EXCEEDED")
         ordered = tuple(entries[key] for key in sorted(entries))
-        records: list[dict[str, str | int]] = []
-        archive_entries: list[tuple[zipfile.ZipInfo, bytes]] = []
-        for index, item in enumerate(ordered):
-            data = item.content.encode("utf-8")
-            member = f"files/{index:04d}.txt"
-            records.append(
-                {
-                    "path": item.path,
-                    "reason": item.reason,
-                    "sha256": item.sha256,
-                    "size_bytes": len(data),
-                    "member": member,
-                }
-            )
-            archive_entries.append(_member(member, data))
+        records = archive_file_records(ordered)
         manifest: dict[str, object] = {
             "schema_version": 1,
             "task_id": selected.task_id,
@@ -505,15 +482,10 @@ class BatchContextArchiveBuilder:
             "files": records,
         }
         manifest_bytes = json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode()
-        archive_entries.insert(0, _member("manifest.json", manifest_bytes))
-        combined_size = sum(len(data) for _, data in archive_entries)
+        combined_size = len(manifest_bytes) + sum(int(record["size_bytes"]) for record in records)
         if combined_size > self._limits.max_total_bytes:
             raise ContextError("TOTAL_BUDGET_EXCEEDED")
-        output = io.BytesIO()
-        with zipfile.ZipFile(output, "w", allowZip64=False) as archive:
-            for member, data in archive_entries:
-                archive.writestr(member, data)
-        data = output.getvalue()
+        data = pack_context_archive(manifest_bytes, ordered)
         if len(data) > self._limits.max_total_bytes + 16384:
             raise ContextError("TOTAL_BUDGET_EXCEEDED")
         if _snapshot(self._git, root) != before:

@@ -9,7 +9,12 @@ from unittest import TestCase
 
 from integration.fixture_repo import fixture_git
 
-from sddorchestrator.mo_context.api import ContextError, ContextLimits, ContextRequest
+from sddorchestrator.mo_context.api import (
+    ContextError,
+    ContextLimits,
+    ContextRequest,
+    require_disclosure,
+)
 from sddorchestrator.mo_context.builder import ContextBuilder
 from sddorchestrator.mo_context.exporter import ManualContextExporter
 from sddorchestrator.mo_sdd.api import GitSnapshot, SelectedTask
@@ -136,6 +141,31 @@ class ContextBuilderTests(TestCase):
             self.assertNotIn("src/sample/mo_dep/internal.py", paths)
             self.assertEqual(_SECTION, bundle.files[0].content)
             self.assertNotIn("### MVP01-T04", "\n".join(item.content for item in bundle.files))
+
+    def test_feature_index_cannot_grant_disclosure_of_tracked_test(self) -> None:
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary) / "repo"
+            root.mkdir()
+            task = make_fixture(root)
+            bundle = self._build(root, task, owning_modules=("src/sample/mo_owner",))
+            grants = (_SPEC, _PLAN, "AGENTS.md", "docs/specs/AGENTS.md", "src/sample/mo_owner/")
+            self.assertIn("tests/test_owner.py", {item.path for item in bundle.files})
+            with self.assertRaises(ContextError) as rejected:
+                require_disclosure(bundle, grants)
+            self.assertEqual("CONTEXT_DISCLOSURE_DENIED", rejected.exception.code)
+            require_disclosure(bundle, grants + ("tests/test_owner.py",))
+
+    def test_duplicate_feature_index_keys_are_rejected(self) -> None:
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary) / "repo"
+            root.mkdir()
+            task = make_fixture(root)
+            index = root / "docs/specs/feature-cross-ref.yaml"
+            index.write_text(index.read_text() + "    owners: []\n", encoding="utf-8")
+            task = replace(task, base_commit=commit_fixture(root))
+            with self.assertRaises(ContextError) as rejected:
+                self._build(root, task)
+            self.assertEqual("FEATURE_INDEX_INVALID", rejected.exception.code)
 
     def test_manifest_and_manual_snapshot_are_repeatable(self) -> None:
         with TemporaryDirectory() as temporary:

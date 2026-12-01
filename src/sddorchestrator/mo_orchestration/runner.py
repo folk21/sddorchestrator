@@ -19,8 +19,11 @@ from sddorchestrator.mo_changes.api import (
 from sddorchestrator.mo_context.api import (
     ContextBuilderProtocol,
     ContextBundle,
+    ContextError,
     ContextRequest,
     ManualContextExporterProtocol,
+    bundle_manifest_sha256,
+    require_disclosure,
 )
 from sddorchestrator.mo_handoff.api import (
     HandoffError,
@@ -46,11 +49,11 @@ from sddorchestrator.mo_orchestration.lock import exclusive_run_lock
 from sddorchestrator.mo_orchestration.states import (
     ReviewGateError,
     confirmed_operation,
-    context_additions,
     context_matches,
     invoke_model,
     requested_paths,
     require_completed_reply,
+    require_context_extension,
     usage_evidence,
 )
 from sddorchestrator.mo_sdd.api import SelectedTask, TaskSourceProtocol
@@ -246,6 +249,12 @@ class TaskLoop:
                         error_code=reason,
                     )
 
+                try:
+                    require_disclosure(bundle, request.scope.approved_read_paths + extra_paths)
+                    if bundle_manifest_sha256(bundle) != bundle.manifest_sha256:
+                        raise ContextError("CONTEXT_MANIFEST_INVALID")
+                except ContextError as exc:
+                    return stop(LoopStatus.BLOCKED, exc.code, dispatched=False)
                 model_request = ModelRequest(context=bundle, model=request.model)
                 try:
                     result = invoke_model(lambda: self._models.execute(model_request), recheck)
@@ -290,11 +299,7 @@ class TaskLoop:
                             request.repository, task, bundle, request.scope.change_paths
                         ):
                             raise LoopError("CONTEXT_IDENTITY_INVALID")
-                        additions = context_additions(previous, bundle)
-                        if additions is None or not additions <= set(fresh):
-                            raise LoopError("CONTEXT_IDENTITY_INVALID")
-                        if not additions:
-                            raise LoopError("CONTEXT_ALREADY_PROVIDED")
+                        require_context_extension(previous, bundle, set(fresh))
                     except (LoopError, ValueError) as exc:
                         code = exc.code if isinstance(exc, LoopError) else "CONTEXT_DENIED"
                         return stop(LoopStatus.BLOCKED, code)

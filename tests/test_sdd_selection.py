@@ -121,6 +121,25 @@ def make_fixture(root: Path) -> Path:
 
 
 class SddSelectionTests(TestCase):
+    def test_checkpoint_schema_references_are_denied_before_resolution(self) -> None:
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            make_fixture(root)
+            schema_path = root / "docs/specs/state.schema.json"
+            for reference in ("$ref", "$dynamicRef", "$recursiveRef"):
+                with self.subTest(reference=reference):
+                    schema_path.write_text(
+                        json.dumps(
+                            {"allOf": [{reference: "https://example.invalid/untrusted-schema"}]}
+                        ),
+                        encoding="utf-8",
+                    )
+                    with self.assertRaises(TaskSelectionError) as rejected:
+                        TaskSelector(
+                            StubApprovals(), StubGitReader(), source_reader=read_sdd_file
+                        ).select(root)
+                    self.assertEqual("STATE_SCHEMA_REFERENCE_DENIED", rejected.exception.code)
+
     def test_selected_task_maps_to_advisory_plan_and_git_head(self) -> None:
         with TemporaryDirectory() as temporary:
             root = Path(temporary)

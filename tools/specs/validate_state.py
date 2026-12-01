@@ -11,7 +11,11 @@ import jsonschema
 import yaml
 from validate_docs import document, feature_ids, validate_subspec
 
-from sddorchestrator.mo_sdd.selection import spec_identity, strict_json
+from sddorchestrator.mo_sdd.selection import (
+    spec_identity,
+    strict_json,
+    validate_checkpoint_schema,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 SPEC = ROOT / "docs/specs"
@@ -43,7 +47,7 @@ def main() -> int:
         raw_schema = strict_json((SPEC / "state.schema.json").read_text(encoding="utf-8"))
         if not isinstance(raw_schema, dict) or not isinstance(raw_checkpoint, dict):
             raise ValueError("Invalid checkpoint or schema")
-        jsonschema.validate(
+        validate_checkpoint_schema(
             cast(dict[str, object], raw_checkpoint), cast(dict[str, object], raw_schema)
         )
         checkpoint = cast(_Checkpoint, raw_checkpoint)

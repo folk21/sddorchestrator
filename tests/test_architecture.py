@@ -43,6 +43,8 @@ def architecture_errors(package: Path) -> list[str]:
             continue
         relative = source.relative_to(package)
         if relative.parts[0] not in modules:
+            if relative not in {Path("__init__.py"), Path("__main__.py"), Path("bootstrap.py")}:
+                errors.append(f"Unapproved package-root source: {relative}")
             if relative == Path("__init__.py"):
                 try:
                     if module_import_targets(
@@ -133,6 +135,9 @@ class ArchitectureTests(TestCase):
             for text in (
                 "from ..mo_two.internal import value",
                 "from .. import mo_two",
+                "from sddorchestrator import helper",
+                "import sddorchestrator",
+                "from sddorchestrator.bootstrap import main",
                 "from sddorchestrator.mo_two.api import _private",
                 "from sddorchestrator.mo_two import value",
             ):
@@ -145,6 +150,14 @@ class ArchitectureTests(TestCase):
                 "from ..mo_one.api import value", encoding="utf-8"
             )
             self.assertIn("MODULE_MAP_CYCLE", architecture_errors(base))
+
+    def test_unapproved_top_level_python_helper_is_rejected(self) -> None:
+        from tempfile import TemporaryDirectory
+
+        with TemporaryDirectory() as temporary:
+            base = Path(temporary)
+            (base / "helper.py").write_text("value = 1\n", encoding="utf-8")
+            self.assertIn("Unapproved package-root source: helper.py", architecture_errors(base))
 
     def test_module_map_must_match_actual_graph(self) -> None:
         from tempfile import TemporaryDirectory

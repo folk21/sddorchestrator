@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 import hashlib
-import io
 import json
-import zipfile
 from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -24,6 +22,8 @@ from sddorchestrator.mo_context.api import (
     BatchContextArchiveRequest,
     ContextBundle,
     ContextFile,
+    archive_file_records,
+    pack_context_archive,
 )
 from sddorchestrator.mo_context.archive import parse_context_extension
 from sddorchestrator.mo_handoff.api import BatchHandoffRequest, HandoffResult
@@ -135,25 +135,33 @@ class FixtureContexts:
     def build(self, repository: Path, request: BatchContextArchiveRequest) -> BatchContextArchive:
         self.rounds.append(request.extra_round)
         task = request.task
-        files = (ContextFile(PATH, "owner", sha(b"source"), "source"),)
+        files = (ContextFile(PATH, "owning-area", sha(b"source"), "source"),)
         if request.extra_round:
             if self.replace_previous:
-                files = (ContextFile(PATH, "owner", sha(b"changed"), "changed"),)
+                files = (ContextFile(PATH, "owning-area", sha(b"changed"), "changed"),)
             files += (ContextFile(EXTRA, "approved-extra-read", sha(b"extra"), "extra"),)
         manifest = json.dumps(
             {
+                "schema_version": 1,
                 "task_id": task.task_id,
+                "area": task.area,
                 "git_sha": task.source_commit,
+                "git_branch": task.source_branch,
+                "plan_sha256": sha(task.plan_text.encode()),
+                "task_section_sha256": sha(task.task_section.encode()),
+                "module_map_sha256": None,
+                "dependency_mode": "fallback",
+                "change_paths": sorted(request.change_paths),
                 "extra_round": request.extra_round,
+                "parent_manifest_sha256": request.previous.manifest_sha256
+                if request.previous
+                else None,
+                "files": archive_file_records(files),
             },
             sort_keys=True,
+            separators=(",", ":"),
         ).encode()
-        out = io.BytesIO()
-        with zipfile.ZipFile(out, "w") as archive:
-            archive.writestr(zipfile.ZipInfo("manifest.json"), manifest)
-            for index, file in enumerate(files):
-                archive.writestr(zipfile.ZipInfo(f"files/{index:04d}.txt"), file.content)
-        data = out.getvalue()
+        data = pack_context_archive(manifest, files)
         digest = sha(manifest)
         bundle = ContextBundle(
             repository,
@@ -170,7 +178,7 @@ class FixtureContexts:
             ("unauthorized.py",) if self.rebind else tuple(sorted(request.change_paths)),
         )
         return BatchContextArchive(
-            bundle, data, sha(data), digest, None, "fixture", request.extra_round
+            bundle, data, sha(data), digest, None, "fallback", request.extra_round
         )
 
 
@@ -378,7 +386,13 @@ class BatchCoordinatorTests(TestCase):
             self.root,
             grant,
             tuple(
-                BatchTaskScope(task, ("mo_orchestration",), (PATH,), allowed_extra_paths=(EXTRA,))
+                BatchTaskScope(
+                    task,
+                    ("mo_orchestration",),
+                    (PATH,),
+                    allowed_extra_paths=(EXTRA,),
+                    approved_read_paths=(PATH,),
+                )
                 for task in TASKS
             ),
             policy,
@@ -406,6 +420,32 @@ class BatchCoordinatorTests(TestCase):
             journal=self.journal,
             diagnostics=BatchDiagnosticWriter(self.journal, self.artifacts),
         )
+
+    def test_disclosure_scope_cannot_be_inferred_from_archive(self) -> None:
+        scope = replace(self.request.scopes[0], approved_read_paths=())
+        report = self.coordinator().run(
+            replace(self.request, scopes=(scope, *self.request.scopes[1:]))
+        )
+        self.assertEqual("BLOCKED", report.status)
+        self.assertEqual("CONTEXT_DISCLOSURE_DENIED", report.error_code)
+        self.assertFalse(self.worker.requests)
+        self.assertFalse(self.local.steps)
+
+    def test_unlisted_archive_bytes_block_before_worker(self) -> None:
+        class ForgedArchive(FixtureContexts):
+            def build(
+                self, repository: Path, request: BatchContextArchiveRequest
+            ) -> BatchContextArchive:
+                archive = super().build(repository, request)
+                data = archive.zip_bytes + b"unexpected trailing bytes"
+                return replace(archive, zip_bytes=data, sha256=sha(data))
+
+        self.contexts = ForgedArchive()
+        report = self.coordinator().run(self.request)
+        self.assertEqual("BLOCKED", report.status)
+        self.assertEqual("CONTEXT_ARCHIVE_INVALID", report.error_code)
+        self.assertFalse(self.worker.requests)
+        self.assertFalse(self.local.steps)
 
     def test_iterations_count_distinct_tasks_not_retries(self) -> None:
         self.worker.replies = ["fail", "patch"]

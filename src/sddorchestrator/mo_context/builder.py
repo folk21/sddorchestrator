@@ -3,13 +3,10 @@
 from __future__ import annotations
 
 import hashlib
-import json
 import re
 from dataclasses import replace
 from pathlib import Path
 from typing import cast
-
-import yaml
 
 from sddorchestrator.mo_context.api import (
     ContextBundle,
@@ -17,6 +14,7 @@ from sddorchestrator.mo_context.api import (
     ContextFile,
     ContextLimits,
     ContextRequest,
+    bundle_manifest_sha256,
 )
 from sddorchestrator.mo_context.policy import (
     PinnedSource,
@@ -36,6 +34,7 @@ from sddorchestrator.mo_sdd.api import (
     GitRevisionReaderProtocol,
     GitSnapshot,
     TaskSelectionError,
+    strict_yaml,
 )
 
 _ALLOWED_AREAS = frozenset({"CODE", "DOCS", "E2E_TESTS"})
@@ -50,8 +49,8 @@ def _feature_files(
     if not source.has(reference):
         return (), ()
     try:
-        document: object = yaml.safe_load(source.read(reference, 131072))
-    except yaml.YAMLError as exc:
+        document = strict_yaml(source.read(reference, 131072))
+    except TaskSelectionError as exc:
         raise ContextError("FEATURE_INDEX_INVALID") from exc
     if not isinstance(document, dict):
         raise ContextError("FEATURE_INDEX_INVALID")
@@ -356,20 +355,6 @@ class ContextBuilder:
         if snapshot() != before:
             raise ContextError("GIT_DRIFT")
         files = tuple(entries.values())
-        manifest = {
-            "task_id": task.task_id,
-            "head": task.base_commit,
-            "branch": task.branch,
-            "area": task.area,
-            "task_type": task.task_type,
-            "run_type": task.run_type,
-            "features": task.feature_ids,
-            "change_paths": change_paths,
-            "files": [(file.path, file.reason, file.sha256) for file in files],
-        }
-        digest = hashlib.sha256(
-            json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode()
-        ).hexdigest()
         bundle = ContextBundle(
             root,
             task.task_id,
@@ -380,10 +365,11 @@ class ContextBuilder:
             task.run_type,
             task.feature_ids,
             files,
-            digest,
+            "",
             0,
             change_paths,
         )
+        bundle = replace(bundle, manifest_sha256=bundle_manifest_sha256(bundle))
         from sddorchestrator.mo_context.exporter import ManualContextExporter
 
         rendered_bytes = len(ManualContextExporter().render(bundle).encode("utf-8"))

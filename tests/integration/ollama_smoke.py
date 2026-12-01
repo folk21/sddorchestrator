@@ -18,7 +18,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any, cast
 
-from fixture_repo import CHANGE, OWNER, FixtureApproval, prepare_repository
+from fixture_repo import CHANGE, FIXTURE_READ_PATHS, OWNER, FixtureApproval, prepare_repository
 
 from sddorchestrator.mo_changes.source import LocalGitIndexReader
 from sddorchestrator.mo_changes.validate import ChangeSetValidator
@@ -243,6 +243,7 @@ def smoke(model: str, url: str, timeout: int) -> int:
         original_git = git.inspect(source)
         scope = TaskContextScope(
             owning_modules=(OWNER,),
+            approved_read_paths=FIXTURE_READ_PATHS,
             change_paths=(CHANGE,),
             discover_feature_owners=False,
         )

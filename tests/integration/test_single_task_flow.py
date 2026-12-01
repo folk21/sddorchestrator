@@ -39,6 +39,7 @@ from sddorchestrator.mo_storage.sqlite_store import SqliteRunStore
 
 from .fixture_repo import (
     CHANGE,
+    FIXTURE_READ_PATHS,
     OWNER,
     SPEC,
     FixtureApproval,
@@ -74,6 +75,7 @@ class SingleTaskAcceptanceTests(TestCase):
     def scope(self) -> TaskContextScope:
         return TaskContextScope(
             owning_modules=(OWNER,),
+            approved_read_paths=FIXTURE_READ_PATHS,
             dependency_modules=("src/sample/mo_dep",),
             change_paths=(CHANGE,),
             discover_feature_owners=False,

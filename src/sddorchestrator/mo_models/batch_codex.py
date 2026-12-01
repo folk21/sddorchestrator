@@ -2,16 +2,13 @@
 
 from __future__ import annotations
 
-import hashlib
-import io
 import json
 import re
-import zipfile
 from collections.abc import Callable
 from datetime import datetime, timezone
 from typing import cast
 
-from sddorchestrator.mo_context.api import BatchContextArchive
+from sddorchestrator.mo_context.api import BatchContextArchive, ContextError, verify_batch_archive
 from sddorchestrator.mo_models.api import (
     BatchCodexProfile,
     BatchCodexProfileError,
@@ -248,7 +245,6 @@ def prepare_batch_codex_request(
     if (
         len(archive.zip_bytes) > _MAX_ARCHIVE_BYTES
         or not archive.zip_bytes
-        or hashlib.sha256(archive.zip_bytes).hexdigest() != archive.sha256
         or archive.manifest_sha256 != archive.context.manifest_sha256
         or not archive.context.task_id
         or not archive.context.base_commit
@@ -261,41 +257,8 @@ def prepare_batch_codex_request(
     ):
         raise BatchCodexProfileError("BATCH_CODEX_REQUEST_INVALID")
     try:
-        with zipfile.ZipFile(io.BytesIO(archive.zip_bytes), "r") as packed:
-            names = packed.namelist()
-            if (
-                not 1 <= len(names) <= 64
-                or names[0] != "manifest.json"
-                or len(names) != len(set(names))
-                or any(
-                    name not in {"manifest.json"}
-                    and re.fullmatch(r"files/[0-9]{4}\.txt", name) is None
-                    for name in names
-                )
-            ):
-                raise BatchCodexProfileError("BATCH_CODEX_ARCHIVE_INVALID")
-            for item in packed.infolist():
-                if (
-                    item.is_dir()
-                    or (item.external_attr >> 16) & 0o170000 not in (0, 0o100000)
-                    or item.file_size > 262144
-                ):
-                    raise BatchCodexProfileError("BATCH_CODEX_ARCHIVE_INVALID")
-            if packed.testzip() is not None:
-                raise BatchCodexProfileError("BATCH_CODEX_ARCHIVE_INVALID")
-            manifest_bytes = packed.read("manifest.json")
-        if hashlib.sha256(manifest_bytes).hexdigest() != archive.manifest_sha256:
-            raise BatchCodexProfileError("BATCH_CODEX_ARCHIVE_INVALID")
-        manifest: object = json.loads(manifest_bytes)
-        if not isinstance(manifest, dict):
-            raise BatchCodexProfileError("BATCH_CODEX_ARCHIVE_INVALID")
-        fields = cast(dict[str, object], manifest)
-        if (
-            fields.get("task_id") != archive.context.task_id
-            or fields.get("git_sha") != archive.context.base_commit
-        ):
-            raise BatchCodexProfileError("BATCH_CODEX_ARCHIVE_INVALID")
-    except (zipfile.BadZipFile, OSError, ValueError, KeyError, RuntimeError, TypeError) as error:
+        verify_batch_archive(archive)
+    except ContextError as error:
         raise BatchCodexProfileError("BATCH_CODEX_ARCHIVE_INVALID") from error
     return BatchCodexTransportRequest(archive, profile, role)
 

@@ -149,18 +149,24 @@ def context_matches(
     )
 
 
-def context_additions(previous: ContextBundle, current: ContextBundle) -> frozenset[str] | None:
-    """A continuation may add files, never replace or remove previous context."""
+def require_context_extension(
+    previous: ContextBundle, current: ContextBundle, permitted: set[str]
+) -> frozenset[str]:
+    """A continuation may add requested files, never replace or remove earlier context."""
     old = {file.path: file for file in previous.files}
     new = {file.path: file for file in current.files}
+    additions = frozenset(new.keys() - old.keys())
     if (
         len(old) != len(previous.files)
         or len(new) != len(current.files)
         or previous.feature_ids != current.feature_ids
         or any(new.get(path) != file for path, file in old.items())
+        or not additions <= permitted
     ):
-        return None
-    return frozenset(new.keys() - old.keys())
+        raise LoopError("CONTEXT_IDENTITY_INVALID")
+    if not additions:
+        raise LoopError("CONTEXT_ALREADY_PROVIDED")
+    return additions
 
 
 def require_completed_reply(

@@ -329,6 +329,16 @@ class BatchAcceptanceTests(TestCase):
                     (BATCH_OWNER,),
                     (batch_change_path(task),),
                     allowed_extra_paths=(BATCH_EXTRA,),
+                    approved_read_paths=(
+                        BATCH_OWNER + "/",
+                        "AGENTS.md",
+                        "docs/specs/AGENTS.md",
+                        f"docs/specs/active/{BATCH_WORKSTREAM}/subspec.md",
+                        f"docs/specs/active/{BATCH_WORKSTREAM}/task_impl_plan_{task[-2:]}_fixture.md",
+                        "src/sddorchestrator/MODULES.md",
+                        "src/sddorchestrator/mo_dep/api.py",
+                        "src/sddorchestrator/mo_dep/contract.md",
+                    ),
                 )
                 for task in BATCH_TASKS[:5]
             ),
