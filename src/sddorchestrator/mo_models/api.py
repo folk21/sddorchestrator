@@ -93,6 +93,7 @@ class ExecutionMode(str, Enum):
 
     CONTROLLED_PROPOSAL = "CONTROLLED_PROPOSAL"
     ISOLATED_AGENT = "ISOLATED_AGENT"
+    NATIVE_PROPOSAL_AGENT = "NATIVE_PROPOSAL_AGENT"
 
 
 @dataclass(frozen=True)
@@ -137,6 +138,7 @@ class ExecutorCapabilities:
     usage_reporting: CapabilityEvidence = CapabilityEvidence()
     models: tuple[ModelCapability, ...] = ()
     error_code: str | None = None
+    native_proposal_agent: CapabilityEvidence = CapabilityEvidence()
 
     def mode_evidence(self, mode: ExecutionMode) -> CapabilityEvidence:
         """Keep mode observations separate from execution authorization."""
@@ -144,6 +146,8 @@ class ExecutorCapabilities:
             return self.controlled_proposal
         if mode is ExecutionMode.ISOLATED_AGENT:
             return self.isolated_agent
+        if mode is ExecutionMode.NATIVE_PROPOSAL_AGENT:
+            return self.native_proposal_agent
         return CapabilityEvidence()
 
     def model_evidence(self, model_id: str) -> CapabilityEvidence:
@@ -230,12 +234,50 @@ class PilotContainmentAttestation:
 
 
 @dataclass(frozen=True)
+class PilotNativeProtectionEvidence:
+    """Claimed observations of native protections, not authenticated proof."""
+
+    issuer: str
+    policy_id: str
+    policy_sha256: str
+    workspace_sha256: str
+    context_manifest_sha256: str
+    base_commit: str
+    installation_fingerprint: str
+    evidence_sha256: str
+    observed_at_utc: str
+    expires_at_utc: str
+    private_workspace_verified: bool = False
+    scoped_context_verified: bool = False
+    read_only_sandbox_verified: bool = False
+    protected_write_denial_verified: bool = False
+    protected_state_unchanged: bool = False
+    minimal_environment_verified: bool = False
+    tool_policy_verified: bool = False
+
+
+@dataclass(frozen=True)
+class PilotNativeRiskApproval:
+    """Separate host-supplied decision for an exact policy and installation."""
+
+    policy_id: str
+    policy_sha256: str
+    installation_fingerprint: str
+    chatgpt_auth_approved: bool = False
+    residual_read_risk_accepted: bool = False
+    residual_credential_risk_accepted: bool = False
+    residual_process_risk_accepted: bool = False
+    residual_network_risk_accepted: bool = False
+
+
+@dataclass(frozen=True)
 class PilotSecurityRequest:
-    """A proposed agent-mode task and external containment claim for inspection."""
+    """A proposed agent-mode task and mode-specific evidence for inspection."""
 
     selection: ExecutorSelectionRequest
     workspace_sha256: str
     attestation: PilotContainmentAttestation | None = None
+    native_evidence: PilotNativeProtectionEvidence | None = None
 
 
 @dataclass(frozen=True)
@@ -259,7 +301,7 @@ class PilotCaptureStatus(str, Enum):
 
 @dataclass(frozen=True)
 class PilotTransportLimits:
-    """Finite limits for one isolated CLI attempt and its captured event stream."""
+    """Finite limits for one candidate CLI attempt and its captured event stream."""
 
     timeout_seconds: int = 120
     max_output_bytes: int = 65536
@@ -282,7 +324,7 @@ class PilotWorkspaceLease:
 
 @dataclass(frozen=True)
 class PilotTransportRequest:
-    """Candidate isolated-model call, retaining independent security inspection."""
+    """Candidate model call, retaining independent security inspection."""
 
     security: PilotSecurityRequest
     limits: PilotTransportLimits = PilotTransportLimits()
@@ -330,7 +372,7 @@ def default_pilot_security_inspector() -> PilotSecurityInspectorProtocol:
 
 
 class PilotWorkspaceLifecycleProtocol(Protocol):
-    """Future trusted host adapter for independently constrained workspaces."""
+    """Trusted host seam for disposable workspace preparation and cleanup."""
 
     def prepare(self, request: PilotTransportRequest) -> PilotWorkspaceLease | None: ...
 
@@ -338,13 +380,37 @@ class PilotWorkspaceLifecycleProtocol(Protocol):
 
 
 class PilotProcessCaptureProtocol(Protocol):
-    """Future host-authorized process capture; not implemented by this pilot."""
+    """Trusted host seam for bounded process capture; no default live adapter."""
 
     def capture(
         self,
         request: PilotTransportRequest,
         lease: PilotWorkspaceLease,
     ) -> PilotCapturedProcess: ...
+
+
+class PilotNativeFixtureVerifierProtocol(Protocol):
+    """Trusted fixture gate for transport development, not a live authorization API."""
+
+    def authorize_fixture(self, request: PilotTransportRequest) -> bool: ...
+
+    def verify_fixture_state(
+        self, request: PilotTransportRequest, lease: PilotWorkspaceLease
+    ) -> bool: ...
+
+
+@dataclass(frozen=True)
+class PilotNativeTransportResult:
+    """Sanitized outcome and private, untrusted proposal; never a handoff approval."""
+
+    observation: PilotTransportObservation
+    candidate: ModelResult | None = None
+
+
+class PilotNativeFixtureTransportProtocol(Protocol):
+    """Injectable offline transport composition; not a live executor plugin."""
+
+    def execute(self, request: PilotTransportRequest) -> PilotNativeTransportResult: ...
 
 
 class PilotEventTransportProtocol(Protocol):

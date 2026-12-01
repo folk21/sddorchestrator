@@ -15,7 +15,7 @@ from sddorchestrator.mo_models.api import (
     ReplyKind,
     RunStatus,
 )
-from sddorchestrator.mo_sdd.api import TaskAuthorization
+from sddorchestrator.mo_sdd.api import GitSnapshot, TaskAuthorization
 
 _SOURCE = Path(__file__).resolve().parents[2]
 _SPEC = "docs/specs/active/example/subspec.md"
@@ -30,7 +30,9 @@ class FixtureApproval:
     def __init__(self, approved: bool = True) -> None:
         self.approved = approved
 
-    def assess(self, workstream_id: str, task_id: str) -> TaskAuthorization | None:
+    def assess(
+        self, repository: Path, snapshot: GitSnapshot, workstream_id: str, task_id: str
+    ) -> TaskAuthorization | None:
         if (workstream_id, task_id) != ("mvp-01-task-loop", "MVP01-T02"):
             return None
         return TaskAuthorization(
@@ -39,6 +41,9 @@ class FixtureApproval:
             requirements_approved=True,
             implementation_authorized=self.approved,
             verified_dependencies=frozenset({"MVP01-T01"}),
+            repository=repository.resolve(),
+            source_commit=snapshot.head,
+            source_branch=snapshot.branch,
         )
 
 
@@ -115,9 +120,20 @@ def prepare_repository(root: Path) -> None:
         "description: Disposable approved selection.\n"
         "---\n"
         "# Fixture Specification\n"
+        "- **Stage:** `MVP-01`.\n"
+        "- **Workstream:** `mvp-01-task-loop`.\n"
+        "- **Status:** APPROVED.\n"
         "- **Requirements approval:** APPROVED.\n"
+        "- **Implementation authorization:** GRANTED for `MVP01-T02`.\n"
+        "| [MVP01-T01](#mvp01-t01) | `GEN_CODE` | `CODE` | `DEVELOP` "
+        "| [Plan](task_impl_plan_01_fixture.md) | None | DRAFT |\n"
         "| [MVP01-T02](#mvp01-t02) | `GEN_CODE` | `CODE` | `DEVELOP` "
-        f"| [Plan]({_PLAN}) | T01 | APPROVED |\n"
+        f"| [Plan]({_PLAN}) | MVP01-T01 | APPROVED |\n"
+        "### MVP01-T01\n"
+        "**Task:** Prior fixture · **type:** `GEN_CODE` · **area:** `CODE` · "
+        "**rtype:** `DEVELOP` · **Status:** DRAFT.\n"
+        "**Dependencies:** None. · **Advisory plan:** [Plan](task_impl_plan_01_fixture.md).\n"
+        "**Feature IDs:** `SDD.TASK_DISCOVERY`.\n"
         "### MVP01-T02\n"
         "**Task:** Fixture · **type:** `GEN_CODE` · **area:** `CODE` · "
         "**rtype:** `DEVELOP` · **Status:** APPROVED: selected.\n"
@@ -126,8 +142,8 @@ def prepare_repository(root: Path) -> None:
         "**Feature IDs:** `EXECUTION.TASK_LOOP`.\n"
         "#### Required outcome\n"
         "Add a small, authorized Python file.\n"
-        "### MVP01-T03\n"
-        "**Task:** Unselected and unauthorized.\n",
+        "## Unselected material\n"
+        "MVP01-T03 is unselected and unauthorized.\n",
     )
     _write(
         root,
@@ -156,6 +172,15 @@ def prepare_repository(root: Path) -> None:
 OWNER = _OWNER
 CHANGE = _CHANGE
 SPEC = _SPEC
+FIXTURE_READ_PATHS = (
+    OWNER + "/",
+    "AGENTS.md",
+    "docs/specs/AGENTS.md",
+    SPEC,
+    "docs/specs/active/example/" + _PLAN,
+    "src/sample/mo_dep/api.py",
+    "src/sample/mo_dep/contract.md",
+)
 
 
 class ProposedFileModel:
@@ -247,7 +272,7 @@ def prepare_batch_repository(root: Path) -> None:
             else ("GEN_TESTS", "E2E_TESTS", "ACCEPT")
         )
         status = "APPROVED" if n <= 5 else "DRAFT"
-        deps = "Approved governance transition" if n == 1 else f"T{n - 1:02d}"
+        deps = "None" if n == 1 else BATCH_TASKS[n - 2]
         rows.append(
             f"| [{task}](#{task.lower()}) | `{kind}` | `{area}` | `{run_type}` | "
             f"[Plan]({plan}) | {deps} | {status} |"
@@ -255,7 +280,7 @@ def prepare_batch_repository(root: Path) -> None:
         sections.append(
             f"### {task}\n\n**Task:** Fixture · **type:** `{kind}` · **area:** `{area}` · "
             f"**rtype:** `{run_type}` · **Status:** {status}.\n\n"
-            f"**Plan:** [{plan}]({plan}). **Feature IDs:** `EXECUTION.TASK_LOOP`.\n\n"
+            f"**Dependencies:** {deps}. **Plan:** [{plan}]({plan}). **Feature IDs:** `EXECUTION.TASK_LOOP`.\n\n"
             f"**Commit message:**\n\n```text\n{batch_commit_message(task)}\n```\n\n"
             f"#### Required outcome\n\nAdd task {n} source.\n"
         )
@@ -271,7 +296,13 @@ def prepare_batch_repository(root: Path) -> None:
         BATCH_SPEC,
         "---\ntype: Specification\ntitle: Batch Fixture\n"
         "description: Synthetic batch only.\n---\n# Batch Fixture\n\n"
+        "- **Stage:** `MVP-02`.\n"
+        f"- **Workstream:** `{BATCH_WORKSTREAM}`.\n"
+        "- **Status:** APPROVED.\n"
         "- **Requirements approval:** APPROVED.\n"
+        "- **Implementation authorization:** GRANTED for "
+        + ", ".join(f"`{task}`" for task in BATCH_TASKS[:5])
+        + ".\n"
         f"- **Feature branch:** `{BATCH_BRANCH}`.\n\n## Requirements\n\nFixture only.\n\n"
         "## Task boundaries\n\n"
         + "\n".join(rows)

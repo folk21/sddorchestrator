@@ -11,14 +11,20 @@ from unittest.mock import patch
 
 from sddorchestrator.mo_context.api import ContextBundle
 from sddorchestrator.mo_models.api import (
+    CapabilityState,
     ExecutionMode,
+    ExecutorCapabilities,
+    ExecutorIdentity,
     ExecutorSelectionRequest,
     ModelRequest,
     PilotContainmentAttestation,
+    PilotNativeProtectionEvidence,
+    PilotNativeRiskApproval,
     PilotSecurityRequest,
     RunStatus,
 )
 from sddorchestrator.mo_models.pilot_security import PilotSecurityPreflight
+from sddorchestrator.mo_models.registry import TrustedExecutorRegistry
 from sddorchestrator.mo_sdd.api import SelectedTask, TaskAuthorization
 
 _NOW = datetime(2026, 11, 24, 8, 0, tzinfo=timezone.utc)
@@ -69,6 +75,9 @@ def proposal() -> PilotSecurityRequest:
             requirements_approved=True,
             implementation_authorized=True,
             verified_dependencies=frozenset(),
+            repository=context.repository.resolve(),
+            source_commit=task.base_commit,
+            source_branch=task.branch,
         ),
     )
     return PilotSecurityRequest(selection=selection, workspace_sha256=_WORKSPACE)
@@ -142,3 +151,161 @@ class PilotSecurityFeasibilityTests(TestCase):
             "PILOT_MODE_NOT_AUTHORIZED",
             self.preflight.inspect(replace(request, selection=controlled)).error_code,
         )
+
+
+class NativePilotSecurityFeasibilityTests(TestCase):
+    def setUp(self) -> None:
+        request = proposal()
+        self.request = replace(
+            request,
+            selection=replace(request.selection, mode=ExecutionMode.NATIVE_PROPOSAL_AGENT),
+        )
+        self.evidence = PilotNativeProtectionEvidence(
+            issuer="trusted-host",
+            policy_id="native-proposal-v1",
+            policy_sha256="1" * 64,
+            workspace_sha256=_WORKSPACE,
+            context_manifest_sha256=request.selection.model_request.context.manifest_sha256,
+            base_commit=request.selection.task.base_commit,
+            installation_fingerprint="2" * 64,
+            evidence_sha256="3" * 64,
+            observed_at_utc=_NOW.isoformat(),
+            expires_at_utc=(_NOW + timedelta(seconds=30)).isoformat(),
+            private_workspace_verified=True,
+            scoped_context_verified=True,
+            read_only_sandbox_verified=True,
+            protected_write_denial_verified=True,
+            protected_state_unchanged=True,
+            minimal_environment_verified=True,
+            tool_policy_verified=True,
+        )
+        self.approval = PilotNativeRiskApproval(
+            policy_id=self.evidence.policy_id,
+            policy_sha256=self.evidence.policy_sha256,
+            installation_fingerprint=self.evidence.installation_fingerprint,
+            chatgpt_auth_approved=True,
+            residual_read_risk_accepted=True,
+            residual_credential_risk_accepted=True,
+            residual_process_risk_accepted=True,
+            residual_network_risk_accepted=True,
+        )
+        self.preflight = self.inspector(self.approval)
+
+    def inspector(self, approval: PilotNativeRiskApproval | None) -> PilotSecurityPreflight:
+        return PilotSecurityPreflight(
+            trusted_issuer="trusted-host",
+            trusted_policy_id="native-proposal-v1",
+            native_risk_approval=approval,
+            clock=lambda: _NOW,
+        )
+
+    def check_evidence(self, evidence: PilotNativeProtectionEvidence, code: str) -> None:
+        result = self.preflight.inspect(replace(self.request, native_evidence=evidence))
+        self.assertEqual(RunStatus.BLOCKED, result.status)
+        self.assertEqual(code, result.error_code)
+
+    def test_default_mode_capability_is_unknown_and_evidence_is_required(self) -> None:
+        capabilities = ExecutorCapabilities(identity=ExecutorIdentity("codex_cli"))
+        self.assertIs(
+            CapabilityState.UNKNOWN,
+            capabilities.mode_evidence(ExecutionMode.NATIVE_PROPOSAL_AGENT).state,
+        )
+        result = self.preflight.inspect(self.request)
+        self.assertEqual(RunStatus.BLOCKED, result.status)
+        self.assertEqual("PILOT_NATIVE_PROTECTION_UNVERIFIED", result.error_code)
+        request = replace(self.request, native_evidence=self.evidence)
+        self.assertEqual(
+            "PILOT_POLICY_NOT_APPROVED", PilotSecurityPreflight().inspect(request).error_code
+        )
+
+    def test_untrusted_stale_and_rebound_native_evidence_blocks(self) -> None:
+        for evidence, code in (
+            (replace(self.evidence, issuer="other"), "PILOT_NATIVE_EVIDENCE_UNTRUSTED"),
+            (replace(self.evidence, policy_id="other"), "PILOT_NATIVE_EVIDENCE_UNTRUSTED"),
+            (replace(self.evidence, evidence_sha256="invalid"), "PILOT_NATIVE_EVIDENCE_INVALID"),
+            (replace(self.evidence, workspace_sha256="e" * 64), "PILOT_WORKSPACE_CHANGED"),
+            (replace(self.evidence, base_commit="e" * 40), "PILOT_NATIVE_SOURCE_CHANGED"),
+            (
+                replace(self.evidence, context_manifest_sha256="e" * 64),
+                "PILOT_NATIVE_SOURCE_CHANGED",
+            ),
+            (
+                replace(self.evidence, expires_at_utc=_NOW.isoformat()),
+                "PILOT_NATIVE_EVIDENCE_STALE",
+            ),
+            (
+                replace(self.evidence, observed_at_utc="invalid"),
+                "PILOT_NATIVE_EVIDENCE_STALE",
+            ),
+            (
+                replace(self.evidence, expires_at_utc=(_NOW + timedelta(seconds=61)).isoformat()),
+                "PILOT_NATIVE_EVIDENCE_STALE",
+            ),
+            (replace(self.evidence, policy_sha256="e" * 64), "PILOT_NATIVE_RISK_NOT_APPROVED"),
+            (
+                replace(self.evidence, installation_fingerprint="e" * 64),
+                "PILOT_NATIVE_RISK_NOT_APPROVED",
+            ),
+        ):
+            with self.subTest(code=code, evidence=evidence):
+                self.check_evidence(evidence, code)
+
+    def test_each_required_protection_is_fail_closed(self) -> None:
+        for evidence in (
+            replace(self.evidence, private_workspace_verified=False),
+            replace(self.evidence, scoped_context_verified=False),
+            replace(self.evidence, read_only_sandbox_verified=False),
+            replace(self.evidence, protected_write_denial_verified=False),
+            replace(self.evidence, protected_state_unchanged=False),
+            replace(self.evidence, minimal_environment_verified=False),
+            replace(self.evidence, tool_policy_verified=False),
+        ):
+            with self.subTest(evidence=evidence):
+                self.check_evidence(evidence, "PILOT_NATIVE_PROTECTION_UNVERIFIED")
+
+    def test_risk_approval_is_separate_and_ambient_auth_is_insufficient(self) -> None:
+        request = replace(self.request, native_evidence=self.evidence)
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "fixture-secret"}):
+            for approval in (
+                None,
+                replace(self.approval, residual_read_risk_accepted=False),
+                replace(self.approval, residual_credential_risk_accepted=False),
+                replace(self.approval, residual_process_risk_accepted=False),
+                replace(self.approval, residual_network_risk_accepted=False),
+            ):
+                with self.subTest(approval=approval):
+                    result = self.inspector(approval).inspect(request)
+                    self.assertEqual(RunStatus.BLOCKED, result.status)
+                    self.assertEqual("PILOT_NATIVE_RISK_NOT_APPROVED", result.error_code)
+        inspector = self.inspector(replace(self.approval, chatgpt_auth_approved=False))
+        result = inspector.inspect(request)
+        self.assertEqual("PILOT_NATIVE_AUTH_NOT_APPROVED", result.error_code)
+
+    def test_native_claims_do_not_replace_task_approval_or_other_modes(self) -> None:
+        request = replace(self.request, native_evidence=self.evidence)
+        unauthorized = replace(request.selection, authorization=None)
+        self.assertEqual(
+            "PILOT_TASK_NOT_AUTHORIZED",
+            self.preflight.inspect(replace(request, selection=unauthorized)).error_code,
+        )
+        self.assertEqual(
+            "PILOT_MODE_EVIDENCE_MISMATCH",
+            self.preflight.inspect(replace(request, attestation=attestation())).error_code,
+        )
+        self.assertEqual(
+            "PILOT_MODE_EVIDENCE_MISMATCH",
+            self.preflight.inspect(replace(proposal(), native_evidence=self.evidence)).error_code,
+        )
+        controlled = replace(request.selection, mode=ExecutionMode.CONTROLLED_PROPOSAL)
+        self.assertEqual(
+            "PILOT_MODE_NOT_AUTHORIZED",
+            self.preflight.inspect(replace(request, selection=controlled)).error_code,
+        )
+
+    def test_consistent_native_claims_still_cannot_launch(self) -> None:
+        self.check_evidence(self.evidence, "PILOT_EXECUTION_NOT_AUTHORIZED")
+        with patch("sddorchestrator.mo_models.registry.CodexCliPlugin.probe") as probe:
+            result = TrustedExecutorRegistry().select(self.request.selection)
+        self.assertEqual(RunStatus.BLOCKED, result.status)
+        self.assertEqual("EXECUTOR_MODE_UNSUPPORTED", result.error_code)
+        probe.assert_not_called()

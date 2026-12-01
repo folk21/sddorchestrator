@@ -43,7 +43,14 @@ from sddorchestrator.mo_storage.api import (
 )
 from sddorchestrator.mo_storage.sqlite_store import SqliteRunStore
 
-from .fixture_repo import CHANGE, OWNER, FixtureApproval, ProposedFileModel, prepare_repository
+from .fixture_repo import (
+    CHANGE,
+    FIXTURE_READ_PATHS,
+    OWNER,
+    FixtureApproval,
+    ProposedFileModel,
+    prepare_repository,
+)
 
 
 class IndeterminateApatch:
@@ -135,6 +142,7 @@ class RecoveryAcceptanceTests(TestCase):
         self.output = self.private / "sddorchestrator-PATCH-fixture-recovery.zip"
         self.scope = TaskContextScope(
             owning_modules=(OWNER,),
+            approved_read_paths=FIXTURE_READ_PATHS,
             change_paths=(CHANGE,),
             discover_feature_owners=False,
         )

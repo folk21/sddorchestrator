@@ -9,9 +9,7 @@ from uuid import uuid4
 
 from sddorchestrator.mo_apatch.api import (
     ApatchClientProtocol,
-    ApatchError,
     LocalWorkflowRequest,
-    StepOutcome,
     StepResult,
 )
 from sddorchestrator.mo_changes.api import (
@@ -21,21 +19,24 @@ from sddorchestrator.mo_changes.api import (
 from sddorchestrator.mo_context.api import (
     ContextBuilderProtocol,
     ContextBundle,
+    ContextError,
     ContextRequest,
     ManualContextExporterProtocol,
+    bundle_manifest_sha256,
+    require_disclosure,
 )
 from sddorchestrator.mo_handoff.api import (
     HandoffError,
+    HandoffObservationError,
     HandoffProducerProtocol,
-    HandoffRequest,
     HandoffResult,
+    review_candidate,
 )
 from sddorchestrator.mo_models.api import (
     ModelExecutorProtocol,
     ModelRequest,
     ReplyKind,
     RunStatus,
-    TokenUsage,
 )
 from sddorchestrator.mo_orchestration.api import (
     LoopError,
@@ -45,18 +46,23 @@ from sddorchestrator.mo_orchestration.api import (
     TaskRunRequest,
 )
 from sddorchestrator.mo_orchestration.lock import exclusive_run_lock
-from sddorchestrator.mo_orchestration.states import requested_paths
+from sddorchestrator.mo_orchestration.states import (
+    ReviewGateError,
+    confirmed_operation,
+    context_matches,
+    invoke_model,
+    requested_paths,
+    require_completed_reply,
+    require_context_extension,
+    usage_evidence,
+)
 from sddorchestrator.mo_sdd.api import SelectedTask, TaskSourceProtocol
 from sddorchestrator.mo_storage.api import (
     AttemptRecord,
     ChangeJournalEntry,
     OperationIntent,
-    OperationOutcome,
-    OperationRecord,
     RunRecord,
     RunStoreProtocol,
-    UsageEvidence,
-    UsageSource,
 )
 
 
@@ -84,23 +90,6 @@ def _scope_request(
     )
 
 
-def _assert_context_identity(
-    task: SelectedTask, bundle: ContextBundle, scope: TaskContextScope
-) -> None:
-    """Reject context builder output that changes the selected task or write scope."""
-    if (
-        bundle.task_id != task.task_id
-        or bundle.base_commit != task.base_commit
-        or bundle.branch != task.branch
-        or bundle.area != task.area
-        or bundle.task_type != task.task_type
-        or bundle.run_type != task.run_type
-        or bundle.feature_ids != task.feature_ids
-        or bundle.change_paths != tuple(sorted(set(scope.change_paths)))
-    ):
-        raise LoopError("CONTEXT_IDENTITY_INVALID")
-
-
 class TaskContextService:
     """Share the exact selector and builder between preview and worker execution."""
 
@@ -119,7 +108,8 @@ class TaskContextService:
     ) -> tuple[SelectedTask, ContextBundle]:
         task = self.tasks.select(repository)
         bundle = self.contexts.build(repository, _scope_request(task, scope))
-        _assert_context_identity(task, bundle, scope)
+        if not context_matches(repository, task, bundle, scope.change_paths):
+            raise LoopError("CONTEXT_IDENTITY_INVALID")
         return task, bundle
 
     def prepare(self, repository: Path, scope: TaskContextScope) -> ContextBundle:
@@ -148,25 +138,6 @@ class TaskLoop:
         self._store = store
         self._apatch = apatch
 
-    def _usage(
-        self, run_id: str, attempt: int, provider: str, model: str, usage: TokenUsage
-    ) -> None:
-        measured = usage.source == "reported" and (
-            usage.input_tokens is not None or usage.output_tokens is not None
-        )
-        self._store.record_usage(
-            UsageEvidence(
-                run_id=run_id,
-                attempt=attempt,
-                source=UsageSource.MEASURED if measured else UsageSource.UNKNOWN,
-                input_tokens=usage.input_tokens if measured else None,
-                output_tokens=usage.output_tokens if measured else None,
-                cached_input_tokens=usage.cached_input_tokens if measured else None,
-                provider=provider or None,
-                model=model or None,
-            )
-        )
-
     def _step(
         self,
         run_id: str,
@@ -194,24 +165,13 @@ class TaskLoop:
                 if operation == "APL"
                 else self._apatch.continue_local(request, operation)
             )
-        except ApatchError:
+            record = confirmed_operation(intent, result)
+            if record is None:
+                return None
+            self._store.observe_operation(record)
+        except Exception:
+            # A durable intent exists; a missing observation cannot establish rollback.
             return None
-        if (
-            result.outcome != StepOutcome.CONFIRMED
-            or result.status is None
-            or result.exit_code != 0
-        ):
-            return None
-        if result.status.patch != request.handoff.destination.name:
-            return None
-        self._store.observe_operation(
-            OperationRecord(
-                intent=intent,
-                outcome=OperationOutcome.CONFIRMED,
-                exit_code=result.exit_code,
-                status_sha256=result.status.output_sha256,
-            )
-        )
         return result
 
     def _local_handoff(
@@ -260,20 +220,24 @@ class TaskLoop:
                     started_at=_now(),
                 )
             )
+
+            def recheck() -> None:
+                try:
+                    if self._contexts.tasks.select(request.repository) == task:
+                        return
+                except (OSError, ValueError):
+                    pass
+                raise ReviewGateError("TASK_IDENTITY_CHANGED")
+
             original_manifest = bundle.manifest_sha256
             extra_paths: tuple[str, ...] = ()
             extra_round = 0
             for attempt in range(1, request.max_model_calls + 1):
                 self._store.begin_attempt(AttemptRecord(run_id, attempt, _now()))
-                result = self._models.execute(ModelRequest(context=bundle, model=request.model))
-                self._usage(run_id, attempt, result.provider, result.model, result.usage)
-                if result.status != RunStatus.COMPLETED or result.reply is None:
-                    reason = result.error_code or "MODEL_NO_REPLY"
-                    status = (
-                        LoopStatus.BLOCKED
-                        if result.status == RunStatus.BLOCKED
-                        else LoopStatus.FAILED
-                    )
+
+                def stop(
+                    status: LoopStatus, reason: str, *, dispatched: bool = True
+                ) -> TaskRunReport:
                     self._finish(run_id, attempt, status, reason)
                     return TaskRunReport(
                         status,
@@ -281,96 +245,86 @@ class TaskLoop:
                         task.task_id,
                         task.base_commit,
                         original_manifest,
-                        model_calls=attempt,
+                        model_calls=attempt if dispatched else attempt - 1,
                         error_code=reason,
                     )
-                reply = result.reply
-                if reply.base_commit != task.base_commit:
-                    self._finish(run_id, attempt, LoopStatus.FAILED, "INVALID_REPLY_BASE")
-                    return TaskRunReport(
-                        LoopStatus.FAILED,
-                        run_id,
-                        task.task_id,
-                        task.base_commit,
-                        original_manifest,
-                        model_calls=attempt,
-                        error_code="INVALID_REPLY_BASE",
+
+                try:
+                    require_disclosure(bundle, request.scope.approved_read_paths + extra_paths)
+                    if bundle_manifest_sha256(bundle) != bundle.manifest_sha256:
+                        raise ContextError("CONTEXT_MANIFEST_INVALID")
+                except ContextError as exc:
+                    return stop(LoopStatus.BLOCKED, exc.code, dispatched=False)
+                model_request = ModelRequest(context=bundle, model=request.model)
+                try:
+                    result = invoke_model(lambda: self._models.execute(model_request), recheck)
+                except ReviewGateError as exc:
+                    return stop(LoopStatus.BLOCKED, exc.code, dispatched=False)
+                except Exception:
+                    return stop(LoopStatus.UNKNOWN, "MODEL_ATTEMPT_UNVERIFIED")
+                self._store.record_usage(
+                    usage_evidence(run_id, attempt, result.provider, result.model, (result.usage,))
+                )
+                if result.status != RunStatus.COMPLETED or result.reply is None:
+                    status = (
+                        LoopStatus.BLOCKED
+                        if result.status == RunStatus.BLOCKED
+                        else LoopStatus.FAILED
                     )
+                    return stop(status, result.error_code or "MODEL_NO_REPLY")
+                try:
+                    reply = require_completed_reply(
+                        result, request.model, task.base_commit, model_request.max_output_bytes
+                    )
+                except LoopError as exc:
+                    return stop(LoopStatus.FAILED, exc.code)
                 if reply.kind == ReplyKind.NEEDS_CONTEXT:
                     if (
                         extra_round >= request.max_context_rounds
                         or attempt == request.max_model_calls
                     ):
-                        self._finish(
-                            run_id, attempt, LoopStatus.BLOCKED, "CONTEXT_BUDGET_EXHAUSTED"
-                        )
-                        return TaskRunReport(
-                            LoopStatus.BLOCKED,
-                            run_id,
-                            task.task_id,
-                            task.base_commit,
-                            original_manifest,
-                            model_calls=attempt,
-                            error_code="CONTEXT_BUDGET_EXHAUSTED",
-                        )
+                        return stop(LoopStatus.BLOCKED, "CONTEXT_BUDGET_EXHAUSTED")
                     try:
                         fresh = requested_paths(reply.payload, request.scope.allowed_extra_paths)
                         if set(fresh).issubset(set(extra_paths)):
                             raise LoopError("CONTEXT_ALREADY_PROVIDED")
                         extra_paths = tuple(sorted(set(extra_paths).union(fresh)))
                         extra_round += 1
+                        previous = bundle
                         bundle = self._contexts.contexts.build(
                             request.repository,
                             _scope_request(task, request.scope, extra_paths, extra_round),
                         )
-                        _assert_context_identity(task, bundle, request.scope)
+                        if not context_matches(
+                            request.repository, task, bundle, request.scope.change_paths
+                        ):
+                            raise LoopError("CONTEXT_IDENTITY_INVALID")
+                        require_context_extension(previous, bundle, set(fresh))
                     except (LoopError, ValueError) as exc:
                         code = exc.code if isinstance(exc, LoopError) else "CONTEXT_DENIED"
-                        self._finish(run_id, attempt, LoopStatus.BLOCKED, code)
-                        return TaskRunReport(
-                            LoopStatus.BLOCKED,
-                            run_id,
-                            task.task_id,
-                            task.base_commit,
-                            original_manifest,
-                            model_calls=attempt,
-                            error_code=code,
-                        )
+                        return stop(LoopStatus.BLOCKED, code)
                     self._store.finish_attempt(run_id, attempt, "COMPLETED", _now())
                     continue
                 if reply.kind != ReplyKind.PATCH:
-                    self._finish(run_id, attempt, LoopStatus.BLOCKED, "MODEL_BLOCKED")
-                    return TaskRunReport(
-                        LoopStatus.BLOCKED,
-                        run_id,
-                        task.task_id,
-                        task.base_commit,
-                        original_manifest,
-                        model_calls=attempt,
-                        error_code="MODEL_BLOCKED",
-                    )
+                    return stop(LoopStatus.BLOCKED, "MODEL_BLOCKED")
                 try:
-                    changes = self._changes.validate(bundle, reply)
-                    handoff = self._handoffs.produce(
-                        HandoffRequest(
-                            context=bundle,
-                            changes=changes,
-                            destination=request.handoff_destination,
-                            commit_message=request.commit_message,
-                        )
+                    handoff = review_candidate(
+                        self._handoffs,
+                        bundle,
+                        lambda: self._changes.validate(bundle, reply),
+                        request.handoff_destination,
+                        request.commit_message,
+                        recheck=recheck,
                     )
+                except HandoffObservationError as exc:
+                    return stop(LoopStatus.UNKNOWN, exc.code)
+                except ReviewGateError as exc:
+                    return stop(LoopStatus.BLOCKED, exc.code)
                 except (ChangeValidationError, HandoffError) as exc:
-                    self._finish(run_id, attempt, LoopStatus.FAILED, exc.code)
-                    return TaskRunReport(
-                        LoopStatus.FAILED,
-                        run_id,
-                        task.task_id,
-                        task.base_commit,
-                        original_manifest,
-                        model_calls=attempt,
-                        error_code=exc.code,
-                    )
-                paths = tuple(item.path for item in changes.files)
+                    return stop(LoopStatus.FAILED, exc.code)
+                except Exception:
+                    return stop(LoopStatus.UNKNOWN, "CANDIDATE_REVIEW_UNVERIFIED")
+                paths = tuple(sorted(handoff.files + handoff.delete_paths))
                 self._store.append_change(
                     ChangeJournalEntry(
                         run_id=run_id,

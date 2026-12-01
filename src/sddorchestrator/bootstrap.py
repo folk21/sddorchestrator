@@ -275,7 +275,8 @@ def compose_batch_cli_service(
         snapshot = git.inspect(repository)
         current = authorization.assess(repository, snapshot, grant.workstream_id)
         if (
-            current != replace(grant, source_commit=snapshot.head, source_branch=snapshot.branch)
+            grant.repository != repository.resolve()
+            or current != replace(grant, source_commit=snapshot.head, source_branch=snapshot.branch)
             or not grant.requirements_approved
             or not grant.implementation_authorized
             or not grant.per_task_checks_authorized

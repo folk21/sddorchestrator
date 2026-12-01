@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 
 from sddorchestrator.mo_sdd.api import GitSnapshot, TaskAuthorization, TaskSelectionError
-from sddorchestrator.mo_sdd.selection import LocalGitRevisionReader, TaskSelector
+from sddorchestrator.mo_sdd.selection import LocalGitRevisionReader, TaskSelector, read_sdd_file
 
 ROOT = Path(__file__).resolve().parents[1]
 HEAD = "a" * 40
@@ -38,13 +38,18 @@ class StubApprovals:
         self.authorized = authorized
         self.completed = completed
 
-    def assess(self, workstream_id: str, task_id: str) -> TaskAuthorization:
+    def assess(
+        self, repository: Path, snapshot: GitSnapshot, workstream_id: str, task_id: str
+    ) -> TaskAuthorization:
         return TaskAuthorization(
             workstream_id=workstream_id,
             task_id=task_id,
             requirements_approved=True,
             implementation_authorized=self.authorized,
             verified_dependencies=frozenset({"MVP01-T01"}) if self.completed else frozenset(),
+            repository=repository.resolve(),
+            source_commit=snapshot.head,
+            source_branch=snapshot.branch,
         )
 
 
@@ -76,9 +81,20 @@ def make_fixture(root: Path) -> Path:
         "description: Minimal normative task example.\n"
         "---\n"
         "# Example Sub-spec\n"
+        "- **Stage:** `MVP-01`.\n"
+        "- **Workstream:** `mvp-01-task-loop`.\n"
+        "- **Status:** APPROVED.\n"
         "- **Requirements approval:** APPROVED.\n"
+        "- **Implementation authorization:** GRANTED for `MVP01-T02`.\n"
+        "| [MVP01-T01](#mvp01-t01) | `GEN_CODE` | `CODE` | `DEVELOP` "
+        "| [Plan](task_impl_plan_01_fixture.md) | None | DRAFT |\n"
         "| [MVP01-T02](#mvp01-t02) | `GEN_CODE` | `CODE` | `DEVELOP` "
-        f"| [Plan]({PLAN_NAME}) | T01 | APPROVED |\n"
+        f"| [Plan]({PLAN_NAME}) | MVP01-T01 | APPROVED |\n"
+        "### MVP01-T01\n"
+        "**Task:** Prior fixture · **type:** `GEN_CODE` · **area:** `CODE` · "
+        "**rtype:** `DEVELOP` · **Status:** DRAFT.\n"
+        "**Dependencies:** None. · **Advisory plan:** [Plan](task_impl_plan_01_fixture.md).\n"
+        "**Feature IDs:** `SDD.TASK_DISCOVERY`.\n"
         "### MVP01-T02\n"
         "**Task:** Discovery · **type:** `GEN_CODE` · **area:** `CODE` · "
         "**rtype:** `DEVELOP` · **Status:** APPROVED: selected.\n"
@@ -105,12 +121,31 @@ def make_fixture(root: Path) -> Path:
 
 
 class SddSelectionTests(TestCase):
+    def test_checkpoint_schema_references_are_denied_before_resolution(self) -> None:
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            make_fixture(root)
+            schema_path = root / "docs/specs/state.schema.json"
+            for reference in ("$ref", "$dynamicRef", "$recursiveRef"):
+                with self.subTest(reference=reference):
+                    schema_path.write_text(
+                        json.dumps(
+                            {"allOf": [{reference: "https://example.invalid/untrusted-schema"}]}
+                        ),
+                        encoding="utf-8",
+                    )
+                    with self.assertRaises(TaskSelectionError) as rejected:
+                        TaskSelector(
+                            StubApprovals(), StubGitReader(), source_reader=read_sdd_file
+                        ).select(root)
+                    self.assertEqual("STATE_SCHEMA_REFERENCE_DENIED", rejected.exception.code)
+
     def test_selected_task_maps_to_advisory_plan_and_git_head(self) -> None:
         with TemporaryDirectory() as temporary:
             root = Path(temporary)
             make_fixture(root)
             git = StubGitReader()
-            task = TaskSelector(StubApprovals(), git).select(root)
+            task = TaskSelector(StubApprovals(), git, source_reader=read_sdd_file).select(root)
             self.assertEqual(TASK_ID, task.task_id)
             self.assertEqual(WORKSTREAM, task.workstream_id)
             self.assertEqual(HEAD, task.base_commit)
@@ -130,11 +165,15 @@ class SddSelectionTests(TestCase):
             spec = make_fixture(root)
             (spec.parent / PLAN_NAME).unlink()
             with self.assertRaises(TaskSelectionError) as missing:
-                TaskSelector(StubApprovals(), StubGitReader()).select(root)
+                TaskSelector(StubApprovals(), StubGitReader(), source_reader=read_sdd_file).select(
+                    root
+                )
             self.assertEqual("UNSAFE_PATH", missing.exception.code)
             (spec.parent / PLAN_NAME).write_text("invalid metadata\n", encoding="utf-8")
             with self.assertRaises(TaskSelectionError) as invalid:
-                TaskSelector(StubApprovals(), StubGitReader()).select(root)
+                TaskSelector(StubApprovals(), StubGitReader(), source_reader=read_sdd_file).select(
+                    root
+                )
             self.assertEqual("DOCUMENT_INVALID", invalid.exception.code)
 
     def test_plan_classification_mismatch_fails_closed(self) -> None:
@@ -154,7 +193,9 @@ class SddSelectionTests(TestCase):
                 with self.subTest(metadata=changed.split("\n---\n", 1)[0]):
                     plan.write_text(changed, encoding="utf-8")
                     with self.assertRaises(TaskSelectionError) as error:
-                        TaskSelector(StubApprovals(), StubGitReader()).select(root)
+                        TaskSelector(
+                            StubApprovals(), StubGitReader(), source_reader=read_sdd_file
+                        ).select(root)
                     self.assertEqual("PLAN_INVALID", error.exception.code)
 
     def test_plan_missing_execution_metadata_fails_closed(self) -> None:
@@ -167,7 +208,9 @@ class SddSelectionTests(TestCase):
                 encoding="utf-8",
             )
             with self.assertRaises(TaskSelectionError) as error:
-                TaskSelector(StubApprovals(), StubGitReader()).select(root)
+                TaskSelector(StubApprovals(), StubGitReader(), source_reader=read_sdd_file).select(
+                    root
+                )
             self.assertEqual("DOCUMENT_INVALID", error.exception.code)
 
     def test_cross_scope_and_traversal_are_rejected(self) -> None:
@@ -179,7 +222,9 @@ class SddSelectionTests(TestCase):
             state["workstreams"][0]["specPath"] = "docs/specs/active/../../archive/subspec.md"
             state_file.write_text(json.dumps(state), encoding="utf-8")
             with self.assertRaises(TaskSelectionError) as invalid:
-                TaskSelector(StubApprovals(), StubGitReader()).select(root)
+                TaskSelector(StubApprovals(), StubGitReader(), source_reader=read_sdd_file).select(
+                    root
+                )
             self.assertEqual("STATE_INVALID", invalid.exception.code)
 
     def test_symlinked_plan_is_rejected(self) -> None:
@@ -190,7 +235,9 @@ class SddSelectionTests(TestCase):
             plan.unlink()
             plan.symlink_to(root / "docs/specs/STATE.json")
             with self.assertRaises(TaskSelectionError) as invalid:
-                TaskSelector(StubApprovals(), StubGitReader()).select(root)
+                TaskSelector(StubApprovals(), StubGitReader(), source_reader=read_sdd_file).select(
+                    root
+                )
             self.assertEqual("UNSAFE_PATH", invalid.exception.code)
 
     def test_design_phase_and_unapproved_task_cannot_execute(self) -> None:
@@ -200,11 +247,13 @@ class SddSelectionTests(TestCase):
             spec.write_text(
                 spec.read_text(encoding="utf-8")
                 .replace("**Status:** APPROVED: selected.", "**Status:** DRAFT: not authorized.")
-                .replace("| T01 | APPROVED |", "| T01 | DRAFT |"),
+                .replace("| MVP01-T01 | APPROVED |", "| MVP01-T01 | DRAFT |"),
                 encoding="utf-8",
             )
             with self.assertRaises(TaskSelectionError) as invalid:
-                TaskSelector(StubApprovals(), StubGitReader()).select(root)
+                TaskSelector(StubApprovals(), StubGitReader(), source_reader=read_sdd_file).select(
+                    root
+                )
             self.assertEqual("TASK_UNAPPROVED", invalid.exception.code)
             make_fixture(root)
             state_file = root / "docs/specs/STATE.json"
@@ -212,7 +261,9 @@ class SddSelectionTests(TestCase):
             state["workstreams"][0]["phase"] = "DESIGN"
             state_file.write_text(json.dumps(state), encoding="utf-8")
             with self.assertRaises(TaskSelectionError) as invalid:
-                TaskSelector(StubApprovals(), StubGitReader()).select(root)
+                TaskSelector(StubApprovals(), StubGitReader(), source_reader=read_sdd_file).select(
+                    root
+                )
             self.assertEqual("TASK_NOT_READY", invalid.exception.code)
 
     def test_dependencies_must_have_verified_checkpoint(self) -> None:
@@ -220,7 +271,9 @@ class SddSelectionTests(TestCase):
             root = Path(temporary)
             make_fixture(root)
             with self.assertRaises(TaskSelectionError) as invalid:
-                TaskSelector(StubApprovals(completed=False), StubGitReader()).select(root)
+                TaskSelector(
+                    StubApprovals(completed=False), StubGitReader(), source_reader=read_sdd_file
+                ).select(root)
             self.assertEqual("DEPENDENCY_INCOMPLETE", invalid.exception.code)
 
     def test_explicit_authorization_is_required(self) -> None:
@@ -228,7 +281,9 @@ class SddSelectionTests(TestCase):
             root = Path(temporary)
             make_fixture(root)
             with self.assertRaises(TaskSelectionError) as invalid:
-                TaskSelector(StubApprovals(authorized=False), StubGitReader()).select(root)
+                TaskSelector(
+                    StubApprovals(authorized=False), StubGitReader(), source_reader=read_sdd_file
+                ).select(root)
             self.assertEqual("TASK_UNAUTHORIZED", invalid.exception.code)
 
     def test_duplicate_task_heading_is_ambiguous(self) -> None:
@@ -239,7 +294,9 @@ class SddSelectionTests(TestCase):
                 spec.read_text(encoding="utf-8") + "\n### MVP01-T02\n", encoding="utf-8"
             )
             with self.assertRaises(TaskSelectionError) as invalid:
-                TaskSelector(StubApprovals(), StubGitReader()).select(root)
+                TaskSelector(StubApprovals(), StubGitReader(), source_reader=read_sdd_file).select(
+                    root
+                )
             self.assertEqual("TASK_AMBIGUOUS", invalid.exception.code)
 
     def test_dirty_or_changed_git_revision_is_rejected(self) -> None:
@@ -247,10 +304,14 @@ class SddSelectionTests(TestCase):
             root = Path(temporary)
             make_fixture(root)
             with self.assertRaises(TaskSelectionError) as dirty:
-                TaskSelector(StubApprovals(), StubGitReader(dirty=True)).select(root)
+                TaskSelector(
+                    StubApprovals(), StubGitReader(dirty=True), source_reader=read_sdd_file
+                ).select(root)
             self.assertEqual("GIT_DIRTY", dirty.exception.code)
             with self.assertRaises(TaskSelectionError) as drift:
-                TaskSelector(StubApprovals(), StubGitReader(drift=True)).select(root)
+                TaskSelector(
+                    StubApprovals(), StubGitReader(drift=True), source_reader=read_sdd_file
+                ).select(root)
             self.assertEqual("GIT_DRIFT", drift.exception.code)
 
     def test_local_git_reader_accepts_aliased_parent_directory(self) -> None:

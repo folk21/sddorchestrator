@@ -294,6 +294,7 @@ class BatchCliTests(TestCase):
                     True,
                     True,
                     True,
+                    root.resolve(),
                 ),
                 scopes=(),
                 profile_policy=BatchCodexProfilePolicy(1, "fixture", DIGEST, ()),

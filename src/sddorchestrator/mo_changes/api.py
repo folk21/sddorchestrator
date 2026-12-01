@@ -5,8 +5,9 @@ from enum import Enum
 from pathlib import Path
 from typing import Protocol
 
-from sddorchestrator.mo_context.api import ContextBundle
+from sddorchestrator.mo_context.api import ContextBundle, ContextError, context_layout
 from sddorchestrator.mo_models.api import ModelReply
+from sddorchestrator.mo_project.api import TARGET_LAYOUT_PATH, TargetLayout
 
 
 class ChangeValidationError(ValueError):
@@ -63,6 +64,29 @@ class GitIndexReaderProtocol(Protocol):
     """Supply Git stage-zero modes without modifying the index or working tree."""
 
     def file_mode(self, repository: Path, path: str) -> str | None: ...
+
+    def verify_source(
+        self, repository: Path, commit: str, path: str, content: bytes | None
+    ) -> None:
+        """Verify existing committed bytes, or committed absence for an addition."""
+        ...
+
+
+def verify_context_layout(context: ContextBundle, index: GitIndexReaderProtocol) -> TargetLayout:
+    """Independently bind layout evidence (or its absence) to the source commit."""
+    try:
+        layout, raw = context_layout(context)
+    except ContextError as exc:
+        raise ChangeValidationError(exc.code) from exc
+    try:
+        index.verify_source(
+            context.repository.resolve(), context.base_commit, TARGET_LAYOUT_PATH, raw
+        )
+    except ChangeValidationError as exc:
+        if exc.code in {"ADD_TARGET_EXISTS", "SOURCE_NOT_TRACKED", "SOURCE_DRIFT"}:
+            raise ChangeValidationError("TARGET_LAYOUT_MISMATCH") from exc
+        raise
+    return layout
 
 
 class ChangeSetValidatorProtocol(Protocol):

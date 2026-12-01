@@ -10,7 +10,9 @@ description: Verified, non-mutating-source ZIP packaging of bounded ChangeSet re
 `HandoffProducerProtocol` accepts a previously validated `ChangeSet`, pinned
 context, external destination and full operator-supplied commit message. It
 independently rechecks task/write scope, clean HEAD and branch, tracked file
-modes, original/final hashes, size budgets, path collisions, registry identity
+modes, committed blob or absence, original/final hashes, size budgets, shared
+write policy (including independently verified committed target layout or its
+absence) and parent path collisions, registry identity
 and destination safety. It does not modify source or invoke models, `apatch`,
 checks, Git mutations or publication.
 
@@ -36,8 +38,20 @@ registry packaging.
 
 ## Result guarantee
 
+Single-task, pilot and batch proposal consumers use `review_candidate` as the
+same candidate transaction. It invokes the trusted validator/normalizer once,
+checks the returned ChangeSet base, global write policy and explicit scope,
+then publishes and verifies the returned destination, branch, source revision,
+exact file/deletion partition, digest format and size. An optional trusted
+in-process identity guard is checked after validation and again after publication;
+it cannot be supplied by model output. A refusal before publication prevents the
+producer call. A contradictory artifact observation or a failed post-publication
+identity check is `HandoffObservationError` and must stop further operations as
+`UNKNOWN`, even if a ZIP exists. This is not a substitute for the producer's
+independent source and ZIP checks.
+
 The producer independently verifies member names/types, CRC, bytes, metadata
-and source identity before exclusively publishing to a new destination.
+and committed source identity before exclusively publishing to a new destination.
 Failures leave no final ZIP from that invocation. `HandoffResult` establishes
 only local artifact integrity, not installed-tool compatibility, applied
 changes, checks, Git publication or SDD acceptance.

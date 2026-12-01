@@ -9,6 +9,7 @@ from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
+from unittest.mock import Mock
 
 from sddorchestrator.mo_apatch.api import (
     ApatchStatus,
@@ -17,14 +18,22 @@ from sddorchestrator.mo_apatch.api import (
     StepResult,
 )
 from sddorchestrator.mo_changes.api import ChangeAction, ChangeSet, FileChange
-from sddorchestrator.mo_context.api import ContextBundle, ContextRequest
+from sddorchestrator.mo_context.api import (
+    ContextBundle,
+    ContextFile,
+    ContextRequest,
+    bundle_manifest_sha256,
+)
 from sddorchestrator.mo_handoff.api import HandoffRequest, HandoffResult
 from sddorchestrator.mo_models.api import (
     ModelReply,
     ModelRequest,
     ModelResult,
+    PilotNativeProtectionEvidence,
+    PilotNativeTransportResult,
     PilotSecurityRequest,
     PilotSecurityResult,
+    PilotTransportRequest,
     ReplyKind,
     RunStatus,
 )
@@ -32,6 +41,7 @@ from sddorchestrator.mo_models.pilot_security import PilotSecurityPreflight
 from sddorchestrator.mo_orchestration.api import (
     LoopError,
     LoopStatus,
+    PilotNativeReviewRequest,
     TaskContextScope,
     TaskRunReport,
     TaskRunRequest,
@@ -87,7 +97,7 @@ class FakeContext:
     def build(self, repository: Path, request: ContextRequest) -> ContextBundle:
         self.rounds.append(request.extra_round)
         self.extras.append(request.extra_read_paths)
-        return ContextBundle(
+        bundle = ContextBundle(
             repository=repository,
             task_id=request.task.task_id,
             base_commit=request.task.base_commit,
@@ -96,11 +106,28 @@ class FakeContext:
             task_type=request.task.task_type,
             run_type=request.task.run_type,
             feature_ids=request.task.feature_ids,
-            files=(),
+            files=(
+                ContextFile(
+                    "src/sample/mo_doc/contract.md",
+                    "owning-area",
+                    hashlib.sha256(b"base").hexdigest(),
+                    "base",
+                ),
+            )
+            + tuple(
+                ContextFile(
+                    path,
+                    "approved-extra-public-contract",
+                    hashlib.sha256(b"fixture").hexdigest(),
+                    "fixture",
+                )
+                for path in request.extra_read_paths
+            ),
             manifest_sha256="b" * 64,
             byte_count=0,
             change_paths=request.change_paths,
         )
+        return replace(bundle, manifest_sha256=bundle_manifest_sha256(bundle))
 
 
 class FakeExport:
@@ -205,7 +232,11 @@ class TaskLoopTests(TestCase):
         self.service = TaskContextService(
             FakeSelection(self.repository), self.contexts, self.exporter
         )
-        self.scope = TaskContextScope(owning_modules=("src/sample/mo_doc",), change_paths=(PATH,))
+        self.scope = TaskContextScope(
+            owning_modules=("src/sample/mo_doc",),
+            change_paths=(PATH,),
+            approved_read_paths=("src/sample/mo_doc/",),
+        )
 
     def request(
         self,
@@ -232,6 +263,29 @@ class TaskLoopTests(TestCase):
             self.service, model, FakeChangeValidator(), FakeHandoff(), self.store, apatch
         )
 
+    def test_missing_or_wrong_disclosure_scope_prevents_dispatch(self) -> None:
+        model = FakeModel([ModelReply(ReplyKind.PATCH, "candidate", BASE)])
+        scope = replace(self.scope, approved_read_paths=("src/sample/mo_other/",))
+        result = self.loop(model).run(self.request(scope=scope))
+        self.assertEqual(LoopStatus.BLOCKED, result.status)
+        self.assertEqual("CONTEXT_DISCLOSURE_DENIED", result.error_code)
+        self.assertEqual(0, model.calls)
+        self.assertFalse(self.store.list_changes(run_id(result)))
+
+    def test_tampered_context_bytes_prevent_dispatch(self) -> None:
+        class TamperedContext(FakeContext):
+            def build(self, repository: Path, request: ContextRequest) -> ContextBundle:
+                bundle = super().build(repository, request)
+                return replace(bundle, files=(replace(bundle.files[0], content="tampered"),))
+
+        self.service = TaskContextService(
+            FakeSelection(self.repository), TamperedContext(), self.exporter
+        )
+        model = FakeModel([ModelReply(ReplyKind.PATCH, "candidate", BASE)])
+        result = self.loop(model).run(self.request())
+        self.assertEqual("CONTEXT_MANIFEST_INVALID", result.error_code)
+        self.assertEqual(0, model.calls)
+
     def test_one_task_successful_local_path(self) -> None:
         model = FakeModel([ModelReply(ReplyKind.PATCH, "candidate", BASE)])
         result = self.loop(model).run(self.request())
@@ -247,10 +301,66 @@ class TaskLoopTests(TestCase):
         self.assertEqual(1, len(self.store.list_changes(run_id(result))))
         self.assertEqual(1, model.calls)
 
+    def test_unverified_handoff_stops_before_apatch(self) -> None:
+        class WrongObservation(FakeHandoff):
+            def produce(self, request: HandoffRequest) -> HandoffResult:
+                return replace(super().produce(request), base_commit="b" * 40)
+
+        apatch = UncertainApatch()
+        model = FakeModel([ModelReply(ReplyKind.PATCH, "candidate", BASE)])
+        report = TaskLoop(
+            self.service, model, FakeChangeValidator(), WrongObservation(), self.store, apatch
+        ).run(self.request(authorize_local_apatch=True, previous_patch="predecessor.zip"))
+        self.assertEqual(LoopStatus.UNKNOWN, report.status)
+        self.assertEqual("HANDOFF_IDENTITY_UNVERIFIED", report.error_code)
+        self.assertEqual([], apatch.actions)
+        self.assertEqual([], list(self.store.list_changes(run_id(report))))
+
+    def test_task_drift_during_validation_prevents_publication(self) -> None:
+        selection = FakeSelection(self.repository)
+        self.service = TaskContextService(selection, self.contexts, self.exporter)
+
+        class DriftingValidator(FakeChangeValidator):
+            def validate(self, context: ContextBundle, reply: ModelReply) -> ChangeSet:
+                changes = super().validate(context, reply)
+                selection.task = replace(selection.task, branch="feature/changed")
+                return changes
+
+        model = FakeModel([ModelReply(ReplyKind.PATCH, "candidate", BASE)])
+        handoff = Mock(spec=FakeHandoff)
+        report = TaskLoop(self.service, model, DriftingValidator(), handoff, self.store).run(
+            self.request()
+        )
+        self.assertEqual(LoopStatus.BLOCKED, report.status)
+        self.assertEqual("TASK_IDENTITY_CHANGED", report.error_code)
+        handoff.produce.assert_not_called()
+        self.assertFalse(self.store.list_changes(run_id(report)))
+
+    def test_task_drift_during_publication_is_unknown_before_apatch(self) -> None:
+        selection = FakeSelection(self.repository)
+        self.service = TaskContextService(selection, self.contexts, self.exporter)
+
+        class DriftingHandoff(FakeHandoff):
+            def produce(self, request: HandoffRequest) -> HandoffResult:
+                result = super().produce(request)
+                selection.task = replace(selection.task, branch="feature/changed")
+                return result
+
+        model = FakeModel([ModelReply(ReplyKind.PATCH, "candidate", BASE)])
+        apatch = UncertainApatch()
+        report = TaskLoop(
+            self.service, model, FakeChangeValidator(), DriftingHandoff(), self.store, apatch
+        ).run(self.request(authorize_local_apatch=True, previous_patch="predecessor.zip"))
+        self.assertEqual(LoopStatus.UNKNOWN, report.status)
+        self.assertEqual("TASK_IDENTITY_CHANGED", report.error_code)
+        self.assertEqual([], apatch.actions)
+        self.assertFalse(self.store.list_changes(run_id(report)))
+
     def test_needs_context_requests_are_limited(self) -> None:
         allowed = "src/sample/mo_dep/api.py"
         scope = TaskContextScope(
             owning_modules=("src/sample/mo_doc",),
+            approved_read_paths=("src/sample/mo_doc/",),
             change_paths=(PATH,),
             allowed_extra_paths=(allowed,),
         )
@@ -269,6 +379,7 @@ class TaskLoopTests(TestCase):
         allowed = "src/sample/mo_dep/api.py"
         scope = TaskContextScope(
             owning_modules=("src/sample/mo_doc",),
+            approved_read_paths=("src/sample/mo_doc/",),
             change_paths=(PATH,),
             allowed_extra_paths=(allowed,),
         )
@@ -293,6 +404,7 @@ class TaskLoopTests(TestCase):
         allowed = "src/sample/mo_dep/api.py"
         scope = TaskContextScope(
             owning_modules=("src/sample/mo_doc",),
+            approved_read_paths=("src/sample/mo_doc/",),
             change_paths=(PATH,),
             allowed_extra_paths=(allowed,),
         )
@@ -309,6 +421,90 @@ class TaskLoopTests(TestCase):
         self.assertEqual([0, 1], self.contexts.rounds)
         self.assertEqual(1, model.calls)
         self.assertFalse(self.store.list_changes(run_id(report)))
+
+    def test_context_extension_cannot_replace_or_drop_previous_fragments(self) -> None:
+        class ReplacingContext(FakeContext):
+            def build(self, repository: Path, request: ContextRequest) -> ContextBundle:
+                bundle = super().build(repository, request)
+                if request.extra_round:
+                    return replace(bundle, files=bundle.files[1:])
+                return bundle
+
+        allowed = "src/sample/mo_dep/api.py"
+        scope = replace(self.scope, allowed_extra_paths=(allowed,))
+        self.service = TaskContextService(
+            FakeSelection(self.repository), ReplacingContext(), self.exporter
+        )
+        model = FakeModel(
+            [ModelReply(ReplyKind.NEEDS_CONTEXT, json.dumps({"paths": [allowed]}), BASE)]
+        )
+        report = self.loop(model).run(self.request(scope=scope))
+        self.assertEqual(LoopStatus.BLOCKED, report.status)
+        self.assertEqual("CONTEXT_IDENTITY_INVALID", report.error_code)
+        self.assertEqual(1, model.calls)
+        self.assertFalse(self.store.list_changes(run_id(report)))
+
+    def test_duplicate_context_request_keys_are_rejected(self) -> None:
+        allowed = "src/sample/mo_dep/api.py"
+        scope = replace(self.scope, allowed_extra_paths=(allowed,))
+        payload = json.dumps({"paths": [allowed]})
+        payload = payload[:-1] + ', "paths": ["' + allowed + '"]}'
+        model = FakeModel([ModelReply(ReplyKind.NEEDS_CONTEXT, payload, BASE)])
+        report = self.loop(model).run(self.request(scope=scope))
+        self.assertEqual("CONTEXT_REQUEST_INVALID", report.error_code)
+        self.assertEqual(LoopStatus.BLOCKED, report.status)
+        self.assertEqual([0], self.contexts.rounds)
+
+    def test_task_identity_is_rechecked_after_model_dispatch(self) -> None:
+        selection = FakeSelection(self.repository)
+        self.service = TaskContextService(selection, self.contexts, self.exporter)
+
+        class DriftingModel(FakeModel):
+            def execute(self, request: ModelRequest) -> ModelResult:
+                result = super().execute(request)
+                selection.task = replace(selection.task, branch="feature/changed")
+                return result
+
+        model = DriftingModel([ModelReply(ReplyKind.PATCH, "candidate", BASE)])
+        report = self.loop(model).run(self.request())
+        self.assertEqual(LoopStatus.UNKNOWN, report.status)
+        self.assertEqual("MODEL_ATTEMPT_UNVERIFIED", report.error_code)
+        self.assertEqual(1, model.calls)
+        self.assertFalse(self.store.list_changes(run_id(report)))
+
+    def test_completed_reply_must_match_model_and_output_bound(self) -> None:
+        class WrongModel(FakeModel):
+            def execute(self, request: ModelRequest) -> ModelResult:
+                return replace(super().execute(request), model="other-model")
+
+        for model, code in (
+            (
+                WrongModel([ModelReply(ReplyKind.PATCH, "candidate", BASE)]),
+                "MODEL_REPLY_UNVERIFIED",
+            ),
+            (FakeModel([ModelReply(ReplyKind.PATCH, "x" * 65537, BASE)]), "MODEL_OUTPUT_EXCEEDED"),
+        ):
+            with self.subTest(code=code):
+                report = self.loop(model).run(self.request())
+                self.assertEqual(LoopStatus.FAILED, report.status)
+                self.assertEqual(code, report.error_code)
+                self.assertFalse(self.store.list_changes(run_id(report)))
+
+    def test_context_cannot_rebind_repository(self) -> None:
+        other = self.private / "other"
+        other.mkdir()
+
+        class OtherRepository(FakeContext):
+            def build(self, repository: Path, request: ContextRequest) -> ContextBundle:
+                return replace(super().build(repository, request), repository=other)
+
+        self.service = TaskContextService(
+            FakeSelection(self.repository), OtherRepository(), self.exporter
+        )
+        model = FakeModel([ModelReply(ReplyKind.PATCH, "candidate", BASE)])
+        with self.assertRaisesRegex(LoopError, "CONTEXT_IDENTITY_INVALID"):
+            self.loop(model).run(self.request())
+        self.assertEqual(0, model.calls)
 
     def test_initial_context_cannot_expand_write_scope(self) -> None:
         class BroadenedScopeContext(FakeContext):
@@ -377,6 +573,33 @@ class TaskLoopTests(TestCase):
         if run is not None:
             self.assertEqual("UNKNOWN", run.status)
 
+    def test_contradictory_confirmed_stage_is_unknown_and_stops_continuation(self) -> None:
+        class WrongStage(UncertainApatch):
+            def apply_followup(self, request: LocalWorkflowRequest) -> StepResult:
+                self.actions.append("APL")
+                branch = request.handoff.feature_branch
+                status = ApatchStatus(
+                    request.handoff.destination.name,
+                    branch,
+                    branch,
+                    branch,
+                    "patch_applied",
+                    True,
+                    False,
+                    "d" * 64,
+                )
+                return StepResult("FMT", StepOutcome.CONFIRMED, 0, None, status)
+
+        apatch = WrongStage()
+        report = self.loop(FakeModel([ModelReply(ReplyKind.PATCH, "candidate", BASE)]), apatch).run(
+            self.request(authorize_local_apatch=True, previous_patch="predecessor.zip")
+        )
+        self.assertEqual(LoopStatus.UNKNOWN, report.status)
+        self.assertEqual(["APL"], apatch.actions)
+        record = self.store.get_operation(run_id(report), 1, 1)
+        assert record is not None
+        self.assertEqual(OperationOutcome.UNKNOWN, record.outcome)
+
     def test_manual_context_export_does_not_invoke_model(self) -> None:
         destination = self.private / "context.txt"
         path = self.service.export(self.repository, self.scope, destination)
@@ -391,10 +614,72 @@ class TaskLoopTests(TestCase):
                 self.loop(FakeModel([], blocked=True)).run(request)
         self.assertEqual("PROJECT_BUSY", failure.exception.code)
 
+    def test_project_lock_rejects_a_different_lock_filename(self) -> None:
+        request = self.request()
+        with exclusive_run_lock(self.repository, request.runtime_lock):
+            with self.assertRaises(LoopError) as failure:
+                with exclusive_run_lock(self.repository, self.private / "another.lock"):
+                    self.fail("A second lock must not enter the same checkout")
+            self.assertEqual("PROJECT_BUSY", failure.exception.code)
+        with exclusive_run_lock(self.repository, self.private / "another.lock"):
+            pass
+
+    def test_approval_cannot_rebind_repository_commit_or_branch(self) -> None:
+        location = self.private / "approval-v2.json"
+        data: dict[str, object] = {
+            "schema_version": 2,
+            "repository": str(self.repository.resolve()),
+            "base_branch": "feature/example",
+            "workstream_id": "external-workstream",
+            "task_id": "ACME-Q01",
+            "base_commit": BASE,
+            "requirements_approved": True,
+            "implementation_authorized": True,
+            "verified_dependencies": [],
+        }
+        location.write_text(json.dumps(data), encoding="utf-8")
+        os.chmod(location, 0o600)
+
+        class MutableGit:
+            snapshot = GitSnapshot(BASE, "feature/example", True)
+
+            def inspect(self, repository: Path) -> GitSnapshot:
+                return self.snapshot
+
+        git = MutableGit()
+        approved = git.snapshot
+        decision = OperatorApprovalFile(self.repository, location, git)
+        self.assertIsNotNone(
+            decision.assess(self.repository, approved, "external-workstream", "ACME-Q01")
+        )
+        for snapshot in (
+            GitSnapshot("b" * 40, approved.branch, True),
+            GitSnapshot(BASE, "feature/other", True),
+            GitSnapshot(BASE, approved.branch, False),
+        ):
+            with self.subTest(snapshot=snapshot):
+                git.snapshot = snapshot
+                with self.assertRaises(TaskSelectionError) as stale:
+                    decision.assess(self.repository, approved, "external-workstream", "ACME-Q01")
+                self.assertEqual("AUTHORIZATION_STALE", stale.exception.code)
+        git.snapshot = approved
+        with self.assertRaises(TaskSelectionError) as wrong_repo:
+            decision.assess(self.private, approved, "external-workstream", "ACME-Q01")
+        self.assertEqual("AUTHORIZATION_STALE", wrong_repo.exception.code)
+        self.assertIsNone(
+            decision.assess(self.repository, approved, "external-workstream", "ACME-Q02")
+        )
+        data["schema_version"] = 1
+        location.write_text(json.dumps(data), encoding="utf-8")
+        with self.assertRaises(TaskSelectionError):
+            OperatorApprovalFile(self.repository, location, git)
+
     def test_approval_file_is_git_pinned_and_private(self) -> None:
         location = self.private / "approval.json"
         data: dict[str, object] = {
-            "schema_version": 1,
+            "schema_version": 2,
+            "repository": str(self.repository.resolve()),
+            "base_branch": "feature/example",
             "workstream_id": "mvp-01-task-loop",
             "task_id": "MVP01-T09",
             "base_commit": BASE,
@@ -405,7 +690,9 @@ class TaskLoopTests(TestCase):
         location.write_text(json.dumps(data), encoding="utf-8")
         os.chmod(location, 0o600)
         decision = OperatorApprovalFile(self.repository, location, StableGit())
-        authorization = decision.assess("mvp-01-task-loop", "MVP01-T09")
+        authorization = decision.assess(
+            self.repository, StableGit().inspect(self.repository), "mvp-01-task-loop", "MVP01-T09"
+        )
         self.assertIsNotNone(authorization)
         if authorization is not None:
             self.assertEqual("MVP01-T09", authorization.task_id)
@@ -481,12 +768,16 @@ class PilotProposalReviewTests(TestCase):
             FakeContext().build(self.repository, ContextRequest(task)),
             change_paths=(PATH,),
         )
+        bundle = replace(bundle, manifest_sha256=bundle_manifest_sha256(bundle))
         authorization = TaskAuthorization(
             task.workstream_id,
             task.task_id,
             True,
             True,
             frozenset(task.dependencies),
+            bundle.repository.resolve(),
+            task.base_commit,
+            task.branch,
         )
         security = PilotSecurityRequest(
             ExecutorSelectionRequest(
@@ -525,6 +816,46 @@ class PilotProposalReviewTests(TestCase):
         self.git = FixturePilotGit()
         self.changes = CountingPilotChanges()
         self.handoffs = CountingPilotHandoff()
+        self.native_tasks = FakeSelection(self.repository)
+        self.native_tasks.task = task
+        self.native_transport = Mock()
+        self.native_transport.execute.return_value = PilotNativeTransportResult(
+            replace(capture, event_count=4), candidate
+        )
+        native_security = replace(
+            security,
+            selection=replace(security.selection, mode=ExecutionMode.NATIVE_PROPOSAL_AGENT),
+            native_evidence=PilotNativeProtectionEvidence(
+                issuer="fixture",
+                policy_id="fixture",
+                policy_sha256="d" * 64,
+                workspace_sha256=security.workspace_sha256,
+                context_manifest_sha256=bundle.manifest_sha256,
+                base_commit=BASE,
+                installation_fingerprint="e" * 64,
+                evidence_sha256="f" * 64,
+                observed_at_utc="2026-11-30T00:00:00+00:00",
+                expires_at_utc="2026-11-30T00:00:30+00:00",
+            ),
+        )
+        self.native_request = PilotNativeReviewRequest(
+            PilotTransportRequest(native_security),
+            self.repository,
+            bundle.manifest_sha256,
+            (PATH,),
+            self.destination,
+            self.request.commit_message,
+        )
+
+    def _native_reviewer(self, *, allow_fixture: bool = False) -> PilotProposalReviewer:
+        return PilotProposalReviewer(
+            self.git,
+            self.changes,
+            self.handoffs,
+            preflight=FixturePilotPreflight() if allow_fixture else None,
+            native_tasks=self.native_tasks,
+            native_transport=self.native_transport,
+        )
 
     def _reviewer(self, *, allow_fixture: bool = False) -> PilotProposalReviewer:
         return PilotProposalReviewer(
@@ -614,6 +945,23 @@ class PilotProposalReviewTests(TestCase):
         self.assertEqual(LoopStatus.UNKNOWN, observed.status)
         self.assertEqual("PILOT_REVIEW_HANDOFF_UNVERIFIED", observed.error_code)
 
+    def test_source_drift_during_publication_is_unknown(self) -> None:
+        git = self.git
+
+        class DriftingHandoff(FakeHandoff):
+            def produce(self, request: HandoffRequest) -> HandoffResult:
+                result = super().produce(request)
+                git.clean = False
+                return result
+
+        reviewer = PilotProposalReviewer(
+            git, self.changes, DriftingHandoff(), preflight=FixturePilotPreflight()
+        )
+        observed = reviewer.review(self.request)
+        self.assertEqual(LoopStatus.UNKNOWN, observed.status)
+        self.assertEqual("PILOT_REVIEW_SOURCE_DRIFT", observed.error_code)
+        self.assertIsNone(observed.handoff)
+
     def test_task_and_manifest_rebinding_blocks_before_review(self) -> None:
         changed_context = replace(
             self.request.security.selection.model_request.context,
@@ -660,4 +1008,138 @@ class PilotProposalReviewTests(TestCase):
         observed = self._reviewer(allow_fixture=True).review(changed)
         self.assertEqual("PILOT_REVIEW_DESTINATION_UNSAFE", observed.error_code)
         self.assertEqual(0, self.changes.calls)
+        self.assertEqual(0, self.handoffs.calls)
+
+    def test_completed_candidate_with_excess_output_is_not_reviewed(self) -> None:
+        candidate = replace(
+            self.request.candidate, reply=ModelReply(ReplyKind.PATCH, "x" * 65537, BASE)
+        )
+        observed = self._reviewer(allow_fixture=True).review(
+            replace(self.request, candidate=candidate)
+        )
+        self.assertEqual(LoopStatus.FAILED, observed.status)
+        self.assertEqual("PILOT_REVIEW_CANDIDATE_UNVERIFIED", observed.error_code)
+        self.assertEqual(0, self.changes.calls)
+        self.assertEqual(0, self.handoffs.calls)
+
+    def test_native_approved_manifest_must_match_actual_fragments(self) -> None:
+        request = self.native_request
+        selection = request.security.selection
+        bundle = selection.model_request.context
+        content = "replacement"
+        altered = replace(
+            bundle,
+            files=(
+                replace(
+                    bundle.files[0],
+                    content=content,
+                    sha256=hashlib.sha256(content.encode()).hexdigest(),
+                ),
+            ),
+        )
+        security = replace(
+            request.security,
+            selection=replace(
+                selection,
+                model_request=replace(selection.model_request, context=altered),
+            ),
+        )
+        observed = self._native_reviewer(allow_fixture=True).review_native_fixture(
+            replace(request, transport=replace(request.transport, security=security))
+        )
+        self.assertEqual("PILOT_REVIEW_TASK_MISMATCH", observed.error_code)
+        self.assertEqual(0, self.changes.calls)
+
+    def test_native_default_preflight_prevents_dispatch(self) -> None:
+        observed = self._native_reviewer().review_native_fixture(self.native_request)
+        self.assertEqual(LoopStatus.BLOCKED, observed.status)
+        self.assertEqual("PILOT_POLICY_NOT_APPROVED", observed.error_code)
+        self.native_transport.execute.assert_not_called()
+        self.assertEqual(0, self.changes.calls)
+        self.assertEqual(0, self.handoffs.calls)
+
+    def test_native_fixture_review_uses_exact_pinned_request_once(self) -> None:
+        observed = self._native_reviewer(allow_fixture=True).review_native_fixture(
+            self.native_request
+        )
+        self.assertEqual(LoopStatus.REVIEW_REQUIRED, observed.status, observed.error_code)
+        self.native_transport.execute.assert_called_once_with(self.native_request.transport)
+        self.assertEqual((PATH,), observed.changed_paths)
+        self.assertEqual(1, self.changes.calls)
+        self.assertEqual(1, self.handoffs.calls)
+        self.assertEqual([], list(self.repository.iterdir()))
+
+    def test_native_rejects_detached_candidate_and_scope_rebinding(self) -> None:
+        reviewer = self._native_reviewer(allow_fixture=True)
+        detached = replace(self.request, security=self.native_request.security)
+        self.assertEqual(LoopStatus.BLOCKED, reviewer.review(detached).status)
+        for changed in (
+            replace(self.native_request, expected_manifest_sha256="0" * 64),
+            replace(self.native_request, approved_change_paths=("other.py",)),
+            replace(self.native_request, destination=self.repository / "inside.zip"),
+        ):
+            with self.subTest(changed=changed.destination):
+                self.assertEqual(LoopStatus.BLOCKED, reviewer.review_native_fixture(changed).status)
+        self.native_transport.execute.assert_not_called()
+        self.assertEqual(0, self.changes.calls)
+        self.assertEqual(0, self.handoffs.calls)
+
+    def test_native_requires_independent_task_and_matching_workspace(self) -> None:
+        reviewer = self._native_reviewer(allow_fixture=True)
+        original = self.native_tasks.task
+        self.native_tasks.task = replace(original, plan_text="Different plan")
+        observed = reviewer.review_native_fixture(self.native_request)
+        self.assertEqual("PILOT_REVIEW_TASK_MISMATCH", observed.error_code)
+        self.native_tasks.task = original
+        security = replace(self.native_request.security, workspace_sha256="0" * 64)
+        changed = replace(
+            self.native_request, transport=replace(self.native_request.transport, security=security)
+        )
+        observed = reviewer.review_native_fixture(changed)
+        self.assertEqual("PILOT_NATIVE_REVIEW_EVIDENCE_MISMATCH", observed.error_code)
+        self.native_transport.execute.assert_not_called()
+        self.assertEqual(0, self.handoffs.calls)
+
+    def test_native_post_transport_source_drift_prevents_review(self) -> None:
+        def drift(request: PilotTransportRequest) -> PilotNativeTransportResult:
+            self.git.clean = False
+            return PilotNativeTransportResult(
+                replace(self.request.transport, event_count=4), self.request.candidate
+            )
+
+        self.native_transport.execute.side_effect = drift
+        observed = self._native_reviewer(allow_fixture=True).review_native_fixture(
+            self.native_request
+        )
+        self.assertEqual(LoopStatus.UNKNOWN, observed.status)
+        self.assertEqual("PILOT_REVIEW_SOURCE_DRIFT", observed.error_code)
+        self.assertEqual(0, self.changes.calls)
+        self.assertEqual(0, self.handoffs.calls)
+
+    def test_native_transport_failure_or_missing_candidate_prevents_handoff(self) -> None:
+        from sddorchestrator.mo_models.api import PilotCaptureStatus
+
+        reviewer = self._native_reviewer(allow_fixture=True)
+        for capture_status, expected in (
+            (PilotCaptureStatus.UNKNOWN, LoopStatus.UNKNOWN),
+            (PilotCaptureStatus.BLOCKED, LoopStatus.BLOCKED),
+            (PilotCaptureStatus.TIMED_OUT, LoopStatus.FAILED),
+            (PilotCaptureStatus.CANCELLED, LoopStatus.FAILED),
+            (PilotCaptureStatus.COMPLETED, LoopStatus.FAILED),
+        ):
+            with self.subTest(status=capture_status):
+                self.native_transport.execute.return_value = PilotNativeTransportResult(
+                    replace(self.request.transport, status=capture_status, event_count=4)
+                )
+                observed = reviewer.review_native_fixture(self.native_request)
+                self.assertEqual(expected, observed.status)
+        self.assertEqual(0, self.changes.calls)
+        self.assertEqual(0, self.handoffs.calls)
+
+    def test_native_validated_scope_cannot_expand(self) -> None:
+        self.changes.path = "docs/specs/STATE.json"
+        observed = self._native_reviewer(allow_fixture=True).review_native_fixture(
+            self.native_request
+        )
+        self.assertEqual("PILOT_REVIEW_CHANGES_OUT_OF_SCOPE", observed.error_code)
         self.assertEqual(0, self.handoffs.calls)

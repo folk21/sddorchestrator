@@ -192,3 +192,24 @@ required to preserve a future check result.
   the separately authorized `apatch` publication lifecycle. The active MVP-01
   checkpoint and `featureAcceptances` stay unchanged.
 - **Normative source:** [Live Pilot draft](../planned/codex-live-pilot/subspec.md#scoped-offline-foundation-release-decision-2026-11-24).
+
+## 2026-11-30 — Native Codex proposal-agent direction
+
+- **Developer decision:** Containers and virtual machines are not required for
+  the MVP; protect target files by other verified means. The Live Pilot draft
+  proposes native Codex with independent proposal validation. Strict tool-free
+  and isolated modes retain their separate requirements.
+- **Operator observations:** Codex CLI 0.171.0 on macOS Intel reported ChatGPT
+  login and non-interactive JSONL/schema options. Offline OrbStack canaries
+  reported resource limits, scoped read-only mounts and native Linux CLI
+  startup; nested Bubblewrap failed to create a namespace (exit 1). These
+  observations are not native file-protection or live transport proof.
+- **Limits:** No model was invoked by these probes. Exact native file protection,
+  authentication/tool policy, residual-risk acceptance, model entitlement and
+  live event evidence remain open. Existing refusal-only adapters, checkpoint,
+  task authorizations, acceptance and publication gates are unchanged.
+- **Normative source:** [Live Pilot draft](../planned/codex-live-pilot/subspec.md#candidate-operating-mode).
+
+## 2026-11-30 — Stabilization before live execution
+
+At baseline `b9b2de153cbf5581aeca205089a733a461d4e884`, independent review identified repository-specific selectors, source-provenance and authorization gaps, duplicated execution paths and checkpoint-bound checks. The developer approved bounded stabilization and early focused verification, suspending the existing workstreams without accepting their features. The next product objective remains one separately authorized native proposal, followed by the local lifecycle and only then batch automation. No live execution or publication was granted. The normative scope is the [stabilization sub-specification](../active/architecture-stabilization/subspec.md).

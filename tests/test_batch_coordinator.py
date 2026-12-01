@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 import hashlib
-import io
 import json
-import zipfile
 from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -24,6 +22,8 @@ from sddorchestrator.mo_context.api import (
     BatchContextArchiveRequest,
     ContextBundle,
     ContextFile,
+    archive_file_records,
+    pack_context_archive,
 )
 from sddorchestrator.mo_context.archive import parse_context_extension
 from sddorchestrator.mo_handoff.api import BatchHandoffRequest, HandoffResult
@@ -35,6 +35,7 @@ from sddorchestrator.mo_models.api import (
     CapabilityState,
     ExecutionMode,
     ExecutorIdentity,
+    ModelProtocolError,
     ModelReply,
     ModelResult,
     ReplyKind,
@@ -129,27 +130,38 @@ class FixtureContexts:
     def __init__(self) -> None:
         self.rounds: list[int] = []
         self.rebind = False
+        self.replace_previous = False
 
     def build(self, repository: Path, request: BatchContextArchiveRequest) -> BatchContextArchive:
         self.rounds.append(request.extra_round)
         task = request.task
-        files = (ContextFile(PATH, "owner", sha(b"source"), "source"),)
+        files = (ContextFile(PATH, "owning-area", sha(b"source"), "source"),)
         if request.extra_round:
+            if self.replace_previous:
+                files = (ContextFile(PATH, "owning-area", sha(b"changed"), "changed"),)
             files += (ContextFile(EXTRA, "approved-extra-read", sha(b"extra"), "extra"),)
         manifest = json.dumps(
             {
+                "schema_version": 1,
                 "task_id": task.task_id,
+                "area": task.area,
                 "git_sha": task.source_commit,
+                "git_branch": task.source_branch,
+                "plan_sha256": sha(task.plan_text.encode()),
+                "task_section_sha256": sha(task.task_section.encode()),
+                "module_map_sha256": None,
+                "dependency_mode": "fallback",
+                "change_paths": sorted(request.change_paths),
                 "extra_round": request.extra_round,
+                "parent_manifest_sha256": request.previous.manifest_sha256
+                if request.previous
+                else None,
+                "files": archive_file_records(files),
             },
             sort_keys=True,
+            separators=(",", ":"),
         ).encode()
-        out = io.BytesIO()
-        with zipfile.ZipFile(out, "w") as archive:
-            archive.writestr(zipfile.ZipInfo("manifest.json"), manifest)
-            for index, file in enumerate(files):
-                archive.writestr(zipfile.ZipInfo(f"files/{index:04d}.txt"), file.content)
-        data = out.getvalue()
+        data = pack_context_archive(manifest, files)
         digest = sha(manifest)
         bundle = ContextBundle(
             repository,
@@ -166,7 +178,7 @@ class FixtureContexts:
             ("unauthorized.py",) if self.rebind else tuple(sorted(request.change_paths)),
         )
         return BatchContextArchive(
-            bundle, data, sha(data), digest, None, "fixture", request.extra_round
+            bundle, data, sha(data), digest, None, "fallback", request.extra_round
         )
 
 
@@ -227,11 +239,19 @@ class FixtureWorker:
 class FixtureHandoffs:
     def __init__(self) -> None:
         self.requests: list[BatchHandoffRequest] = []
+        self.invalid_observation = False
 
     def produce(self, request: BatchHandoffRequest) -> HandoffResult:
         self.requests.append(request)
         return HandoffResult(
-            request.destination, DIGEST, 1, (PATH,), (), request.task.source_commit, BRANCH, False
+            request.destination,
+            DIGEST,
+            1,
+            (PATH,),
+            (),
+            "b" * 40 if self.invalid_observation else request.task.source_commit,
+            BRANCH,
+            False,
         )
 
 
@@ -243,6 +263,7 @@ class FixtureLocal:
             PREDECESSOR: self.status(PREDECESSOR, "committed")
         }
         self.unknown = False
+        self.contradictory = False
         self.check_failure = False
         self.recovered = False
         self.inspections: list[str] = []
@@ -299,7 +320,10 @@ class FixtureLocal:
         )
         status = self.status(patch, phase)
         self.statuses[patch] = status
-        return BatchLocalObservation(StepResult(operation, StepOutcome.CONFIRMED, 0, None, status))
+        observed_operation = "FMT" if self.contradictory and operation == "APL" else operation
+        return BatchLocalObservation(
+            StepResult(observed_operation, StepOutcome.CONFIRMED, 0, None, status)
+        )
 
     def correction_ready(
         self, repository: Path, failed_patch: str, baseline: GitSnapshot, previous_patch: str | None
@@ -334,6 +358,7 @@ class BatchCoordinatorTests(TestCase):
             True,
             True,
             True,
+            self.root.resolve(),
         )
         self.authorization = FixtureAuthorization(grant)
         profiles = tuple(
@@ -361,7 +386,13 @@ class BatchCoordinatorTests(TestCase):
             self.root,
             grant,
             tuple(
-                BatchTaskScope(task, ("mo_orchestration",), (PATH,), allowed_extra_paths=(EXTRA,))
+                BatchTaskScope(
+                    task,
+                    ("mo_orchestration",),
+                    (PATH,),
+                    allowed_extra_paths=(EXTRA,),
+                    approved_read_paths=(PATH,),
+                )
                 for task in TASKS
             ),
             policy,
@@ -389,6 +420,32 @@ class BatchCoordinatorTests(TestCase):
             journal=self.journal,
             diagnostics=BatchDiagnosticWriter(self.journal, self.artifacts),
         )
+
+    def test_disclosure_scope_cannot_be_inferred_from_archive(self) -> None:
+        scope = replace(self.request.scopes[0], approved_read_paths=())
+        report = self.coordinator().run(
+            replace(self.request, scopes=(scope, *self.request.scopes[1:]))
+        )
+        self.assertEqual("BLOCKED", report.status)
+        self.assertEqual("CONTEXT_DISCLOSURE_DENIED", report.error_code)
+        self.assertFalse(self.worker.requests)
+        self.assertFalse(self.local.steps)
+
+    def test_unlisted_archive_bytes_block_before_worker(self) -> None:
+        class ForgedArchive(FixtureContexts):
+            def build(
+                self, repository: Path, request: BatchContextArchiveRequest
+            ) -> BatchContextArchive:
+                archive = super().build(repository, request)
+                data = archive.zip_bytes + b"unexpected trailing bytes"
+                return replace(archive, zip_bytes=data, sha256=sha(data))
+
+        self.contexts = ForgedArchive()
+        report = self.coordinator().run(self.request)
+        self.assertEqual("BLOCKED", report.status)
+        self.assertEqual("CONTEXT_ARCHIVE_INVALID", report.error_code)
+        self.assertFalse(self.worker.requests)
+        self.assertFalse(self.local.steps)
 
     def test_iterations_count_distinct_tasks_not_retries(self) -> None:
         self.worker.replies = ["fail", "patch"]
@@ -441,6 +498,75 @@ class BatchCoordinatorTests(TestCase):
         self.assertEqual("BATCH_CONTEXT_BUDGET_EXHAUSTED", report.error_code)
         self.assertEqual(2, report.model_calls)
         self.assertEqual([], self.local.steps)
+
+    def test_context_extension_cannot_replace_previous_source(self) -> None:
+        self.contexts.replace_previous = True
+        self.worker.replies = ["context", "patch"]
+        report = self.coordinator().run(self.request)
+        self.assertEqual("BLOCKED", report.status)
+        self.assertEqual("BATCH_CONTEXT_IDENTITY_INVALID", report.error_code)
+        self.assertEqual(1, report.model_calls)
+        self.assertEqual([], self.local.steps)
+        self.assertEqual([], self.handoffs.requests)
+
+    def test_contradictory_confirmed_stage_is_unknown_and_stops_continuation(self) -> None:
+        self.local.contradictory = True
+        report = self.coordinator().run(self.request)
+        self.assertEqual("UNKNOWN", report.status)
+        self.assertEqual(0, report.session.cursor)
+        self.assertEqual(["APL"], [operation for _, operation in self.local.steps])
+        attempt = report.tasks[0].attempts[0]
+        record = self.journal.get_operation(attempt.run_id, attempt.attempt, 1)
+        assert record is not None
+        self.assertEqual(OperationOutcome.UNKNOWN, record.outcome)
+        self.assertEqual(report, self.coordinator().run(self.request))
+        self.assertEqual(1, len(self.local.steps))
+
+    def test_unverified_handoff_stops_without_retry_or_local_operations(self) -> None:
+        self.handoffs.invalid_observation = True
+        report = self.coordinator().run(self.request)
+        self.assertEqual("UNKNOWN", report.status)
+        self.assertEqual("BATCH_HANDOFF_IDENTITY_INVALID", report.error_code)
+        self.assertEqual(0, report.session.cursor)
+        self.assertEqual([], self.local.steps)
+        self.assertEqual(1, len(self.worker.requests))
+        self.assertEqual(report, self.coordinator().run(self.request))
+        self.assertEqual(1, len(self.worker.requests))
+
+    def test_authorization_revoked_during_protocol_failure_prevents_retry(self) -> None:
+        authorization = self.authorization
+
+        class RevokingWorker(FixtureWorker):
+            def execute(self, request: BatchWorkerRequest) -> ModelResult:
+                self.requests.append(request)
+                authorization.revoked = True
+                raise ModelProtocolError("INVALID_MODEL_JSON")
+
+        self.worker = RevokingWorker()
+        report = self.coordinator().run(self.request)
+        self.assertEqual("UNKNOWN", report.status)
+        self.assertEqual("MODEL_ATTEMPT_UNVERIFIED", report.error_code)
+        self.assertEqual(1, len(self.worker.requests))
+        self.assertEqual([], self.handoffs.requests)
+        self.assertEqual([], self.local.steps)
+        self.assertEqual(0, report.session.cursor)
+
+    def test_authorization_revoked_by_injected_handoff_prevents_local_operations(self) -> None:
+        authorization = self.authorization
+
+        class RevokingHandoff(FixtureHandoffs):
+            def produce(self, request: BatchHandoffRequest) -> HandoffResult:
+                result = super().produce(request)
+                authorization.revoked = True
+                return result
+
+        self.handoffs = RevokingHandoff()
+        report = self.coordinator().run(self.request)
+        self.assertEqual("UNKNOWN", report.status)
+        self.assertEqual("BATCH_HANDOFF_IDENTITY_INVALID", report.error_code)
+        self.assertEqual(1, len(self.worker.requests))
+        self.assertEqual([], self.local.steps)
+        self.assertEqual(0, report.session.cursor)
 
     def test_unknown_apatch_and_unapproved_checkpoint_block(self) -> None:
         self.local.unknown = True

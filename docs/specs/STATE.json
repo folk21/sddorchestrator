@@ -1,15 +1,21 @@
 {
   "schemaVersion": 1,
   "mode": "SINGLE",
-  "selectedWorkstreamId": "mvp-01-task-loop",
+  "selectedWorkstreamId": "architecture-stabilization",
   "workstreams": [
     {
       "id": "mvp-01-task-loop",
       "specPath": "docs/specs/active/task-execution-loop/subspec.md",
       "stageId": "MVP-01",
-      "phase": "READY_FOR_IMPLEMENTATION"
+      "phase": "ON_HOLD"
+    },
+    {
+      "id": "architecture-stabilization",
+      "specPath": "docs/specs/active/architecture-stabilization/subspec.md",
+      "stageId": "MVP-01",
+      "phase": "READY_FOR_REVIEW"
     }
   ],
   "featureAcceptances": [],
-  "selectedTaskId": "MVP01-T01"
+  "selectedTaskId": "STAB-S05"
 }

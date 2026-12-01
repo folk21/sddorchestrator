@@ -6,6 +6,7 @@ import json
 import stat
 import warnings
 import zipfile
+from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
@@ -19,7 +20,14 @@ from sddorchestrator.mo_changes.api import (
 from sddorchestrator.mo_changes.normalize import BatchCandidateNormalizer
 from sddorchestrator.mo_changes.validate import ChangeSetValidator
 from sddorchestrator.mo_context.api import ContextBundle
-from sddorchestrator.mo_handoff.api import BatchHandoffRequest, HandoffError
+from sddorchestrator.mo_handoff.api import (
+    BatchHandoffRequest,
+    HandoffError,
+    HandoffObservationError,
+    HandoffRequest,
+    HandoffResult,
+    review_candidate,
+)
 from sddorchestrator.mo_handoff.batch import BatchCandidateHandoff
 from sddorchestrator.mo_handoff.zip_producer import ChangeSetZipProducer
 from sddorchestrator.mo_sdd.api import BatchSelectedTask, GitSnapshot
@@ -67,6 +75,13 @@ class IndexFixture:
 
     def file_mode(self, repository: Path, path: str) -> str | None:
         return "100644" if path in self.tracked else None
+
+    def verify_source(
+        self, repository: Path, commit: str, path: str, content: bytes | None
+    ) -> None:
+        # Synthetic index fixture; committed blob behavior is exercised by real Git tests.
+        if (path in self.tracked) != (content is not None):
+            raise AssertionError("Fixture source membership mismatch")
 
 
 class BatchCandidateTests(TestCase):
@@ -279,6 +294,59 @@ class BatchCandidateTests(TestCase):
             self.assertEqual(_MESSAGE, params["commit_message"])
             self.assertEqual(destination.name, params["patch_file"])
         self.assertEqual(old, (self.root / _OWNER).read_bytes())
+
+    def test_shared_review_rejects_unverified_publication_observation(self) -> None:
+        candidate = self.candidate(
+            CandidateKind.STRUCTURED,
+            json.dumps({"changes": [{"action": "add", "path": _ADDED, "new_content": "x = 1\n"}]}),
+        )
+        context = self.context(_ADDED)
+        changes = self.normalizer.normalize(context, candidate)
+        destination = self.out / "sddorchestrator-PATCH-unknown.zip"
+        producer = self.producer
+
+        class WrongObservation:
+            def produce(self, request: HandoffRequest) -> HandoffResult:
+                return replace(producer.produce(request), delete_paths=(_ADDED,))
+
+        with self.assertRaises(HandoffObservationError):
+            review_candidate(
+                WrongObservation(),
+                context,
+                lambda: changes,
+                destination,
+                _MESSAGE,
+                feature_branch=self.task().feature_branch,
+            )
+        self.assertTrue(destination.exists())
+        self.assertFalse((self.root / _ADDED).exists())
+
+    def test_shared_candidate_gate_runs_before_and_after_actual_publication(self) -> None:
+        candidate = self.candidate(
+            CandidateKind.STRUCTURED,
+            json.dumps({"changes": [{"action": "add", "path": _ADDED, "new_content": "x = 1\n"}]}),
+        )
+        for deny_before in (True, False):
+            with self.subTest(deny_before=deny_before):
+                destination = self.out / f"sddorchestrator-PATCH-gate-{deny_before}.zip"
+                observations: list[bool] = []
+
+                def recheck() -> None:
+                    observations.append(destination.exists())
+                    if deny_before or destination.exists():
+                        raise HandoffError("TEST_GRANT_REVOKED")
+
+                expected = HandoffError if deny_before else HandoffObservationError
+                with self.assertRaises(expected) as failure:
+                    self.handoff.produce(
+                        BatchHandoffRequest(
+                            self.context(_ADDED), self.task(), candidate, destination, recheck
+                        )
+                    )
+                self.assertEqual("TEST_GRANT_REVOKED", failure.exception.code)
+                self.assertEqual([False] if deny_before else [False, True], observations)
+                self.assertEqual(not deny_before, destination.exists())
+                self.assertFalse((self.root / _ADDED).exists())
 
     def test_invalid_unicode_input_cannot_publish_handoff(self) -> None:
         destination = self.out / "sddorchestrator-PATCH-2026-11-27-10-28-unicode.zip"

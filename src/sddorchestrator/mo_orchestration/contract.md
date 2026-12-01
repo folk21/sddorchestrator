@@ -11,14 +11,41 @@ description: Bounded selected-task composition, context export, and durable loca
 context, an injected model executor, ChangeSet validation, ZIP handoff and
 persistent run evidence. The selected task, plan, source SHA, branch, area,
 feature IDs and change scope remain pinned across additional context requests.
-Models cannot approve tasks or widen write permission; stale responses or Git
-drift fail before handoff.
+All proposal routes share the task/context identity and completed-reply checks.
+Single-task and batch model delivery require independently host-supplied
+`approved_read_paths` on the trusted task scope, in addition to task authorization.
+An exact file or explicit directory prefix (trailing slash) is required for every
+actual fragment; requested and authorized extra reads may extend the scope.
+Repository navigation metadata does not grant disclosure rights. Scope grants
+are not inferred from the generated manifest. Empty grants refuse dispatch; local
+manual export remains separate and does not authorize external sharing.
+Single-task, batch and native fixture dispatch use the same guarded invocation
+boundary; each caller supplies its own trusted identity checks and transport.
+A known model-protocol failure is eligible for caller-specific handling only if
+post-dispatch identity is still verified. A changed task or an uncertain dispatch
+cannot publish a proposal or trigger a retry. Completed
+replies must match the requested model and base and respect the output bound.
+Mode-specific provider, usage and capability checks remain separate. Models
+cannot approve tasks or widen write permission; stale responses or Git drift fail
+before handoff.
 
-Runs require an external private lock path, at most three model calls, two
+Runs acquire a nonblocking checkout-directory lock in addition to the external
+owner-private lock path. Cooperating local processes cannot bypass it by choosing
+another lock filename. Unsupported POSIX locking fails closed; it does not lock
+other Git worktrees, noncooperating tools or remote hosts. Runs allow at most
+three model calls, two
 allowlisted context rounds and one verified candidate ZIP. `NEEDS_CONTEXT`
 accepts exactly a JSON `paths` array of up to eight unique authorized paths;
-repeats and exhausted budgets block. Failed model/validation/handoff operations
-never yield a successful candidate. A valid ZIP yields `REVIEW_REQUIRED`, not
+repeated keys, repeats and exhausted budgets block. Both single-task and batch
+continuations preserve every prior context fragment and its identity; additions
+must be requested and allowlisted. Failed model/validation/handoff operations
+never yield a successful candidate. All proposal entry points use the shared
+candidate validation and review-only publication transaction in `mo_handoff`.
+All three routes recheck their task/source identity between validation and
+publication and after publication; batch also independently checks injected
+handoff observations. Contradictory returned artifact or post-publication identity
+is `UNKNOWN`, not a retryable validation failure. Single and batch
+usage evidence use the same reported/unknown accounting. A valid ZIP yields `REVIEW_REQUIRED`, not
 applied, checked, committed or accepted code.
 
 ## External and operator boundaries
@@ -26,13 +53,17 @@ applied, checked, committed or accepted code.
 Local `apatch` integration is disabled by default. Explicitly authorized
 DEVELOP follow-ups require verified predecessor identity, branch, ZIP and an
 injected client. SQLite operation intent is recorded before every `APL`, `FMT`
-or `CMT`; uncertain results stop with `UNKNOWN`, without automatic retry.
+or `CMT`. Single-task and batch share the confirmation rule for operation, exit
+code, matching PATCH/branch/phase, conflict-free STS and status digest; uncertain
+results stop with `UNKNOWN`, without automatic retry. Independent adapter and
+batch Git evidence remain required.
 Initial `BRN`, canonical `CHK`, remote publication and model-driven repairs are
 not exposed by this loop.
 
 `OperatorApprovalFile` reads an external owner-only JSON decision pinned to the
-clean Git HEAD; independent SDD selection still rejects unapproved or DRAFT
-tasks. `ContextPreparationProtocol` exports the same bounded source snapshot
+canonical repository, clean Git HEAD and branch in schema v2. It rechecks
+the identity at assessment; independent SDD selection still rejects unapproved
+or DRAFT tasks. `ContextPreparationProtocol` exports the same bounded source snapshot
 to a new private file outside the checkout, without model, `apatch`, test or
 Git side effects. There is no public live `task run` CLI.
 
@@ -48,6 +79,23 @@ are rejected. Independent ChangeSet and ZIP checks, plus post-handoff Git
 identity checks, remain mandatory; uncertain effects return `UNKNOWN`.
 The reviewer does not launch Codex, execute `apatch` or grant acceptance.
 
+`review_native_fixture` accepts a trusted `PilotNativeReviewRequest` and a
+separately injected selected-task source and native fixture transport. It does
+not accept detached native candidate and capture pairs through the isolated
+review entry point. The exact task and plan, approved dependencies, Git identity,
+manifest, change scope, native workspace evidence and external destination are
+pinned before a single fixture call. The approved manifest digest must match
+recomputed fragment hashes and canonical single-task identity, not merely an
+asserted digest field. The default preflight refuses before
+transport dispatch. Missing adapters, mismatched identity or an unsafe scope
+block; source or destination drift and uncertain effects after dispatch prevent
+handoff. Only the candidate returned with the completed observation by that
+trusted fixture transport enters the existing ChangeSet and ZIP checks. Model
+refusals, missing or invalid proposals, timeouts and cancellation do not publish
+a ZIP; no retry or workspace-copy fallback occurs. The result is review-only,
+not a live execution authorization. No production native transport, CLI or
+batch integration is composed.
+
 ## Offline batch coordination
 
 `BatchCoordinatorProtocol` accepts one independently authorized target and an
@@ -60,7 +108,7 @@ execution authority. The worker must independently enforce isolation and its
 profile's resource limits; profile resolution and an offline fixture do not
 prove them.
 
-A session uses one exclusive, owner-private lock path per target, the same
+A session uses the same checkout-directory and owner-private lock boundary, the same
 SQLite journal for task attempts and operation intents, and unique external ZIP
 destinations. It selects one eligible CODE/DEVELOP task at a time through the
 batch selector and independently checks the current Git identity and operation

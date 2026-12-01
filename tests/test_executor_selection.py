@@ -117,6 +117,9 @@ def authorized_request(
             requirements_approved=True,
             implementation_authorized=True,
             verified_dependencies=frozenset(task.dependencies),
+            repository=context.repository.resolve(),
+            source_commit=task.base_commit,
+            source_branch=task.branch,
         )
     )
     return ExecutorSelectionRequest(
@@ -198,6 +201,20 @@ class ExecutorSelectionTests(TestCase):
         self.assertEqual(
             "EXECUTOR_TASK_UNAUTHORIZED", self.registry.select(wrong_request).error_code
         )
+        self.assertEqual(0, self.plugin.probe_calls)
+
+    def test_authorization_is_not_reusable_for_another_source_identity(self) -> None:
+        request = authorized_request()
+        grant = request.authorization
+        assert grant is not None
+        for wrong in (
+            replace(grant, repository=Path("/other-fixture")),
+            replace(grant, source_commit="f" * 40),
+            replace(grant, source_branch="feature/other"),
+        ):
+            with self.subTest(grant=wrong):
+                result = self.registry.select(replace(request, authorization=wrong))
+                self.assertEqual("EXECUTOR_TASK_UNAUTHORIZED", result.error_code)
         self.assertEqual(0, self.plugin.probe_calls)
 
     def test_stale_probe_and_unverified_model_are_refused(self) -> None:

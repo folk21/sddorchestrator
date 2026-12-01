@@ -15,7 +15,7 @@ runType: DEVELOP
 
 ### Sync procedure
 
-Write the actual supported command syntax only after it has been verified on the installed CLI and authorized host boundary. Clearly separate library fixtures, non-executing capability discovery, independently attested isolated execution and final review-only ZIP handoff. Describe how the operator observes refusal, sanitizes private evidence and stops after unknown effects; avoid implying supported local `task run`, automatic retries, accepted SDD state or remote Git actions where none exist. Add troubleshooting for missing isolation and credentials without teaching a bypass.
+Write the actual supported command syntax only after it has been verified on the installed CLI and authorized host boundary. Clearly separate library fixtures, non-executing capability discovery, explicitly authorized native proposal execution and final review-only ZIP handoff. Describe how the operator observes refusal, sanitizes private evidence and stops after unknown effects; avoid implying supported local `task run`, automatic retries, accepted SDD state or remote Git actions where none exist. Document native file protections, residual risks and required operator approval; add troubleshooting for missing protections and authentication without teaching a bypass.
 
 ### Review inventory
 

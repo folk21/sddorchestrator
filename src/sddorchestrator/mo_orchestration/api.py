@@ -21,6 +21,7 @@ from sddorchestrator.mo_models.api import (
     ModelResult,
     PilotSecurityRequest,
     PilotTransportObservation,
+    PilotTransportRequest,
 )
 from sddorchestrator.mo_sdd.api import BatchTaskAuthorization, GitSnapshot
 from sddorchestrator.mo_storage.api import (
@@ -59,6 +60,7 @@ class TaskContextScope:
     change_paths: tuple[str, ...] = ()
     allowed_extra_paths: tuple[str, ...] = ()
     discover_feature_owners: bool = True
+    approved_read_paths: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -122,6 +124,23 @@ class PilotProposalReviewRequest:
 
 
 @dataclass(frozen=True)
+class PilotNativeReviewRequest:
+    """Host-pinned review scope for one injected native fixture attempt."""
+
+    transport: PilotTransportRequest
+    repository: Path
+    expected_manifest_sha256: str
+    approved_change_paths: tuple[str, ...]
+    destination: Path
+    commit_message: str
+
+    @property
+    def security(self) -> PilotSecurityRequest:
+        """Use exactly the security request delivered to the fixture transport."""
+        return self.transport.security
+
+
+@dataclass(frozen=True)
 class PilotProposalReviewResult:
     """An offline review outcome; a ZIP is never accepted code or a Git action."""
 
@@ -141,6 +160,7 @@ class BatchTaskScope:
     focused_tests: tuple[str, ...] = ()
     allowed_extra_paths: tuple[str, ...] = ()
     symbol_paths: tuple[tuple[str, str], ...] = ()
+    approved_read_paths: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

@@ -7,8 +7,8 @@ from sddorchestrator.mo_handoff.api import (
     BatchHandoffRequest,
     HandoffError,
     HandoffProducerProtocol,
-    HandoffRequest,
     HandoffResult,
+    review_candidate,
 )
 
 
@@ -37,13 +37,12 @@ class BatchCandidateHandoff:
             raise HandoffError("BATCH_TASK_SOURCE_UNSAFE")
         if not task.feature_branch.startswith("feature/"):
             raise HandoffError("BATCH_BRANCH_INVALID")
-        changes = self._normalizer.normalize(context, request.candidate)
-        return self._producer.produce(
-            HandoffRequest(
-                context=context,
-                changes=changes,
-                destination=request.destination,
-                commit_message=task.commit_message,
-                feature_branch=task.feature_branch,
-            )
+        return review_candidate(
+            self._producer,
+            context,
+            lambda: self._normalizer.normalize(context, request.candidate),
+            request.destination,
+            task.commit_message,
+            feature_branch=task.feature_branch,
+            recheck=request.recheck,
         )

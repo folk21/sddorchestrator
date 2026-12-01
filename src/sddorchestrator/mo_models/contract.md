@@ -19,7 +19,8 @@ from successful replies; unavailable token usage remains unknown, not zero.
 
 `ExecutorPlugin` exposes read-only `probe()` and `execute()` contracts.
 Capability evidence distinguishes `SUPPORTED`, `UNSUPPORTED` and `UNKNOWN` for
-modes, tool isolation, structured output, usage and exact model IDs. Missing or
+modes (including the candidate `NATIVE_PROPOSAL_AGENT`), tool isolation,
+structured output, usage and exact model IDs. Missing or
 conflicting observations remain `UNKNOWN`. Observed capabilities and installation
 identity are not permissions or isolation attestations.
 
@@ -39,7 +40,7 @@ structured output, Agent Mode or tool-free isolation; uncertain evidence fails
 closed with stable codes and without exposing CLI output or credentials.
 
 `TrustedExecutorRegistry` accepts only trusted, explicitly injected plugins and
-matching authorized task/context identity. It rejects unknown IDs, Agent Mode,
+matching authorized task/context identity. It rejects unknown IDs, isolated and native agent modes,
 stale/future observations (over 60 seconds old), fingerprint drift, unsupported
 model IDs or modes, and missing structured-output evidence. It has **no live
 eligibility path**: even forged `SUPPORTED` capabilities return
@@ -50,17 +51,31 @@ run models, mutate Git or grant `apatch` authority.
 ## Offline pilot boundaries
 
 `PilotSecurityInspectorProtocol` and `default_pilot_security_inspector()`
-expose a refusal-only preflight for claimed host containment. It checks pinned
-task, `ISOLATED_AGENT` mode, workspace digest and at-most-60-second issuer,
-policy and evidence claims. Claims are not authenticated isolation proof;
-even consistent attestations return `PILOT_EXECUTION_NOT_AUTHORIZED`.
+expose a refusal-only preflight for mode-specific claims. Both candidate agent
+modes require an authorized, pinned task and workspace digest. `ISOLATED_AGENT`
+retains its existing containment-attestation checks. `NATIVE_PROPOSAL_AGENT`
+requires separate native evidence, bound to the source commit, context manifest,
+workspace, installation fingerprint and exact policy digest. Evidence from the
+other mode cannot substitute. Issuer and policy must match trusted configuration;
+evidence must be current UTC with a validity interval of at most 60 seconds.
+Missing, malformed, mismatched, stale or negative evidence blocks with sanitized
+codes. Required native claims cover private workspace, scoped input, read-only
+sandbox, denied protected writes, unchanged protected state, minimal environment
+and effective tool policy. A separately supplied host risk decision must match
+the policy digest and installation fingerprint, explicitly approve ChatGPT auth
+and accept residual read, credential, process and network risks. Ambient login
+or credentials cannot supply that decision. Default construction supplies no
+approved policy. Neither typed claims nor matching identifiers authenticate an
+issuer, verify actual OS behavior, prove entitlement or authorize a live call.
+Even fully consistent claims return `PILOT_EXECUTION_NOT_AUTHORIZED`. Native
+proposal mode is neither tool-free nor independently isolated.
 
 `RefusalOnlyCodexPilotTransport` always blocks without creating a workspace,
 launching Codex, accessing credentials or calling a capture source.
 `inspect_pilot_capture()` only classifies preexisting bounded JSONL: valid
 UTF-8/JSON, unique fields, event order/type, single terminal turn, elapsed time,
 output/workspace/event budgets and explicit exit/cleanup evidence. Missing
-terminal or cleanup evidence remains `UNKNOWN`; failed/cancelled/timed-out and
+terminal events fail; uncertain cleanup remains `UNKNOWN`; failed/cancelled/timed-out and
 blocked outcomes are distinct. Usage is recorded only from valid nonnegative
 terminal token counts; missing usage is unknown and excessive counts fail.
 Raw captures stay private; normal observations contain bounded diagnostics,
@@ -76,10 +91,45 @@ configuration source; parsing does not authenticate ownership, discover model
 entitlement or trust model-authored configuration. `CodexBatchProfileResolver` verifies fresh
 Codex identity and separately observed exact model, mode and output capability
 evidence; `UNKNOWN`, installation drift and unsupported aliases fail closed.
-Profile resolution is **not** permission to run a model.
+Profile resolution is **not** permission to run a model. The existing batch
+profile and request boundary does not admit `NATIVE_PROPOSAL_AGENT` until a
+separately authorized integration defines its policy.
 
 `prepare_batch_codex_request` binds a pinned archive and selected budgets to
-a typed, read-only transport request. `RefusalOnlyBatchCodexTransport` always
+a typed, read-only transport request. It checks the exact canonical archive
+bytes through the shared context verifier, not just the asserted archive digest.
+`RefusalOnlyBatchCodexTransport` always
 returns `TOOL_FREE_ISOLATION_UNVERIFIED` without launching Codex or touching a
 workspace. Trusted fake transports are test seams, not production isolation
 proof; usage remains unknown unless a real transport reports it.
+
+## Native transport development boundary
+
+`NativePilotFixtureTransport` coordinates explicitly injected synthetic-fixture
+verification, workspace preparation, capture, source-state revalidation and
+cleanup. Without the complete trusted fixture composition it blocks; its
+fixture decision is not a live authorization. Lease identity must match the
+workspace, context manifest and native evidence. Missing or uncertain cleanup
+or source integrity prevents returning a candidate. The existing production
+security inspector, registry and executor remain refusal-only.
+
+The private bounded POSIX capture mechanism accepts only host-prepared invocation
+inputs and an owner-private scratch directory. It sends finite stdin without a
+shell, caps combined output, bounds elapsed time and samples workspace size;
+only stdout and stderr byte counts survive capture. It kills and reaps the
+process group on termination, reports unconfirmed cleanup, and does not retry.
+Workspace size sampling is not a filesystem quota, and group cleanup does not
+prove that escaped descendants or other effects are absent. These mechanisms
+are exercised only by harmless process fixtures; no actual Codex invocation or
+credential handling is composed. The candidate CLI arguments require separate
+version-specific effective-policy verification before live use.
+
+Native proposal inspection requires a successful bounded capture and exactly one
+completed agent-message candidate with a valid source-pinned reply schema.
+The reply remains private and untrusted; invalid, ambiguous or stale messages
+produce no candidate. The sanitized observation carries no source or provider
+text. No candidate implies permission to apply changes. Usage limits based on
+reported tokens are post-capture checks, not guaranteed provider-side quotas.
+
+Trusted task authorization must match the canonical context repository, task,
+source commit and branch. This evidence does not enable live dispatch.

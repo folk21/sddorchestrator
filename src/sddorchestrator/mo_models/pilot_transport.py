@@ -3,17 +3,27 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from typing import cast
 
 from sddorchestrator.mo_models.api import (
+    ExecutionMode,
+    ModelResult,
     PilotCapturedProcess,
     PilotCaptureStatus,
+    PilotNativeFixtureVerifierProtocol,
+    PilotNativeTransportResult,
+    PilotProcessCaptureProtocol,
     PilotTransportLimits,
     PilotTransportObservation,
     PilotTransportRequest,
+    PilotWorkspaceLease,
+    PilotWorkspaceLifecycleProtocol,
+    ReplyKind,
     RunStatus,
     TokenUsage,
 )
+from sddorchestrator.mo_models.codec import decode_model_reply
 from sddorchestrator.mo_models.pilot_security import PilotSecurityPreflight
 
 _KNOWN_EVENTS = frozenset(
@@ -49,6 +59,10 @@ def _unique_json_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
     return result
 
 
+def _reject_nonfinite(value: str) -> object:
+    raise _InvalidEvent("PILOT_EVENT_INVALID")
+
+
 def _reported_tokens(event: dict[str, object]) -> TokenUsage:
     """Keep absent or invalid CLI usage explicitly unknown or malformed."""
     if "usage" not in event:
@@ -78,7 +92,7 @@ def _reported_tokens(event: dict[str, object]) -> TokenUsage:
     )
 
 
-def _valid_limits(limits: PilotTransportLimits) -> bool:
+def valid_pilot_transport_limits(limits: PilotTransportLimits) -> bool:
     fields = (
         limits.timeout_seconds,
         limits.max_output_bytes,
@@ -120,7 +134,7 @@ def inspect_pilot_capture(
     ) -> PilotTransportObservation:
         return PilotTransportObservation(status, code, events, terminal, usage)
 
-    if not _valid_limits(limits):
+    if not valid_pilot_transport_limits(limits):
         return result(PilotCaptureStatus.BLOCKED, "PILOT_LIMITS_INVALID")
     if not capture.process_started:
         return result(PilotCaptureStatus.BLOCKED, "PILOT_PROCESS_NOT_STARTED")
@@ -172,9 +186,13 @@ def inspect_pilot_capture(
                 raise _InvalidEvent("PILOT_EVENT_INVALID")
             try:
                 event: object = json.loads(
-                    line.decode("utf-8"), object_pairs_hook=_unique_json_object
+                    line.decode("utf-8"),
+                    object_pairs_hook=_unique_json_object,
+                    parse_constant=_reject_nonfinite,
                 )
-            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            except _InvalidEvent:
+                raise
+            except (ValueError, RecursionError) as exc:
                 raise _InvalidEvent("PILOT_EVENT_INVALID") from exc
             if not isinstance(event, dict):
                 raise _InvalidEvent("PILOT_EVENT_INVALID")
@@ -247,7 +265,7 @@ class RefusalOnlyCodexPilotTransport:
 
     def execute(self, request: PilotTransportRequest) -> PilotTransportObservation:
         """Preserve T01 refusal and do not acquire a process or workspace."""
-        if not _valid_limits(request.limits):
+        if not valid_pilot_transport_limits(request.limits):
             return PilotTransportObservation(PilotCaptureStatus.BLOCKED, "PILOT_LIMITS_INVALID")
         security = self._preflight.inspect(request.security)
         code = (
@@ -256,3 +274,134 @@ class RefusalOnlyCodexPilotTransport:
             else "PILOT_EXECUTION_NOT_AUTHORIZED"
         )
         return PilotTransportObservation(PilotCaptureStatus.BLOCKED, code)
+
+
+def inspect_native_proposal(
+    capture: PilotCapturedProcess, request: PilotTransportRequest
+) -> PilotNativeTransportResult:
+    """Decode a single completed agent message only after all capture gates pass."""
+    observation = inspect_pilot_capture(capture, limits=request.limits)
+    if observation.status is not PilotCaptureStatus.COMPLETED:
+        return PilotNativeTransportResult(observation)
+    selection = request.security.selection
+    if selection.mode is not ExecutionMode.NATIVE_PROPOSAL_AGENT:
+        return PilotNativeTransportResult(
+            PilotTransportObservation(PilotCaptureStatus.BLOCKED, "PILOT_MODE_NOT_AUTHORIZED")
+        )
+    messages: list[str] = []
+    try:
+        for line in capture.stdout.split(b"\n")[:-1]:
+            event = cast(dict[str, object], json.loads(line, object_pairs_hook=_unique_json_object))
+            if event.get("type") != "item.completed":
+                continue
+            item = event.get("item")
+            if not isinstance(item, dict):
+                raise _InvalidEvent("PILOT_PROPOSAL_INVALID")
+            fields = cast(dict[str, object], item)
+            if fields.get("type") == "agent_message":
+                message = fields.get("text")
+                if not isinstance(message, str):
+                    raise _InvalidEvent("PILOT_PROPOSAL_INVALID")
+                messages.append(message)
+        if len(messages) != 1:
+            raise _InvalidEvent("PILOT_PROPOSAL_AMBIGUOUS")
+        reply = decode_model_reply(
+            messages[0].encode("utf-8"),
+            expected_base=selection.task.base_commit,
+            max_bytes=request.limits.max_output_bytes,
+        )
+    except (ValueError, RecursionError):
+        return PilotNativeTransportResult(
+            replace(
+                observation, status=PilotCaptureStatus.FAILED, error_code="PILOT_PROPOSAL_INVALID"
+            )
+        )
+    candidate = ModelResult(
+        RunStatus.BLOCKED if reply.kind is ReplyKind.BLOCKED else RunStatus.COMPLETED,
+        "codex-cli",
+        selection.model_request.model,
+        reply=reply,
+        usage=observation.usage,
+    )
+    return PilotNativeTransportResult(observation, candidate)
+
+
+class NativePilotFixtureTransport:
+    """Exercise trusted injected lifecycle/capture adapters without a live runner.
+
+    No production composition or live authorization path exists. A fixture
+    verifier may permit only synthetic or harmless process tests; its decision
+    is never a substitute for the production security inspector or registry.
+    """
+
+    def __init__(
+        self,
+        verifier: PilotNativeFixtureVerifierProtocol | None = None,
+        workspace: PilotWorkspaceLifecycleProtocol | None = None,
+        capture: PilotProcessCaptureProtocol | None = None,
+    ) -> None:
+        self._verifier = verifier
+        self._workspace = workspace
+        self._capture = capture
+
+    @staticmethod
+    def _outcome(status: PilotCaptureStatus, code: str) -> PilotNativeTransportResult:
+        return PilotNativeTransportResult(PilotTransportObservation(status, code))
+
+    def execute(self, request: PilotTransportRequest) -> PilotNativeTransportResult:
+        if not valid_pilot_transport_limits(request.limits):
+            return self._outcome(PilotCaptureStatus.BLOCKED, "PILOT_LIMITS_INVALID")
+        if request.security.selection.mode is not ExecutionMode.NATIVE_PROPOSAL_AGENT:
+            return self._outcome(PilotCaptureStatus.BLOCKED, "PILOT_MODE_NOT_AUTHORIZED")
+        verifier, workspace, capture = self._verifier, self._workspace, self._capture
+        if verifier is None or workspace is None or capture is None:
+            return self._outcome(PilotCaptureStatus.BLOCKED, "PILOT_EXECUTION_NOT_AUTHORIZED")
+        if request.security.native_evidence is None or request.security.attestation is not None:
+            return self._outcome(PilotCaptureStatus.BLOCKED, "PILOT_NATIVE_PROTECTION_UNVERIFIED")
+        try:
+            if verifier.authorize_fixture(request) is not True:
+                return self._outcome(PilotCaptureStatus.BLOCKED, "PILOT_FIXTURE_NOT_AUTHORIZED")
+            lease = workspace.prepare(request)
+        except Exception:
+            return self._outcome(PilotCaptureStatus.UNKNOWN, "PILOT_WORKSPACE_UNCONFIRMED")
+        if lease is None:
+            return self._outcome(PilotCaptureStatus.BLOCKED, "PILOT_WORKSPACE_UNVERIFIED")
+        result = self._outcome(PilotCaptureStatus.UNKNOWN, "PILOT_PROCESS_EVIDENCE_UNKNOWN")
+        try:
+            if not self._matches_lease(request, lease) or (
+                verifier.verify_fixture_state(request, lease) is not True
+            ):
+                result = self._outcome(PilotCaptureStatus.BLOCKED, "PILOT_WORKSPACE_CHANGED")
+            else:
+                observed = capture.capture(request, lease)
+                if verifier.verify_fixture_state(request, lease) is not True:
+                    result = self._outcome(
+                        PilotCaptureStatus.UNKNOWN, "PILOT_NATIVE_SOURCE_CHANGED"
+                    )
+                else:
+                    result = inspect_native_proposal(observed, request)
+        except Exception:
+            result = self._outcome(PilotCaptureStatus.UNKNOWN, "PILOT_PROCESS_EVIDENCE_UNKNOWN")
+        finally:
+            try:
+                cleaned = workspace.cleanup(lease) is True
+            except Exception:
+                cleaned = False
+        if not cleaned:
+            return self._outcome(PilotCaptureStatus.UNKNOWN, "PILOT_CLEANUP_UNCONFIRMED")
+        return result
+
+    @staticmethod
+    def _matches_lease(request: PilotTransportRequest, lease: PilotWorkspaceLease) -> bool:
+        evidence = request.security.native_evidence
+        return (
+            evidence is not None
+            and request.security.attestation is None
+            and lease.workspace_sha256 == request.security.workspace_sha256
+            and lease.workspace_sha256 == evidence.workspace_sha256
+            and lease.manifest_sha256
+            == request.security.selection.model_request.context.manifest_sha256
+            and lease.manifest_sha256 == evidence.context_manifest_sha256
+            and evidence.base_commit == request.security.selection.task.base_commit
+            and lease.containment_evidence_sha256 == evidence.evidence_sha256
+        )

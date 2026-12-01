@@ -10,7 +10,7 @@ from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from sddorchestrator.mo_changes.source import LocalGitIndexReader
 from sddorchestrator.mo_changes.validate import ChangeSetValidator
@@ -25,18 +25,22 @@ from sddorchestrator.mo_models.api import (
     ModelResult,
     PilotCapturedProcess,
     PilotCaptureStatus,
+    PilotNativeProtectionEvidence,
     PilotSecurityRequest,
     PilotSecurityResult,
     PilotTransportRequest,
+    PilotWorkspaceLease,
     ReplyKind,
     RunStatus,
 )
 from sddorchestrator.mo_models.pilot_transport import (
+    NativePilotFixtureTransport,
     RefusalOnlyCodexPilotTransport,
     inspect_pilot_capture,
 )
 from sddorchestrator.mo_orchestration.api import (
     LoopStatus,
+    PilotNativeReviewRequest,
     PilotProposalReviewRequest,
     TaskContextScope,
 )
@@ -104,7 +108,12 @@ class LivePilotAcceptanceTests(TestCase):
                 mode=ExecutionMode.ISOLATED_AGENT,
                 model_request=ModelRequest(context, "fixture-model"),
                 task=task,
-                authorization=self.approvals.assess(task.workstream_id, task.task_id),
+                authorization=self.approvals.assess(
+                    self.repository,
+                    self.git.inspect(self.repository),
+                    task.workstream_id,
+                    task.task_id,
+                ),
             ),
             workspace_sha256="c" * 64,
         )
@@ -253,4 +262,86 @@ class LivePilotAcceptanceTests(TestCase):
         )
         self.assertEqual(LoopStatus.UNKNOWN, review.status)
         self.assertFalse(self.destination.exists())
+        self._assert_source_unchanged()
+
+    def test_native_fixture_transport_enters_real_review_only_zip(self) -> None:
+        original = self._request()
+        context = self.security.selection.model_request.context
+        evidence = PilotNativeProtectionEvidence(
+            issuer="fixture",
+            policy_id="fixture",
+            policy_sha256="d" * 64,
+            workspace_sha256=self.security.workspace_sha256,
+            context_manifest_sha256=context.manifest_sha256,
+            base_commit=context.base_commit,
+            installation_fingerprint="e" * 64,
+            evidence_sha256="f" * 64,
+            observed_at_utc="2026-11-30T00:00:00+00:00",
+            expires_at_utc="2026-11-30T00:00:30+00:00",
+        )
+        security = replace(
+            self.security,
+            selection=replace(self.security.selection, mode=ExecutionMode.NATIVE_PROPOSAL_AGENT),
+            native_evidence=evidence,
+        )
+        request = PilotNativeReviewRequest(
+            PilotTransportRequest(security),
+            original.repository,
+            original.expected_manifest_sha256,
+            original.approved_change_paths,
+            original.destination,
+            original.commit_message,
+        )
+        reply = original.candidate.reply
+        if reply is None:
+            self.fail("Fixture candidate must contain a reply")
+        item = (
+            json.dumps(
+                {
+                    "type": "item.completed",
+                    "item": {
+                        "type": "agent_message",
+                        "text": json.dumps(
+                            {
+                                "kind": reply.kind.value,
+                                "payload": reply.payload,
+                                "base_commit": reply.base_commit,
+                            }
+                        ),
+                    },
+                }
+            ).encode("utf-8")
+            + b"\n"
+        )
+        captured = _captured_stream()
+        lines = captured.stdout.splitlines(keepends=True)
+        capture = Mock()
+        capture.capture.return_value = replace(
+            captured, stdout=b"".join(lines[:-1]) + item + lines[-1]
+        )
+        workspace = Mock()
+        workspace.prepare.return_value = PilotWorkspaceLease(
+            evidence.workspace_sha256, evidence.context_manifest_sha256, evidence.evidence_sha256
+        )
+        workspace.cleanup.return_value = True
+        verifier = Mock()
+        verifier.authorize_fixture.return_value = True
+        verifier.verify_fixture_state.return_value = True
+        index = LocalGitIndexReader()
+        reviewer = PilotProposalReviewer(
+            self.git,
+            ChangeSetValidator(self.git, index),
+            ChangeSetZipProducer(self.git, index),
+            preflight=FixtureHostPreflight(),
+            native_tasks=TaskSelector(self.approvals, self.git),
+            native_transport=NativePilotFixtureTransport(verifier, workspace, capture),
+        )
+        review = reviewer.review_native_fixture(request)
+        self.assertEqual(LoopStatus.REVIEW_REQUIRED, review.status, review.error_code)
+        self.assertEqual((CHANGE,), review.changed_paths)
+        capture.capture.assert_called_once()
+        workspace.cleanup.assert_called_once()
+        with zipfile.ZipFile(self.destination) as archive:
+            self.assertIsNone(archive.testzip())
+            self.assertEqual(b"value = 42\n", archive.read(f"{self.repository.name}/{CHANGE}"))
         self._assert_source_unchanged()

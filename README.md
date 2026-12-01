@@ -12,7 +12,7 @@ evidence. The long-term goal is lower-cost task implementation without delegatin
 project policy or Git authority to a model.
 
 **Current state:** the single-task library and offline batch foundation provide
-source-pinned SDD selection, bounded context, candidate validation, verified ZIP
+Git-pinned SDD selection, bounded tracked-only context, candidate validation and verified ZIP
 handoffs, local `apatch` planning, and durable SQLite evidence. Both `sddo` and
 `sddorchestrator` expose `doctor`, `--version`, guarded `context export`, and
 batch `impl-tasks` preview/status. The default batch run is **BLOCKED** with
@@ -21,15 +21,11 @@ Luna/Sol profile resolution and bounded repair coordination exist as library
 interfaces, not verified live model execution. Context caching and adaptive
 verification remain proposals.
 
-Implementation is not the same as acceptance. The normative
-[active sub-specification](docs/specs/active/task-execution-loop/subspec.md)
-and [checkpoint](docs/specs/STATE.json) still select only MVP-01 T01 as explicitly
-authorized; MVP-01 T02–T11 remain DRAFT. The separately approved
-[batch design](docs/specs/planned/batch-task-implementation/subspec.md) has
-T01–T08 offline components and T09 documentation, but is not selected. Local PATCHes,
-commits, pushes or green tests do not change that approval state or establish
-feature acceptance. The [feature cross-reference](docs/specs/feature-cross-ref.yaml)
-uses `partial` for implemented-but-unaccepted surfaces.
+The selected [stabilization workstream](docs/specs/active/architecture-stabilization/subspec.md)
+addresses architecture and source-integrity defects before live execution. Prior
+workstreams are suspended, not accepted. The [checkpoint](docs/specs/STATE.json)
+and [specification index](docs/specs/README.md) own current selection; neither
+passing checks nor committed code grants live execution or feature acceptance.
 
 ## Install and inspect
 
@@ -54,7 +50,8 @@ and Git gates, builds a bounded, source-hashed context, and writes a private
 UTF-8 file **outside** the repository. It takes a separately supplied,
 Git-pinned operator approval file, not a self-approval flag. If the selected
 task is DRAFT, or the checkpoint/approval does not match, the command refuses
-to export.
+to export. The current stabilization checkpoint is not dispatchable. The
+selectors use data-driven task metadata and repository-pinned authorization.
 
 For syntax, scope selectors, approval-file requirements and limitations see
 [installation and manual export](docs/INSTALLATION.md) and the
@@ -75,72 +72,21 @@ Existing private sessions can be inspected with
 model or `apatch`. See the [batch CLI guide](docs/INSTALLATION.md#batch-cli-offline)
 for limits, status interpretation and the remaining live gates.
 
-## Optional Codex installation discovery (library only)
+## Library and execution boundaries
 
-`mo_models.codex_probe.CodexCliProbe` can inspect an optional local `codex`
-installation by running only `codex --version` and `codex exec --help` in a
-private temporary directory with a restricted environment. It records the
-observed version and a stat-based executable fingerprint, but leaves model
-entitlement, structured output, usage reporting and tool-free isolation
-`UNKNOWN`. The pre-execution `TrustedExecutorRegistry` checks trusted selection,
-SDD authorization and installation evidence, then still refuses live execution;
-`CodexCliExecutor` does not spawn Codex. A successful manual Codex smoke test
-or `--sandbox read-only` does not establish tool-free isolation. See the
-[optional inspection procedure](docs/INSTALLATION.md#optional-codex-discovery).
+The offline single-task, batch and pilot paths share guarded model dispatch,
+context identity checks and candidate validation/review publication. Their
+outer coordination, retries and evidence policies are not fully unified.
+Target layouts support configurable source/test roots and public entrypoints;
+non-Python batch targets use a declared module graph. See the
+[context contract](src/sddorchestrator/mo_context/contract.md).
 
-These components belong to the unselected
-[Executor Foundation draft](docs/specs/planned/executor-foundation/subspec.md).
-Their presence in source code is not workstream activation, acceptance or
-permission for an automated run.
-
-## Draft Live Codex Pilot (offline library only)
-
-The [Live Codex Pilot draft](docs/specs/planned/codex-live-pilot/subspec.md)
-has candidate T01-T03 library interfaces, not an approved live runner:
-
-- `PilotSecurityPreflight` inspects task and claimed containment evidence, but
-  **always returns `BLOCKED`**. Its shape and freshness checks are not
-  independent proof of filesystem, network, process or credential isolation.
-- `inspect_pilot_capture` classifies **already captured** Codex JSONL events
-  with bounded limits and explicit unknown/failure outcomes.
-  `RefusalOnlyCodexPilotTransport` does not start a process or workspace.
-- `PilotProposalReviewer` checks task/source identity and can pass a validated
-  candidate to the existing review-only ZIP producer **only after** an
-  independently trusted, successful security decision. The built-in preflight
-  never grants that decision; fake positive gates are test seams, not an
-  operational execution path.
-
-There is no approved live workspace adapter, credential injection, isolated
-`codex exec` invocation, or public `task run` command. Codex CLI metadata help
-showing `--json` does not verify safe execution, structured event compatibility
-or model entitlement. Any future live attempt requires separate developer
-authorization, independently attested disposable containment and task-pinned
-review gates. See [installation and pilot boundaries](docs/INSTALLATION.md#draft-live-codex-pilot-boundaries)
-and [pilot verification](docs/TESTS.md#live-codex-pilot-regression-inventory-draft).
-
-The developer chose a **separate offline-only foundation release** following
-operator-reported successful post-commit checks. The full Live Codex Pilot is
-still `DRAFT`, and publishing this bounded library subset does not approve
-live execution, SDD tasks or feature acceptance. The
-[scoped release boundary](docs/specs/planned/codex-live-pilot/subspec.md#scoped-offline-foundation-release-decision-2026-11-24)
-requires final checks on the release commit before external publication.
-
-## Implementation boundaries
-
-The provider-neutral library can compose an authorized selected task, context,
-model result, validated ChangeSet, ZIP and SQLite evidence with injected
-adapters. An emitted ZIP has status `REVIEW_REQUIRED`, not accepted or merged.
-Optional external local `apatch` activity requires explicit approval and
-reconciliation; uncertain effects remain `UNKNOWN`. The offline batch coordinator adds sequential task selection, separate repair
-and context budgets, and durable operation evidence through injected adapters.
-It does not provide background scheduling, automatic model escalation,
-rollback or an authorized live agent workspace. Public interfaces and limitations live
-in each `src/sddorchestrator/mo_*/contract.md`.
-
-External `apatch` remains the only Git/check lifecycle owner. This repository
-never treats a successful model response as permission to apply, commit, push
-or merge. See [external apatch guidance](docs/APATCH.md) and
-[verification policy](docs/TESTS.md).
+Git provenance is not permission to disclose source. Model dispatch requires
+independent host read grants, and a review ZIP does not authorize application.
+Native Codex is the intended first live mode, but the production executor and
+preflight still refuse. See [installation and pilot limits](docs/INSTALLATION.md)
+and [external apatch](docs/APATCH.md). Local automated application, remote
+publication and feature acceptance require separate authorization and evidence.
 
 ## Project documentation
 

@@ -41,9 +41,11 @@ class FeatureTraceabilityTests(TestCase):
         self.assertGreater(len(tracked), 0)
         for entry in raw["features"]:
             self.assertTrue(entry["stages"])
-            self.assertTrue(all(re.fullmatch(r"MVP-[0-9]{2}", stage) for stage in entry["stages"]))
+            self.assertTrue(
+                all(re.fullmatch(r"[A-Z][A-Za-z0-9.-]{0,31}", stage) for stage in entry["stages"])
+            )
             self.assertTrue(all((ROOT / p).is_file() for p in entry["spec_paths"]))
-            if entry["implementation_status"] == "partial":
+            if entry["implementation_status"] in {"partial", "verified"}:
                 self.assertTrue(entry["owners"])
                 self.assertTrue(entry["test_files"])
                 for name in [*entry["owners"], *entry["test_files"]]:
@@ -52,19 +54,6 @@ class FeatureTraceabilityTests(TestCase):
                 self.assertEqual("planned", entry["implementation_status"])
                 self.assertEqual([], entry["owners"])
                 self.assertEqual([], entry["test_files"])
-        partial_features = {
-            entry["feature_id"]
-            for entry in raw["features"]
-            if entry["implementation_status"] == "partial"
-        }
-        self.assertTrue(
-            {
-                "SDD.TASK_DISCOVERY",
-                "CONTEXT.RULE_BASED",
-                "CONTEXT.ON_DEMAND",
-                "EXECUTION.CONTROLLED",
-            }.issubset(partial_features)
-        )
 
     def test_cross_reference_schema_and_developer_acceptances(self) -> None:
         try:
@@ -76,5 +65,10 @@ class FeatureTraceabilityTests(TestCase):
         schema = json.loads((SPEC / "feature-cross-ref.schema.json").read_text(encoding="utf-8"))
         jsonschema.validate(raw, schema)
         state = json.loads((SPEC / "STATE.json").read_text(encoding="utf-8"))
-        self.assertEqual([], state["featureAcceptances"])
-        self.assertFalse(any(f["implementation_status"] == "verified" for f in raw["features"]))
+        accepted = {entry["featureId"] for entry in state["featureAcceptances"]}
+        verified = {
+            entry["feature_id"]
+            for entry in raw["features"]
+            if entry["implementation_status"] == "verified"
+        }
+        self.assertEqual(accepted, verified)

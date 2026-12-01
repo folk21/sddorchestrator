@@ -10,7 +10,12 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-from sddorchestrator.mo_changes.api import ChangeAction, GitIndexReaderProtocol
+from sddorchestrator.mo_changes.api import (
+    ChangeAction,
+    ChangeValidationError,
+    GitIndexReaderProtocol,
+    verify_context_layout,
+)
 from sddorchestrator.mo_handoff.api import (
     HandoffError,
     HandoffLimits,
@@ -28,6 +33,7 @@ from sddorchestrator.mo_handoff.verify import (
     validate_request,
     verify_archive,
 )
+from sddorchestrator.mo_project.api import ProjectPathError, check_path_spelling
 from sddorchestrator.mo_sdd.api import GitRevisionReaderProtocol, TaskSelectionError
 
 _TRACKED_MODES = frozenset({"100644", "100755"})
@@ -51,6 +57,8 @@ def _existing(root: Path, name: str, max_bytes: int) -> bytes:
             before = os.fstat(stream.fileno())
             if not stat.S_ISREG(before.st_mode) or before.st_size > max_bytes:
                 raise HandoffError("INVALID_SOURCE_FILE")
+            if before.st_nlink != 1:
+                raise HandoffError("PATH_ALIAS_DENIED")
             content = stream.read(max_bytes + 1)
             after = os.fstat(stream.fileno())
     except OSError as exc:
@@ -73,6 +81,10 @@ def _existing(root: Path, name: str, max_bytes: int) -> bytes:
 
 def _target(root: Path, name: str) -> Path:
     """Allow not-yet-created parents without accepting a symlinked ancestor."""
+    try:
+        check_path_spelling(root, name)
+    except ProjectPathError as exc:
+        raise HandoffError(exc.code) from exc
     current = root
     for segment in name.split("/"):
         current = current / segment
@@ -120,20 +132,35 @@ class ChangeSetZipProducer:
 
     def _source_modes(self, request: HandoffRequest, root: Path) -> dict[str, int]:
         """Reject source drift, untracked removals and invalid addition targets."""
+        try:
+            verify_context_layout(request.context, self._index)
+        except ChangeValidationError as exc:
+            raise HandoffError(exc.code) from exc
         modes: dict[str, int] = {}
         for item in request.changes.files:
             target = _target(root, item.path)
-            mode = self._index.file_mode(root, item.path)
+            try:
+                mode = self._index.file_mode(root, item.path)
+            except ChangeValidationError as exc:
+                raise HandoffError(exc.code) from exc
             if mode is not None and mode not in _TRACKED_MODES:
                 raise HandoffError("INDEX_FILE_TYPE_DENIED")
             if item.action == ChangeAction.ADD:
                 if mode is not None or target.exists():
                     raise HandoffError("ADD_TARGET_EXISTS")
+                try:
+                    self._index.verify_source(root, request.context.base_commit, item.path, None)
+                except ChangeValidationError as exc:
+                    raise HandoffError(exc.code) from exc
                 modes[item.path] = 0o644
                 continue
             if mode is None:
                 raise HandoffError("NOT_TRACKED")
             source = _existing(root, item.path, self._limits.max_file_bytes)
+            try:
+                self._index.verify_source(root, request.context.base_commit, item.path, source)
+            except ChangeValidationError as exc:
+                raise HandoffError(exc.code) from exc
             if hashlib.sha256(source).hexdigest() != item.old_sha256:
                 raise HandoffError("STALE_SOURCE_HASH")
             if item.action == ChangeAction.MODIFY and source == item.new_content:

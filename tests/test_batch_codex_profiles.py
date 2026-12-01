@@ -3,16 +3,14 @@
 from __future__ import annotations
 
 import hashlib
-import io
 import json
-import zipfile
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from sddorchestrator.mo_context.api import BatchContextArchive, ContextBundle
+from sddorchestrator.mo_context.api import BatchContextArchive, ContextBundle, pack_context_archive
 from sddorchestrator.mo_models.api import (
     BatchCodexProfileError,
     BatchCodexTransportProtocol,
@@ -193,6 +191,19 @@ class BatchCodexProfileTests(TestCase):
         self.assertEqual("BATCH_PROFILE_ALIAS_UNMAPPED", missing.exception.code)
         self.assertEqual(0, self.fake.probe_count)
 
+    def test_native_candidate_is_not_admitted_to_existing_batch_policy(self) -> None:
+        raw = policy_bytes(self.fingerprint).replace(
+            b"CONTROLLED_PROPOSAL", b"NATIVE_PROPOSAL_AGENT"
+        )
+        with self.assertRaises(BatchCodexProfileError) as parsed:
+            parse_trusted_codex_profiles(raw)
+        self.assertEqual("BATCH_PROFILE_CONFIG_INVALID", parsed.exception.code)
+        native = replace(self.policy.profiles[0], mode=ExecutionMode.NATIVE_PROPOSAL_AGENT)
+        self.policy = replace(self.policy, profiles=(native, self.policy.profiles[1]))
+        self.fake.capabilities = replace(self.observed, native_proposal_agent=_SUPPORTED)
+        self.reject("BATCH_PROFILE_CONFIG_INVALID")
+        self.assertEqual(0, self.fake.probe_count)
+
     def test_model_output_and_mode_must_have_explicit_supported_evidence(self) -> None:
         self.fake.capabilities = replace(self.observed, structured_output=CapabilityEvidence())
         self.reject("BATCH_CODEX_OUTPUT_UNVERIFIED")
@@ -232,11 +243,26 @@ class BatchCodexProfileTests(TestCase):
 
     def test_request_binds_archive_and_default_transport_is_refusal_only(self) -> None:
         self.resolve()
-        manifest = json.dumps({"task_id": "MVP02-BT-T03", "git_sha": "a" * 40}).encode()
-        stream = io.BytesIO()
-        with zipfile.ZipFile(stream, "w") as packed:
-            packed.writestr("manifest.json", manifest)
-        content = stream.getvalue()
+        manifest = json.dumps(
+            {
+                "schema_version": 1,
+                "task_id": "MVP02-BT-T03",
+                "git_sha": "a" * 40,
+                "git_branch": "feature/test",
+                "area": "CODE",
+                "extra_round": 0,
+                "dependency_mode": "fallback",
+                "module_map_sha256": None,
+                "plan_sha256": "b" * 64,
+                "task_section_sha256": "c" * 64,
+                "parent_manifest_sha256": None,
+                "files": [],
+                "change_paths": ["src/sddorchestrator/mo_models/batch_codex.py"],
+            },
+            sort_keys=True,
+            separators=(",", ":"),
+        ).encode()
+        content = pack_context_archive(manifest, ())
         context = ContextBundle(
             repository=Path(self.temp.name),
             task_id="MVP02-BT-T03",
@@ -260,6 +286,10 @@ class BatchCodexProfileTests(TestCase):
             dependency_mode="fallback",
             extra_round=0,
         )
+        native = replace(self.policy.profiles[0], mode=ExecutionMode.NATIVE_PROPOSAL_AGENT)
+        with self.assertRaises(BatchCodexProfileError) as invalid:
+            prepare_batch_codex_request(archive, native, role="work")
+        self.assertEqual("BATCH_CODEX_REQUEST_INVALID", invalid.exception.code)
         request = prepare_batch_codex_request(archive, self.policy.profiles[0], role="work")
         real = RefusalOnlyBatchCodexTransport()
         self.assertEqual(RunStatus.BLOCKED, real.execute(request).status)
