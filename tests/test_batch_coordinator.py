@@ -129,12 +129,15 @@ class FixtureContexts:
     def __init__(self) -> None:
         self.rounds: list[int] = []
         self.rebind = False
+        self.replace_previous = False
 
     def build(self, repository: Path, request: BatchContextArchiveRequest) -> BatchContextArchive:
         self.rounds.append(request.extra_round)
         task = request.task
         files = (ContextFile(PATH, "owner", sha(b"source"), "source"),)
         if request.extra_round:
+            if self.replace_previous:
+                files = (ContextFile(PATH, "owner", sha(b"changed"), "changed"),)
             files += (ContextFile(EXTRA, "approved-extra-read", sha(b"extra"), "extra"),)
         manifest = json.dumps(
             {
@@ -251,6 +254,7 @@ class FixtureLocal:
             PREDECESSOR: self.status(PREDECESSOR, "committed")
         }
         self.unknown = False
+        self.contradictory = False
         self.check_failure = False
         self.recovered = False
         self.inspections: list[str] = []
@@ -307,7 +311,10 @@ class FixtureLocal:
         )
         status = self.status(patch, phase)
         self.statuses[patch] = status
-        return BatchLocalObservation(StepResult(operation, StepOutcome.CONFIRMED, 0, None, status))
+        observed_operation = "FMT" if self.contradictory and operation == "APL" else operation
+        return BatchLocalObservation(
+            StepResult(observed_operation, StepOutcome.CONFIRMED, 0, None, status)
+        )
 
     def correction_ready(
         self, repository: Path, failed_patch: str, baseline: GitSnapshot, previous_patch: str | None
@@ -450,6 +457,29 @@ class BatchCoordinatorTests(TestCase):
         self.assertEqual("BATCH_CONTEXT_BUDGET_EXHAUSTED", report.error_code)
         self.assertEqual(2, report.model_calls)
         self.assertEqual([], self.local.steps)
+
+    def test_context_extension_cannot_replace_previous_source(self) -> None:
+        self.contexts.replace_previous = True
+        self.worker.replies = ["context", "patch"]
+        report = self.coordinator().run(self.request)
+        self.assertEqual("BLOCKED", report.status)
+        self.assertEqual("BATCH_CONTEXT_IDENTITY_INVALID", report.error_code)
+        self.assertEqual(1, report.model_calls)
+        self.assertEqual([], self.local.steps)
+        self.assertEqual([], self.handoffs.requests)
+
+    def test_contradictory_confirmed_stage_is_unknown_and_stops_continuation(self) -> None:
+        self.local.contradictory = True
+        report = self.coordinator().run(self.request)
+        self.assertEqual("UNKNOWN", report.status)
+        self.assertEqual(0, report.session.cursor)
+        self.assertEqual(["APL"], [operation for _, operation in self.local.steps])
+        attempt = report.tasks[0].attempts[0]
+        record = self.journal.get_operation(attempt.run_id, attempt.attempt, 1)
+        assert record is not None
+        self.assertEqual(OperationOutcome.UNKNOWN, record.outcome)
+        self.assertEqual(report, self.coordinator().run(self.request))
+        self.assertEqual(1, len(self.local.steps))
 
     def test_unverified_handoff_stops_without_retry_or_local_operations(self) -> None:
         self.handoffs.invalid_observation = True

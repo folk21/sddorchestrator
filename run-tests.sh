@@ -2,6 +2,9 @@
 set -eu
 cd "$(dirname "$0")"
 export PYTHONDONTWRITEBYTECODE=1
+
+. ./scripts/check-python.sh
+select_check_python yaml jsonschema ruff pyright pytest
 export PYTHONPATH="${PWD}/src${PYTHONPATH:+:${PYTHONPATH}}"
 
 run_with_heartbeat() {
@@ -29,13 +32,13 @@ run_with_heartbeat() {
 }
 
 printf '%s\n' '==> SDD structural validation'
-run_with_heartbeat python3 -B tools/specs/validate_docs.py
-run_with_heartbeat python3 -B tools/specs/validate_state.py
+run_with_heartbeat "$CHECK_PYTHON" -B tools/specs/validate_docs.py
+run_with_heartbeat "$CHECK_PYTHON" -B tools/specs/validate_state.py
 printf '%s\n' '==> Ruff check'
-run_with_heartbeat python3 -m ruff check --no-cache src tests scripts tools/specs
+run_with_heartbeat "$CHECK_PYTHON" -m ruff check --no-cache src tests scripts tools/specs
 printf '%s\n' '==> Ruff format check'
-run_with_heartbeat python3 -m ruff format --check src tests scripts tools/specs
+run_with_heartbeat "$CHECK_PYTHON" -m ruff format --check src tests scripts tools/specs
 printf '%s\n' '==> Pyright strict type check'
-run_with_heartbeat python3 -m pyright --project pyproject.toml
+run_with_heartbeat "$CHECK_PYTHON" -m pyright --project pyproject.toml
 printf '%s\n' '==> Pytest (unit, architecture and integration)'
-run_with_heartbeat python3 -B -m pytest -p no:cacheprovider tests
+run_with_heartbeat "$CHECK_PYTHON" -B -m pytest -p no:cacheprovider tests

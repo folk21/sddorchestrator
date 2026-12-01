@@ -1,17 +1,37 @@
-"""Validated on-demand context requests and fail-closed attempt budgets."""
+"""Shared proposal, context continuation and local operation invariants."""
 
 import json
+import re
+from pathlib import Path
 from typing import cast
 
-from sddorchestrator.mo_models.api import TokenUsage
+from sddorchestrator.mo_apatch.api import ApatchStatus, StepOutcome, StepResult
+from sddorchestrator.mo_context.api import ContextBundle
+from sddorchestrator.mo_models.api import ModelReply, ModelResult, ReplyKind, RunStatus, TokenUsage
 from sddorchestrator.mo_orchestration.api import LoopError
-from sddorchestrator.mo_storage.api import UsageEvidence, UsageSource
+from sddorchestrator.mo_sdd.api import BatchSelectedTask, SelectedTask
+from sddorchestrator.mo_storage.api import (
+    OperationIntent,
+    OperationOutcome,
+    OperationRecord,
+    UsageEvidence,
+    UsageSource,
+)
 
 
 def requested_paths(payload: str, permitted: tuple[str, ...]) -> tuple[str, ...]:
     """Accept a compact untrusted NEEDS_CONTEXT request with no new write rights."""
+
+    def unique_pairs(pairs: list[tuple[str, object]]) -> dict[str, object]:
+        result: dict[str, object] = {}
+        for key, value in pairs:
+            if key in result:
+                raise LoopError("CONTEXT_REQUEST_INVALID")
+            result[key] = value
+        return result
+
     try:
-        data: object = json.loads(payload)
+        data: object = json.loads(payload, object_pairs_hook=unique_pairs)
     except json.JSONDecodeError as exc:
         raise LoopError("CONTEXT_REQUEST_INVALID") from exc
     if not isinstance(data, dict):
@@ -63,3 +83,114 @@ def usage_evidence(
         provider=provider or None,
         model=model or None,
     )
+
+
+def context_matches(
+    repository: Path,
+    task: SelectedTask | BatchSelectedTask,
+    bundle: ContextBundle,
+    change_paths: tuple[str, ...],
+) -> bool:
+    """Check the common task identity before a proposal or a model dispatch."""
+    commit = task.base_commit if isinstance(task, SelectedTask) else task.source_commit
+    branch = task.branch if isinstance(task, SelectedTask) else task.source_branch
+    try:
+        same_repository = bundle.repository.resolve(strict=True) == repository.resolve(strict=True)
+    except (OSError, RuntimeError):
+        return False
+    return (
+        same_repository
+        and bundle.task_id == task.task_id
+        and bundle.base_commit == commit
+        and bundle.branch == branch
+        and bundle.area == task.area
+        and bundle.task_type == task.task_type
+        and bundle.run_type == task.run_type
+        and bundle.change_paths == tuple(sorted(set(change_paths)))
+        and (not isinstance(task, SelectedTask) or bundle.feature_ids == task.feature_ids)
+    )
+
+
+def context_additions(previous: ContextBundle, current: ContextBundle) -> frozenset[str] | None:
+    """A continuation may add files, never replace or remove previous context."""
+    old = {file.path: file for file in previous.files}
+    new = {file.path: file for file in current.files}
+    if (
+        len(old) != len(previous.files)
+        or len(new) != len(current.files)
+        or previous.feature_ids != current.feature_ids
+        or any(new.get(path) != file for path, file in old.items())
+    ):
+        return None
+    return frozenset(new.keys() - old.keys())
+
+
+def require_completed_reply(
+    result: ModelResult, model: str, base_commit: str, max_output_bytes: int
+) -> ModelReply:
+    """Only a completed, source-bound and bounded reply can enter the next stage."""
+    reply = result.reply
+    if (
+        result.status is not RunStatus.COMPLETED
+        or result.error_code is not None
+        or result.model != model
+        or reply is None
+        or type(reply.kind) is not ReplyKind
+    ):
+        raise LoopError("MODEL_REPLY_UNVERIFIED")
+    if reply.base_commit != base_commit:
+        raise LoopError("INVALID_REPLY_BASE")
+    try:
+        if len(reply.payload.encode("utf-8")) > max_output_bytes:
+            raise LoopError("MODEL_OUTPUT_EXCEEDED")
+    except UnicodeEncodeError as exc:
+        raise LoopError("MODEL_REPLY_UNVERIFIED") from exc
+    return reply
+
+
+def matches_status(
+    status: ApatchStatus | None,
+    patch: str,
+    branch: str,
+    phase: str,
+    current_branch: str | None = None,
+) -> bool:
+    """Require the same observed status identity across local workflows."""
+    return bool(
+        status is not None
+        and status.patch == patch
+        and status.planned_branch == branch
+        and status.current_branch == (current_branch or branch)
+        and status.actual_branch == branch
+        and status.phase == phase
+        and status.patch_applied is True
+        and not status.conflicts
+        and re.fullmatch(r"[a-f0-9]{64}", status.output_sha256)
+    )
+
+
+def confirmed_operation(
+    intent: OperationIntent, result: StepResult, current_branch: str | None = None
+) -> OperationRecord | None:
+    """Normalize only consistent stage observations; callers still check Git and grants."""
+    phase = {
+        "APL": "patch_applied",
+        "BRN": "patch_applied",
+        "FMT": "patch_applied",
+        "CHK": "verified",
+        "CMT": "committed",
+    }.get(intent.operation)
+    status = result.status
+    if (
+        phase is None
+        or result.operation != intent.operation
+        or result.outcome is not StepOutcome.CONFIRMED
+        or result.exit_code != 0
+        or result.error_code is not None
+        or status is None
+        or not matches_status(
+            status, intent.patch_name, intent.expected_branch, phase, current_branch
+        )
+    ):
+        return None
+    return OperationRecord(intent, OperationOutcome.CONFIRMED, 0, status.output_sha256)

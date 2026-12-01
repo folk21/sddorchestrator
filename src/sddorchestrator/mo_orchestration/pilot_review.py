@@ -26,11 +26,13 @@ from sddorchestrator.mo_models.api import (
     default_pilot_security_inspector,
 )
 from sddorchestrator.mo_orchestration.api import (
+    LoopError,
     LoopStatus,
     PilotNativeReviewRequest,
     PilotProposalReviewRequest,
     PilotProposalReviewResult,
 )
+from sddorchestrator.mo_orchestration.states import context_matches, require_completed_reply
 from sddorchestrator.mo_project.api import ProjectPathError, validate_write_path
 from sddorchestrator.mo_sdd.api import GitRevisionReaderProtocol, GitSnapshot, TaskSourceProtocol
 
@@ -64,19 +66,12 @@ def _matches_task(request: _ReviewRequest) -> bool:
         and selection.mode is mode
         and auth is not None
         and auth.authorizes(context.repository, task)
-        and context.task_id == task.task_id
-        and context.base_commit == task.base_commit
-        and context.branch == task.branch
-        and context.task_type == task.task_type
-        and context.area == task.area
-        and context.run_type == task.run_type
-        and context.feature_ids == task.feature_ids
+        and context_matches(context.repository, task, context, expected)
         and _SHA40.fullmatch(task.base_commit) is not None
         and _SHA256.fullmatch(context.manifest_sha256) is not None
         and context.manifest_sha256 == request.expected_manifest_sha256
         and bool(expected)
         and expected == request.approved_change_paths
-        and context.change_paths == expected
         and bool(selection.model_request.model.strip())
     )
 
@@ -247,15 +242,16 @@ class PilotProposalReviewer:
             and candidate.usage == observation.usage
         ):
             return _blocked("PILOT_REVIEW_MODEL_BLOCKED")
-        reply = candidate.reply
+        model_request = request.security.selection.model_request
+        try:
+            reply = require_completed_reply(
+                candidate, model_request.model, context.base_commit, model_request.max_output_bytes
+            )
+        except LoopError:
+            return _failed("PILOT_REVIEW_CANDIDATE_UNVERIFIED")
         if (
-            candidate.status is not RunStatus.COMPLETED
-            or candidate.error_code is not None
-            or candidate.provider != "codex-cli"
-            or candidate.model != request.security.selection.model_request.model
-            or reply is None
+            candidate.provider != "codex-cli"
             or reply.kind is not ReplyKind.PATCH
-            or reply.base_commit != context.base_commit
             or candidate.usage != observation.usage
         ):
             return _failed("PILOT_REVIEW_CANDIDATE_UNVERIFIED")

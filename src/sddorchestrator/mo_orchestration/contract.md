@@ -11,8 +11,13 @@ description: Bounded selected-task composition, context export, and durable loca
 context, an injected model executor, ChangeSet validation, ZIP handoff and
 persistent run evidence. The selected task, plan, source SHA, branch, area,
 feature IDs and change scope remain pinned across additional context requests.
-Models cannot approve tasks or widen write permission; stale responses or Git
-drift fail before handoff.
+All proposal routes share the task/context identity and completed-reply checks.
+Single-task and batch calls reselect the authorized task around dispatch; a
+changed task or an uncertain dispatch cannot publish a proposal. Completed
+replies must match the requested model and base and respect the output bound.
+Mode-specific provider, usage and capability checks remain separate. Models
+cannot approve tasks or widen write permission; stale responses or Git drift fail
+before handoff.
 
 Runs acquire a nonblocking checkout-directory lock in addition to the external
 owner-private lock path. Cooperating local processes cannot bypass it by choosing
@@ -21,7 +26,9 @@ other Git worktrees, noncooperating tools or remote hosts. Runs allow at most
 three model calls, two
 allowlisted context rounds and one verified candidate ZIP. `NEEDS_CONTEXT`
 accepts exactly a JSON `paths` array of up to eight unique authorized paths;
-repeats and exhausted budgets block. Failed model/validation/handoff operations
+repeated keys, repeats and exhausted budgets block. Both single-task and batch
+continuations preserve every prior context fragment and its identity; additions
+must be requested and allowlisted. Failed model/validation/handoff operations
 never yield a successful candidate. All proposal entry points use the shared
 review-only publication boundary in `mo_handoff`; contradictory returned artifact
 identity is `UNKNOWN`, not a retryable validation failure. Single and batch
@@ -33,7 +40,10 @@ applied, checked, committed or accepted code.
 Local `apatch` integration is disabled by default. Explicitly authorized
 DEVELOP follow-ups require verified predecessor identity, branch, ZIP and an
 injected client. SQLite operation intent is recorded before every `APL`, `FMT`
-or `CMT`; uncertain results stop with `UNKNOWN`, without automatic retry.
+or `CMT`. Single-task and batch share the confirmation rule for operation, exit
+code, matching PATCH/branch/phase, conflict-free STS and status digest; uncertain
+results stop with `UNKNOWN`, without automatic retry. Independent adapter and
+batch Git evidence remain required.
 Initial `BRN`, canonical `CHK`, remote publication and model-driven repairs are
 not exposed by this loop.
 

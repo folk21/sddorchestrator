@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import cast
 from uuid import uuid4
 
-from sddorchestrator.mo_apatch.api import ApatchError, ApatchStatus, StepOutcome
+from sddorchestrator.mo_apatch.api import ApatchError, StepOutcome
 from sddorchestrator.mo_changes.api import CandidateKind, CandidatePayload, ChangeValidationError
 from sddorchestrator.mo_context.api import (
     BatchContextArchive,
@@ -53,7 +53,14 @@ from sddorchestrator.mo_orchestration.api import (
     LoopError,
 )
 from sddorchestrator.mo_orchestration.lock import exclusive_run_lock
-from sddorchestrator.mo_orchestration.states import usage_evidence
+from sddorchestrator.mo_orchestration.states import (
+    confirmed_operation,
+    context_additions,
+    context_matches,
+    matches_status,
+    require_completed_reply,
+    usage_evidence,
+)
 from sddorchestrator.mo_sdd.api import (
     BatchAuthorizationSourceProtocol,
     BatchSelectedTask,
@@ -395,25 +402,29 @@ class BatchCoordinator:
         )
         bundle = archive.context
         if (
-            bundle.repository != request.repository
-            or bundle.task_id != task.task_id
-            or bundle.base_commit != task.source_commit
-            or bundle.branch != task.source_branch
-            or bundle.area != task.area
-            or bundle.task_type != task.task_type
-            or bundle.run_type != task.run_type
-            or bundle.change_paths != tuple(sorted(set(scope.change_paths)))
+            not context_matches(request.repository, task, bundle, scope.change_paths)
             or archive.extra_round != round_number
             or archive.manifest_sha256 != bundle.manifest_sha256
             or not 0 < len(archive.zip_bytes) <= request.max_archive_bytes
             or archive.sha256 != _sha(archive.zip_bytes)
         ):
             raise LoopError("BATCH_CONTEXT_IDENTITY_INVALID")
-        if previous is not None and not (
-            {file.path for file in archive.context.files}
-            - {file.path for file in previous.context.files}
-        ):
-            raise LoopError("BATCH_CONTEXT_ALREADY_PROVIDED")
+        if previous is not None:
+            additions = context_additions(previous.context, bundle)
+            if extension is None:
+                raise LoopError("BATCH_CONTEXT_IDENTITY_INVALID")
+            requested = set(extension.requested_paths)
+            requested.update(
+                path for symbol, path in scope.symbol_paths if symbol in extension.requested_symbols
+            )
+            if (
+                additions is None
+                or not additions <= requested
+                or not additions <= set(scope.allowed_extra_paths)
+            ):
+                raise LoopError("BATCH_CONTEXT_IDENTITY_INVALID")
+            if not additions:
+                raise LoopError("BATCH_CONTEXT_ALREADY_PROVIDED")
         return archive
 
     def _operations(self, attempt: BatchTaskAttempt) -> tuple[OperationRecord, ...]:
@@ -423,26 +434,6 @@ class BatchCoordinator:
             if record is not None:
                 records.append(record)
         return tuple(records)
-
-    @staticmethod
-    def _matches_status(
-        status: ApatchStatus | None,
-        patch: str,
-        branch: str,
-        phase: str,
-        current_branch: str | None = None,
-    ) -> bool:
-        return bool(
-            status is not None
-            and status.patch == patch
-            and status.planned_branch == branch
-            and status.current_branch == (current_branch or branch)
-            and status.actual_branch == branch
-            and status.phase == phase
-            and status.patch_applied is True
-            and not status.conflicts
-            and _DIGEST.fullmatch(status.output_sha256)
-        )
 
     def _predecessor(
         self,
@@ -473,7 +464,7 @@ class BatchCoordinator:
             patch = commit.intent.patch_name
         if patch is not None:
             status = self._local.inspect(request.repository, patch)
-            if not self._matches_status(status, patch, session.feature_branch, "committed"):
+            if not matches_status(status, patch, session.feature_branch, "committed"):
                 raise LoopError("BATCH_PREDECESSOR_UNVERIFIED")
         return patch
 
@@ -524,38 +515,18 @@ class BatchCoordinator:
             result = observation.result
             after = self._git.inspect(request.repository)
             branch = local.handoff.feature_branch
-            phase = (
-                "committed"
-                if operation == "CMT"
-                else "verified"
-                if operation == "CHK"
-                else "patch_applied"
-            )
             expected_branch = before.branch if operation == "APL" and not followup else branch
-            status_ok = self._matches_status(
-                result.status, intent.patch_name, branch, phase, expected_branch
-            )
+            confirmed = confirmed_operation(intent, result, expected_branch)
             git_ok = after.branch == expected_branch and (
                 after.clean and _SHA.fullmatch(after.head) is not None and after.head != before.head
                 if operation == "CMT"
                 else not after.clean and after.head == before.head
             )
-            if (
-                result.operation == operation
-                and result.outcome is StepOutcome.CONFIRMED
-                and result.exit_code == 0
-                and status_ok
-                and git_ok
-                and result.status is not None
-            ):
-                self._journal.observe_operation(
-                    OperationRecord(
-                        intent, OperationOutcome.CONFIRMED, 0, result.status.output_sha256
-                    )
-                )
+            if confirmed is not None and git_ok:
+                self._journal.observe_operation(confirmed)
                 if operation == "CMT":
                     return _AttemptOutcome(
-                        "COMMITTED", commit=after.head, status_sha256=result.status.output_sha256
+                        "COMMITTED", commit=after.head, status_sha256=confirmed.status_sha256
                     )
                 return None
             diagnostic = observation.diagnostics
@@ -569,7 +540,7 @@ class BatchCoordinator:
                 and diagnostic.outcome == "CHECK_FAILED"
                 and diagnostic.code == "BATCH_APATCH_CHECK_FAILED"
                 and result.status is not None
-                and self._matches_status(result.status, intent.patch_name, branch, "patch_applied")
+                and matches_status(result.status, intent.patch_name, branch, "patch_applied")
                 and diagnostic.status_sha256 == result.status.output_sha256
                 and _DIGEST.fullmatch(diagnostic.stdout_sha256) is not None
                 and _DIGEST.fullmatch(diagnostic.stderr_sha256) is not None
@@ -762,11 +733,17 @@ class BatchCoordinator:
                 )
             if result.status is not RunStatus.COMPLETED:
                 raise LoopError("BATCH_MODEL_STATUS_INVALID")
-            reply = result.reply
-            if reply is None or reply.base_commit != task.source_commit:
-                raise LoopError("BATCH_REPLY_IDENTITY_INVALID")
-            if len(reply.payload.encode("utf-8")) > profile.max_output_bytes:
-                raise LoopError("BATCH_MODEL_OUTPUT_EXCEEDED")
+            try:
+                reply = require_completed_reply(
+                    result, profile.model_id, task.source_commit, profile.max_output_bytes
+                )
+            except LoopError as exc:
+                code = (
+                    "BATCH_MODEL_OUTPUT_EXCEEDED"
+                    if exc.code == "MODEL_OUTPUT_EXCEEDED"
+                    else "BATCH_REPLY_IDENTITY_INVALID"
+                )
+                raise LoopError(code) from exc
             if reply.kind is ReplyKind.NEEDS_CONTEXT:
                 if archive.extra_round >= request.max_context_rounds:
                     raise LoopError("BATCH_CONTEXT_BUDGET_EXHAUSTED")

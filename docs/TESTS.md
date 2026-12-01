@@ -8,7 +8,7 @@ description: Actual local check scripts, test ownership and deferred acceptance 
 ## Check commands
 
 The repository has two different scripts. Run them from the checkout root
-with the developer dependencies installed in the active Python environment:
+with the developer dependencies installed in the selected Python environment:
 
 ```sh
 sh ./run-format.sh
@@ -24,9 +24,12 @@ evidence. `run-tests.sh` is intended to be read-only and runs, in order:
 3. Pyright strict type check using `pyproject.toml`.
 4. A single `pytest` collection of unit, architecture and integration tests (including `unittest.TestCase`).
 
-Both scripts use `python3` and require installed tools in that interpreter's
-environment. Missing Ruff, Pyright or other dev dependencies fail rather
-than silently skip. For a focused read-only run:
+Both scripts use one interpreter: an explicitly supplied absolute `SDDO_PYTHON`
+path, otherwise the active `VIRTUAL_ENV/bin/python3`, otherwise the repository's
+`.venv/bin/python3`. They do not fall back to a global Python. A preflight prints
+the selected interpreter and checks Python 3.12+ and required dependencies before
+formatting or verification. Missing dependencies stop the command; activate the
+intended environment and install `.[dev]` manually. For a focused read-only run:
 
 ```sh
 PYTHONPATH=src python3 -B -m unittest discover -s tests -p 'test_*.py' -v

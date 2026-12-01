@@ -3,5 +3,8 @@ set -eu
 cd "$(dirname "$0")"
 export PYTHONDONTWRITEBYTECODE=1
 
-python3 -m ruff check --fix --no-cache src tests scripts tools/specs
-python3 -m ruff format src tests scripts tools/specs
+. ./scripts/check-python.sh
+select_check_python ruff
+
+"$CHECK_PYTHON" -m ruff check --fix --no-cache src tests scripts tools/specs
+"$CHECK_PYTHON" -m ruff format src tests scripts tools/specs
