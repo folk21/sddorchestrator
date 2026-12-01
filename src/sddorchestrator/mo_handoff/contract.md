@@ -11,7 +11,8 @@ description: Verified, non-mutating-source ZIP packaging of bounded ChangeSet re
 context, external destination and full operator-supplied commit message. It
 independently rechecks task/write scope, clean HEAD and branch, tracked file
 modes, committed blob or absence, original/final hashes, size budgets, shared
-write policy and parent path collisions, registry identity
+write policy (including independently verified committed target layout or its
+absence) and parent path collisions, registry identity
 and destination safety. It does not modify source or invoke models, `apatch`,
 checks, Git mutations or publication.
 

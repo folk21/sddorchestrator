@@ -19,13 +19,19 @@ from sddorchestrator.mo_context.api import (
     ContextRequest,
 )
 from sddorchestrator.mo_context.policy import (
-    TARGET_LAYOUT_PATH,
     PinnedSource,
     relative_path,
     safe_resolve,
     target_layout,
 )
-from sddorchestrator.mo_project.api import ProjectPathError, check_path_set, validate_write_path
+from sddorchestrator.mo_project.api import (
+    SOURCE_SUFFIXES,
+    TARGET_LAYOUT_PATH,
+    ProjectPathError,
+    TargetLayout,
+    check_path_set,
+    validate_write_path,
+)
 from sddorchestrator.mo_sdd.api import (
     GitRevisionReaderProtocol,
     GitSnapshot,
@@ -84,19 +90,28 @@ def _feature_files(
 
 
 def _owner_roots(
-    area: str, explicit: tuple[str, ...], features: tuple[str, ...], source_roots: frozenset[str]
+    area: str, explicit: tuple[str, ...], features: tuple[str, ...], layout: TargetLayout
 ) -> tuple[str, ...]:
     roots = set(explicit)
     for name in features:
         path = relative_path(name)
         if area == "CODE":
-            if path.parts[0] not in source_roots or len(path.parts) < 3:
+            if path.parts[0] not in layout.source_roots or len(path.parts) < (
+                3 if layout.module_root is None else 2
+            ):
                 raise ContextError("AREA_SCOPE_DENIED")
-            roots.add(path.parent.as_posix())
+            module_root = Path(layout.module_root) if layout.module_root is not None else None
+            if module_root is not None and path.is_relative_to(module_root):
+                relative = path.relative_to(module_root)
+                if len(relative.parts) < 2:
+                    raise ContextError("OWNER_SCOPE_REQUIRED")
+                roots.add((module_root / relative.parts[0]).as_posix())
+            else:
+                roots.add(path.parent.as_posix())
         elif area == "DOCS":
             roots.add(name)
         elif area == "E2E_TESTS":
-            if path.parts[0] != "tests":
+            if path.parts[0] not in layout.test_roots:
                 raise ContextError("AREA_SCOPE_DENIED")
             roots.add(name)
     return tuple(sorted(roots))
@@ -219,7 +234,7 @@ class ContextBuilder:
             task.area,
             request.owning_modules,
             automatic_owners if not request.owning_modules else (),
-            source_roots,
+            layout,
         )
         if not owners:
             raise ContextError("OWNER_SCOPE_REQUIRED")
@@ -252,7 +267,7 @@ class ContextBuilder:
             path = relative_path(name)
             if task.area == "CODE":
                 if path.parts[0] not in source_roots or len(path.parts) < (
-                    3 if path.parts[0] == "src" else 2
+                    3 if layout.module_root is None and path.parts[0] == "src" else 2
                 ):
                     raise ContextError("AREA_SCOPE_DENIED")
                 owner_files.update(source.module_files(name))
@@ -263,7 +278,7 @@ class ContextBuilder:
                     raise ContextError("AREA_SCOPE_DENIED")
                 owner_files.add(name)
             else:
-                if path.parts[0] != "tests":
+                if path.parts[0] not in layout.test_roots:
                     raise ContextError("AREA_SCOPE_DENIED")
                 if safe_resolve(root, name).is_dir():
                     owner_files.update(source.module_files(name))
@@ -279,19 +294,25 @@ class ContextBuilder:
             tests.update(tests_from_features)
         for name in sorted(tests):
             path = relative_path(name)
-            if path.parts[0] != "tests" or path.suffix != ".py":
+            if path.parts[0] not in layout.test_roots or path.suffix.lower() not in (
+                SOURCE_SUFFIXES if layout.module_root is not None else {".py"}
+            ):
                 raise ContextError("TEST_SCOPE_DENIED")
             include(name, "focused-test")
 
         for module in dependency_roots:
-            for public_name in ("api.py", "contract.md"):
+            for public_name in layout.public_entrypoints:
                 include(f"{module}/{public_name}", "dependency-public-contract")
 
         for name in sorted(set(request.extra_read_paths)):
             path = relative_path(name)
-            if path.parts[0] == "tests" and path.suffix == ".py":
+            if path.parts[0] in layout.test_roots and path.suffix.lower() in (
+                SOURCE_SUFFIXES if layout.module_root is not None else {".py"}
+            ):
                 include(name, "approved-extra-test")
-            elif path.parts[0] in source_roots and path.name in {"api.py", "contract.md"}:
+            elif path.parts[0] in source_roots and any(
+                name.endswith("/" + public) for public in layout.public_entrypoints
+            ):
                 include(name, "approved-extra-public-contract")
             else:
                 raise ContextError("EXTRA_CONTEXT_DENIED")
@@ -300,7 +321,7 @@ class ContextBuilder:
         try:
             check_path_set(change_paths)
             for name in change_paths:
-                validate_write_path(name, task.area)
+                validate_write_path(name, task.area, layout)
         except ProjectPathError as exc:
             raise ContextError(exc.code) from exc
         for name in change_paths:
@@ -314,7 +335,7 @@ class ContextBuilder:
                 if name not in owner_files:
                     raise ContextError("CHANGE_SCOPE_DENIED")
             elif not (
-                path.parts[0] == "tests"
+                path.parts[0] in layout.test_roots
                 and any(path.is_relative_to(Path(module)) for module in owners)
             ):
                 raise ContextError("CHANGE_SCOPE_DENIED")

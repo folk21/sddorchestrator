@@ -24,7 +24,12 @@ from sddorchestrator.mo_handoff.api import HandoffError, HandoffLimits, HandoffR
 from sddorchestrator.mo_handoff.verify import safe_change_path, validate_request
 from sddorchestrator.mo_handoff.zip_producer import ChangeSetZipProducer
 from sddorchestrator.mo_models.api import ModelReply, ReplyKind
-from sddorchestrator.mo_project.api import ProjectPathError, check_path_set
+from sddorchestrator.mo_project.api import (
+    ProjectPathError,
+    check_path_set,
+    parse_target_layout,
+    validate_write_path,
+)
 from sddorchestrator.mo_sdd.api import TaskSelectionError
 from sddorchestrator.mo_sdd.selection import LocalGitRevisionReader, TaskSelector, read_sdd_file
 
@@ -60,6 +65,55 @@ class ProjectPathPolicyTests(TestCase):
                     validate_path(name, "DOCS")
                 with self.assertRaises(HandoffError):
                     safe_change_path(name, "DOCS")
+
+    def test_custom_layout_cannot_reclassify_protected_roots(self) -> None:
+        good = {
+            "source_roots": ["androidApp", "backend-go"],
+            "module_root": "androidApp",
+            "import_package": None,
+            "public_entrypoints": ["api.kt"],
+            "test_roots": ["checks"],
+        }
+        layout = parse_target_layout(json.dumps(good))
+        self.assertEqual(
+            "androidApp/owner/api.kt",
+            validate_write_path("androidApp/owner/api.kt", "CODE", layout),
+        )
+        self.assertEqual(
+            "checks/owner_test.dart", validate_write_path("checks/owner_test.dart", "CODE", layout)
+        )
+        for root in (
+            "docs",
+            "DOCS",
+            "tests",
+            ".git",
+            "secrets",
+            "build",
+            "credentials",
+            "a/b",
+            "../x",
+        ):
+            with self.subTest(root=root), self.assertRaises(ProjectPathError):
+                parse_target_layout(
+                    json.dumps({**good, "source_roots": [root], "module_root": root})
+                )
+        for altered in (
+            {**good, "source_roots": ["androidApp", "ANDROIDAPP"]},
+            {**good, "test_roots": ["AndroidApp"]},
+            {**good, "public_entrypoints": ["../api.kt"]},
+            {**good, "public_entrypoints": ["private.key"]},
+        ):
+            with self.subTest(altered=altered), self.assertRaises(ProjectPathError):
+                parse_target_layout(json.dumps(altered))
+        for path in (
+            "docs/specs/STATE.json",
+            "androidApp/owner/AGENTS.md",
+            "androidApp/owner/secrets.json",
+            "androidApp/owner/.env",
+            "foreign/owner/api.kt",
+        ):
+            with self.subTest(path=path), self.assertRaises(ProjectPathError):
+                validate_write_path(path, "CODE", layout)
 
     def test_parent_aliases_and_unicode_collisions_are_refused(self) -> None:
         with TemporaryDirectory() as directory:

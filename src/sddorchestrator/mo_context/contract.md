@@ -11,7 +11,8 @@ description: Read-only task context selection, source boundaries and manual snap
 authorized `SelectedTask` at one clean Git HEAD and branch; it does not select
 or authorize tasks. It includes exactly the selected normative task section,
 its plan, applicable `AGENTS.md`, scoped owning source, focused tests and only
-`api.py`/`contract.md` for dependency modules. CODE, DOCS and E2E_TESTS
+the configured public entrypoints (default `api.py`/`contract.md`) for dependency
+modules. CODE, DOCS and E2E_TESTS
 ownership boundaries and shared project read/write classification are independently
 enforced. Canonical operator metadata may be read within authorized scope, but
 never changed by candidates. Case/Unicode-equivalent aliases are refused.
@@ -43,27 +44,34 @@ external sharing.
 ## Batch context archive
 
 `BatchContextArchiveBuilder` accepts a trusted `BatchSelectedTask` and explicit
-CODE module owners. The optional committed `docs/specs/project-layout.json`
-contains exactly `source_roots` (a nonempty subset of `src`, `backend`,
-`frontend`), `module_root` (a canonical path within those roots), and
-`import_package` (a dotted Python package name). For example:
+CODE module owners. Both context builders use the same optional committed
+`docs/specs/project-layout.json` protocol owned by `mo_project`. For example:
 
 ```json
 {
-  "source_roots": ["backend"],
-  "module_root": "backend/services/acme",
-  "import_package": "company.acme"
+  "source_roots": ["shared", "web"],
+  "module_root": "shared",
+  "import_package": null,
+  "public_entrypoints": ["public/api.kt", "contract.md"],
+  "test_roots": ["checks"]
 }
 ```
 
-Without this file, the single-task builder uses the existing source roots;
-the batch builder derives the module root from the common parent of explicit
-owners and the Python package name from that parent's basename. Target layout
-cannot expand global path or candidate permissions. The batch module root
-contains immediate modules with `api.py` and `contract.md`; a committed
-`MODULES.md` there declares direct public dependencies. The shared static Python import check resolves absolute and relative imports,
-rejects non-public cross-module edges and detects stale or cyclic maps; it is
-not a general language or dynamic import analyzer. A missing committed map permits bounded public-only fallback.
+Without the file, the existing Python defaults apply: `src`, `backend`,
+`frontend`, `tests`, and public `api.py`/`contract.md`. The batch builder derives
+its module root from the common parent of explicit owners. A configured
+module root contains immediate modules with the declared relative public files.
+Resolved owning scopes and explicit change paths remain separate; layout does not
+provide read or write authorization. Focused test paths must be in the
+configured test roots and use supported text source suffixes.
+
+A committed `MODULES.md` at the module root declares direct dependencies using
+the first three columns (module, responsibility, direct dependencies); trailing
+navigation columns are permitted. Python mode uses a dotted `import_package`
+and compares the map to static Python imports. Missing Python maps permit
+bounded public-only fallback. Declared mode (`import_package: null`) requires
+explicit public entrypoints and a committed acyclic, complete module map;
+it does not claim language-level import verification and has no fallback.
 Malformed, stale or cyclic maps block archive creation. The archive embeds
 the selected task, its plan and workstream-wide constraints without unrelated
 task bodies, with a

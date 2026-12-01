@@ -1,9 +1,16 @@
 """Public, provider-neutral contracts for task-scoped source context."""
 
+import hashlib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
+from sddorchestrator.mo_project.api import (
+    TARGET_LAYOUT_PATH,
+    ProjectPathError,
+    TargetLayout,
+    parse_target_layout,
+)
 from sddorchestrator.mo_sdd.api import BatchSelectedTask, SelectedTask
 
 
@@ -66,6 +73,23 @@ class ContextBundle:
     manifest_sha256: str
     byte_count: int
     change_paths: tuple[str, ...]
+
+
+def context_layout(context: ContextBundle) -> tuple[TargetLayout, bytes | None]:
+    """Return layout and exact evidence bytes from a trusted context bundle."""
+    entries = tuple(item for item in context.files if item.path == TARGET_LAYOUT_PATH)
+    if not entries:
+        return TargetLayout(), None
+    if len(entries) != 1:
+        raise ContextError("TARGET_LAYOUT_INVALID")
+    entry = entries[0]
+    try:
+        raw = entry.content.encode("utf-8")
+        if entry.reason != "target-layout" or hashlib.sha256(raw).hexdigest() != entry.sha256:
+            raise ContextError("TARGET_LAYOUT_INVALID")
+        return parse_target_layout(entry.content), raw
+    except (ProjectPathError, UnicodeError) as exc:
+        raise ContextError("TARGET_LAYOUT_INVALID") from exc
 
 
 class ContextBuilderProtocol(Protocol):

@@ -31,7 +31,7 @@ from sddorchestrator.mo_context.policy import (
     safe_resolve,
     target_layout,
 )
-from sddorchestrator.mo_project.api import ProjectPathError
+from sddorchestrator.mo_project.api import SOURCE_SUFFIXES, ProjectPathError
 from sddorchestrator.mo_sdd.api import (
     TASK_ID,
     GitRevisionReaderProtocol,
@@ -41,12 +41,11 @@ from sddorchestrator.mo_sdd.api import (
 )
 
 _MODULE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\Z")
+_DECLARED_MODULE = re.compile(r"[A-Za-z_][A-Za-z0-9_-]*\Z")
 _FEATURES = re.compile(r"\*\*Feature IDs:\*\*\s*([^\n]+)")
 _TASK_HEADING = re.compile(rf"^### {TASK_ID}[ \t]*$", re.MULTILINE)
 _ARCHIVE_DATE = (1980, 1, 1, 0, 0, 0)
-_SOURCE_SUFFIXES = frozenset(
-    {".py", ".pyi", ".md", ".json", ".yaml", ".yml", ".toml", ".txt", ".sh"}
-)
+_EXTRA_SUFFIXES = SOURCE_SUFFIXES | {".txt"}
 
 
 def parse_context_extension(payload: object, max_bytes: int = 4096) -> BatchContextExtension:
@@ -106,7 +105,9 @@ def _snapshot(git: GitRevisionReaderProtocol, root: Path) -> GitSnapshot:
         raise ContextError("GIT_UNAVAILABLE") from exc
 
 
-def _module_names(source: PinnedSource, module_root: str) -> dict[str, str]:
+def _module_names(
+    source: PinnedSource, module_root: str, public_entrypoints: tuple[str, ...], python: bool
+) -> dict[str, str]:
     paths = source.paths_under(module_root)
     relative_names = [path[len(module_root) + 1 :] for path in paths]
     children = {name.split("/", 1)[0] for name in relative_names if "/" in name}
@@ -115,8 +116,8 @@ def _module_names(source: PinnedSource, module_root: str) -> dict[str, str]:
     modules: dict[str, str] = {}
     for name in sorted(children):
         prefix = f"{module_root}/{name}"
-        public = tuple(source.has(f"{prefix}/{file}") for file in ("api.py", "contract.md"))
-        if not all(public) or not _MODULE.fullmatch(name):
+        public = tuple(source.has(f"{prefix}/{file}") for file in public_entrypoints)
+        if not all(public) or not (_MODULE if python else _DECLARED_MODULE).fullmatch(name):
             raise ContextError("MODULE_BOUNDARY_MISSING")
         modules[name] = prefix
     if not modules:
@@ -195,7 +196,7 @@ def module_map_edges(text: str, modules: dict[str, str]) -> dict[str, frozenset[
     edges: dict[str, frozenset[str]] = {}
     for row in rows:
         cells = row.split(" | ")
-        if len(cells) != 3 or not cells[0].startswith("`"):
+        if len(cells) < 3 or not cells[0].startswith("`"):
             continue
         name = cells[0].strip("`")
         if name in edges or name not in modules:
@@ -203,7 +204,7 @@ def module_map_edges(text: str, modules: dict[str, str]) -> dict[str, frozenset[
         deps: list[str] = []
         if cells[2] != "None":
             for value in cells[2].split(", "):
-                if not re.fullmatch(r"`[A-Za-z_][A-Za-z0-9_]*`", value):
+                if not re.fullmatch(r"`[A-Za-z_][A-Za-z0-9_-]*`", value):
                     raise ContextError("MODULE_MAP_INVALID")
                 dep = value[1:-1]
                 if dep not in modules or dep == name or dep in deps:
@@ -330,10 +331,12 @@ class BatchContextArchiveBuilder:
         module_root = layout.module_root or next(iter(parents))
         if relative_path(module_root).parts[0] not in layout.source_roots:
             raise ContextError("AREA_SCOPE_DENIED")
-        package = layout.import_package or Path(module_root).name
-        if not all(_MODULE.fullmatch(part) for part in package.split(".")):
+        package = (
+            layout.import_package if layout.module_root is not None else Path(module_root).name
+        )
+        if package is not None and not all(_MODULE.fullmatch(part) for part in package.split(".")):
             raise ContextError("TARGET_LAYOUT_INVALID")
-        modules = _module_names(source, module_root)
+        modules = _module_names(source, module_root, layout.public_entrypoints, package is not None)
         owners: set[str] = set()
         for owner in request.owning_modules:
             if owner not in modules.values():
@@ -348,14 +351,16 @@ class BatchContextArchiveBuilder:
             map_text = source.read(map_name, self._limits.max_file_bytes)
             map_sha = _digest(map_text.encode("utf-8"))
             declared = module_map_edges(map_text, modules)
-            if declared != _import_edges(source, modules, package):
+            if package is not None and declared != _import_edges(source, modules, package):
                 raise ContextError("MODULE_MAP_STALE")
-            mode = "direct"
+            mode = "direct" if package is not None else "declared"
             for owner in owners:
                 name = Path(owner).name
                 deps.update(modules[item] for item in declared[name])
             deps.difference_update(owners)
         else:
+            if package is None:
+                raise ContextError("MODULE_MAP_REQUIRED")
             deps.update(set(modules.values()) - owners)
         task = SelectedTask(
             task_id=selected.task_id,
@@ -433,7 +438,7 @@ class BatchContextArchiveBuilder:
                 raise ContextError("EXTRA_CONTEXT_DENIED")
             for path in sorted(paths):
                 relative = relative_path(path)
-                if relative.suffix.lower() not in _SOURCE_SUFFIXES:
+                if relative.suffix.lower() not in _EXTRA_SUFFIXES:
                     raise ContextError("EXTRA_CONTEXT_DENIED")
                 if path in entries:
                     continue

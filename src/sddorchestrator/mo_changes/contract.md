@@ -30,6 +30,9 @@ validation never changes the checkout or produces a ZIP.
 The branch, clean HEAD, context identity and source content are checked before
 and after validation. Writes require explicit `context.change_paths` within the
 task area and shared project write policy; read access never grants write access.
+The context's layout evidence (including committed absence) is independently
+verified against the source commit before candidate normalization and validation.
+A fabricated, omitted or mismatched committed layout does not expand scope.
 Noncanonical, duplicate, case/Unicode-colliding paths and parent aliases, unsafe metadata/secrets, symlinks, untracked overwrites,
 unexpected fields or Git drift reject the entire proposal with a stable code.
 

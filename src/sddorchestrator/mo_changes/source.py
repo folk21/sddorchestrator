@@ -12,6 +12,7 @@ from sddorchestrator.mo_changes.api import ChangeValidationError
 from sddorchestrator.mo_project.api import (
     PinnedSource,
     ProjectPathError,
+    TargetLayout,
     check_path_spelling,
     validate_write_path,
 )
@@ -20,9 +21,9 @@ _SHA = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})\Z")
 TRACKED_MODES = frozenset({"100644", "100755"})
 
 
-def validate_path(value: object, area: str) -> str:
+def validate_path(value: object, area: str, layout: TargetLayout = TargetLayout()) -> str:
     try:
-        return validate_write_path(value, area)
+        return validate_write_path(value, area, layout)
     except ProjectPathError as exc:
         raise ChangeValidationError(exc.code) from exc
 

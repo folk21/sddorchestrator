@@ -11,9 +11,11 @@ from pathlib import Path
 from typing import Any
 
 from sddorchestrator.mo_changes.api import ChangeAction, FileChange
+from sddorchestrator.mo_context.api import ContextError, context_layout
 from sddorchestrator.mo_handoff.api import HandoffError, HandoffLimits, HandoffRequest
 from sddorchestrator.mo_project.api import (
     ProjectPathError,
+    TargetLayout,
     check_path_set,
     path_identity,
     validate_write_path,
@@ -26,9 +28,9 @@ _SHA = re.compile(r"[0-9a-f]{40}\Z")
 _DIGEST = re.compile(r"[0-9a-f]{64}\Z")
 
 
-def safe_change_path(name: str, area: str) -> None:
+def safe_change_path(name: str, area: str, layout: TargetLayout = TargetLayout()) -> None:
     try:
-        validate_write_path(name, area)
+        validate_write_path(name, area, layout)
     except ProjectPathError as exc:
         raise HandoffError(exc.code) from exc
 
@@ -72,8 +74,12 @@ def validate_request(request: HandoffRequest, limits: HandoffLimits) -> tuple[Fi
     allowed = context.change_paths
     if not allowed or len(set(allowed)) != len(allowed):
         raise HandoffError("CHANGE_SCOPE_REQUIRED")
+    try:
+        layout, _ = context_layout(context)
+    except ContextError as exc:
+        raise HandoffError(exc.code) from exc
     for name in allowed:
-        safe_change_path(name, context.area)
+        safe_change_path(name, context.area, layout)
     try:
         check_path_set(allowed)
     except ProjectPathError as exc:
@@ -82,7 +88,7 @@ def validate_request(request: HandoffRequest, limits: HandoffLimits) -> tuple[Fi
     seen: set[str] = set()
     total = 0
     for item in changes:
-        safe_change_path(item.path, context.area)
+        safe_change_path(item.path, context.area, layout)
         folded = path_identity(item.path)
         if item.path not in permitted or folded in seen:
             raise HandoffError("CHANGE_SCOPE_DENIED")

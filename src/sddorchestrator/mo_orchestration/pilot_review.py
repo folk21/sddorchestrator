@@ -8,6 +8,7 @@ from sddorchestrator.mo_changes.api import (
     ChangeSetValidatorProtocol,
     ChangeValidationError,
 )
+from sddorchestrator.mo_context.api import ContextBundle, ContextError, context_layout
 from sddorchestrator.mo_handoff.api import (
     HandoffError,
     HandoffObservationError,
@@ -90,11 +91,12 @@ def _git_matches(git: GitSnapshot, request: _ReviewRequest) -> bool:
     )
 
 
-def _safe_path(path: str, allowed: frozenset[str], area: str) -> bool:
+def _safe_path(path: str, allowed: frozenset[str], context: ContextBundle) -> bool:
     """A buggy injected validator must not silently widen the edit scope."""
     try:
-        validate_write_path(path, area)
-    except ProjectPathError:
+        layout, _ = context_layout(context)
+        validate_write_path(path, context.area, layout)
+    except (ProjectPathError, ContextError):
         return False
     return path in allowed
 
@@ -206,7 +208,7 @@ class PilotProposalReviewer:
             if not request.commit_message.strip():
                 return _blocked("PILOT_REVIEW_COMMIT_MESSAGE_MISSING")
             allowed = frozenset(request.approved_change_paths)
-            if any(not _safe_path(path, allowed, context.area) for path in allowed):
+            if any(not _safe_path(path, allowed, context) for path in allowed):
                 return _blocked("PILOT_REVIEW_CHANGES_OUT_OF_SCOPE")
             try:
                 result = invoke_model(

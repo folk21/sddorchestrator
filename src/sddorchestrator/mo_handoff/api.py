@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Protocol
 
 from sddorchestrator.mo_changes.api import CandidatePayload, ChangeSet, ChangeValidationError
-from sddorchestrator.mo_context.api import ContextBundle
+from sddorchestrator.mo_context.api import ContextBundle, ContextError, context_layout
 from sddorchestrator.mo_project.api import ProjectPathError, check_path_set, validate_write_path
 from sddorchestrator.mo_sdd.api import BatchSelectedTask
 
@@ -94,18 +94,19 @@ def _review_paths(context: ContextBundle, changes: ChangeSet) -> tuple[str, ...]
     """Check an injected validator's output against the original write scope."""
     paths = tuple(change.path for change in changes.files)
     try:
+        layout, _ = context_layout(context)
         check_path_set(paths)
         if (
             changes.base_commit != context.base_commit
             or not paths
             or len(paths) != len(set(paths))
             or any(
-                validate_write_path(path, context.area) not in context.change_paths
+                validate_write_path(path, context.area, layout) not in context.change_paths
                 for path in paths
             )
         ):
             raise ReviewScopeError("CHANGE_SCOPE_DENIED")
-    except ProjectPathError as exc:
+    except (ProjectPathError, ContextError) as exc:
         raise ReviewScopeError("CHANGE_SCOPE_DENIED") from exc
     return paths
 

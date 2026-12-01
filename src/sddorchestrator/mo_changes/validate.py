@@ -15,6 +15,7 @@ from sddorchestrator.mo_changes.api import (
     ChangeValidationError,
     FileChange,
     GitIndexReaderProtocol,
+    verify_context_layout,
 )
 from sddorchestrator.mo_changes.apply import replace_once
 from sddorchestrator.mo_changes.source import (
@@ -111,6 +112,7 @@ class ChangeSetValidator:
                 raise ChangeValidationError("STALE_REVISION")
 
         inspect()
+        layout = verify_context_layout(context, self._index)
         raw = reply.payload.encode("utf-8")
         if not raw or len(raw) > self._limits.max_payload_bytes:
             raise ChangeValidationError("PAYLOAD_TOO_LARGE")
@@ -135,7 +137,7 @@ class ChangeSetValidator:
         if len(allowed) != len(context.change_paths):
             raise ChangeValidationError("CHANGE_SCOPE_INVALID")
         for name in allowed:
-            validate_path(name, context.area)
+            validate_path(name, context.area, layout)
 
         try:
             check_path_set(context.change_paths)
@@ -149,7 +151,7 @@ class ChangeSetValidator:
         added_paths: list[str] = []
 
         def register(name: object) -> tuple[str, Path, str | None]:
-            path = validate_path(name, context.area)
+            path = validate_path(name, context.area, layout)
             if path not in allowed:
                 raise ChangeValidationError("CHANGE_SCOPE_DENIED")
             folded = path_identity(path)
@@ -258,5 +260,6 @@ class ChangeSetValidator:
             if target.exists() or self._index.file_mode(root, path) is not None:
                 raise ChangeValidationError("ADD_TARGET_EXISTS")
             self._index.verify_source(root, context.base_commit, path, None)
+        verify_context_layout(context, self._index)
         inspect()
         return ChangeSet(context.base_commit, tuple(sorted(changes, key=lambda c: c.path)))

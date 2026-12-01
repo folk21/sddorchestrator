@@ -8,13 +8,25 @@ from sddorchestrator.mo_project.paths import (
     SOURCE_ROOTS as SOURCE_ROOTS,
 )
 from sddorchestrator.mo_project.paths import (
+    SOURCE_SUFFIXES as SOURCE_SUFFIXES,
+)
+from sddorchestrator.mo_project.paths import (
+    TARGET_LAYOUT_PATH as TARGET_LAYOUT_PATH,
+)
+from sddorchestrator.mo_project.paths import (
     ProjectPathError as ProjectPathError,
+)
+from sddorchestrator.mo_project.paths import (
+    TargetLayout as TargetLayout,
 )
 from sddorchestrator.mo_project.paths import (
     check_path_set as check_path_set,
 )
 from sddorchestrator.mo_project.paths import (
     check_path_spelling as check_path_spelling,
+)
+from sddorchestrator.mo_project.paths import (
+    parse_target_layout as parse_target_layout,
 )
 from sddorchestrator.mo_project.paths import (
     path_identity as path_identity,

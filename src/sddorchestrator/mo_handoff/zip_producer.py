@@ -14,6 +14,7 @@ from sddorchestrator.mo_changes.api import (
     ChangeAction,
     ChangeValidationError,
     GitIndexReaderProtocol,
+    verify_context_layout,
 )
 from sddorchestrator.mo_handoff.api import (
     HandoffError,
@@ -131,6 +132,10 @@ class ChangeSetZipProducer:
 
     def _source_modes(self, request: HandoffRequest, root: Path) -> dict[str, int]:
         """Reject source drift, untracked removals and invalid addition targets."""
+        try:
+            verify_context_layout(request.context, self._index)
+        except ChangeValidationError as exc:
+            raise HandoffError(exc.code) from exc
         modes: dict[str, int] = {}
         for item in request.changes.files:
             target = _target(root, item.path)

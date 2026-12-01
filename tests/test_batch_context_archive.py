@@ -5,23 +5,34 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import shutil
 from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
 from unittest import TestCase
-from zipfile import ZipFile
+from zipfile import ZipFile, ZipInfo
 
 from integration.fixture_repo import fixture_git
 
+from sddorchestrator.mo_changes.api import CandidateKind, CandidatePayload, ChangeValidationError
+from sddorchestrator.mo_changes.normalize import BatchCandidateNormalizer
+from sddorchestrator.mo_changes.source import LocalGitIndexReader
+from sddorchestrator.mo_changes.validate import ChangeSetValidator
 from sddorchestrator.mo_context.api import (
     BatchContextArchiveRequest,
     BatchContextExtension,
     ContextError,
     ContextLimits,
+    ContextRequest,
 )
 from sddorchestrator.mo_context.archive import BatchContextArchiveBuilder
-from sddorchestrator.mo_sdd.api import BatchSelectedTask, GitSnapshot
+from sddorchestrator.mo_context.builder import ContextBuilder
+from sddorchestrator.mo_handoff.api import BatchHandoffRequest, HandoffError, HandoffRequest
+from sddorchestrator.mo_handoff.batch import BatchCandidateHandoff
+from sddorchestrator.mo_handoff.zip_producer import ChangeSetZipProducer
+from sddorchestrator.mo_sdd.api import BatchSelectedTask, GitSnapshot, SelectedTask
+from sddorchestrator.mo_sdd.selection import LocalGitRevisionReader
 
 _BRANCH = "feature/context-fixture"
 _SPEC = "docs/specs/active/batch/subspec.md"
@@ -473,6 +484,170 @@ class BatchContextArchiveTests(TestCase):
         with self.assertRaises(ContextError) as rejected:
             self.builder.build(self.root, replace(request, task=self.task))
         self.assertEqual("TARGET_LAYOUT_INVALID", rejected.exception.code)
+
+    def test_non_python_layout_through_context_candidate_and_review_zip(self) -> None:
+        shutil.rmtree(self.root / "src")
+        owner = "shared/owner"
+        change = owner + "/service.kt"
+        dependency = "shared/dep/public/api.kt"
+        test_path = "checks/OwnerTest.kt"
+        for module in ("owner", "dep", "other"):
+            _write(self.root, f"shared/{module}/public/api.kt", f"interface {module.title()}Api\n")
+            _write(self.root, f"shared/{module}/private.kt", "// Private implementation\n")
+        _write(self.root, change, "fun value() = 1\n")
+        _write(self.root, test_path, "fun testValue() = Unit\n")
+        _write(self.root, "web/view.dart", "// Approved extra context\n")
+        mapping = _MAP.replace("mo_", "").splitlines(keepends=True)
+        mapping = [
+            line[:-1] + " Navigation |\n"
+            if line.startswith("| Module ")
+            else line[:-1] + " --- |\n"
+            if line.startswith("| --- ")
+            else line[:-1] + " Public API |\n"
+            if line.startswith("| `")
+            else line
+            for line in mapping
+        ]
+        _write(self.root, "shared/MODULES.md", "".join(mapping))
+        _write(
+            self.root,
+            "docs/specs/feature-cross-ref.yaml",
+            (
+                "features:\n  - feature_id: CONTEXT.RULE_BASED\n"
+                f"    owners: [{change}]\n    test_files: [{test_path}]\n"
+            ),
+        )
+        layout_path = "docs/specs/project-layout.json"
+        layout = {
+            "source_roots": ["shared", "web"],
+            "module_root": "shared",
+            "import_package": None,
+            "public_entrypoints": ["public/api.kt"],
+            "test_roots": ["checks"],
+        }
+        _write(self.root, layout_path, json.dumps(layout))
+        self.commit_fixture()
+        git = LocalGitRevisionReader()
+        index = LocalGitIndexReader()
+        builder = BatchContextArchiveBuilder(git)
+        request = BatchContextArchiveRequest(
+            self.task,
+            (owner,),
+            change_paths=(change, test_path),
+            allowed_extra_paths=("web/view.dart",),
+        )
+        base = builder.build(self.root, request)
+        self.assertEqual("declared", base.dependency_mode)
+        paths = {item.path for item in base.context.files}
+        self.assertIn(change, paths)
+        self.assertIn(dependency, paths)
+        self.assertIn(test_path, paths)
+        self.assertNotIn("shared/dep/private.kt", paths)
+        self.assertNotIn("shared/other/public/api.kt", paths)
+        extended = builder.build(
+            self.root,
+            replace(
+                request,
+                previous=base,
+                extra_round=1,
+                extension=BatchContextExtension(("web/view.dart",), reason="Approved extra"),
+            ),
+        )
+        self.assertIn("web/view.dart", {item.path for item in extended.context.files})
+        selected = SelectedTask(
+            task_id=self.task.task_id,
+            workstream_id=self.task.workstream_id,
+            base_commit=self.task.source_commit,
+            branch=self.task.source_branch,
+            subspec_path=self.task.subspec_path,
+            plan_path=self.task.plan_path,
+            task_type="GEN_CODE",
+            area="CODE",
+            run_type="DEVELOP",
+            dependencies=self.task.dependencies,
+            requirements=(),
+            feature_ids=("CONTEXT.RULE_BASED",),
+            task_section=self.task.task_section,
+            plan_text=self.task.plan_text,
+        )
+        single = ContextBuilder(git).build(
+            self.root,
+            ContextRequest(
+                selected,
+                owning_modules=(owner,),
+                dependency_modules=("shared/dep",),
+                change_paths=(change, test_path),
+            ),
+        )
+        self.assertIn(dependency, {item.path for item in single.files})
+        validator = ChangeSetValidator(git, index)
+        normalizer = BatchCandidateNormalizer(git, index, validator)
+        producer = ChangeSetZipProducer(git, index)
+        handoff = BatchCandidateHandoff(normalizer, producer)
+        old = (self.root / change).read_bytes()
+        new = b"fun value() = 2\n"
+        payload = json.dumps(
+            {
+                "changes": [
+                    {
+                        "action": "modify",
+                        "path": change,
+                        "old_sha256": hashlib.sha256(old).hexdigest(),
+                        "new_content": new.decode(),
+                    }
+                ]
+            }
+        )
+        archive_bytes = io.BytesIO()
+        with ZipFile(archive_bytes, "w") as archive:
+            member = ZipInfo(change)
+            member.create_system = 3
+            member.external_attr = 0o100644 << 16
+            archive.writestr(member, new)
+        candidates = (
+            CandidatePayload(CandidateKind.STRUCTURED, self.task.source_commit, payload),
+            CandidatePayload(
+                CandidateKind.UNIFIED_DIFF,
+                self.task.source_commit,
+                f"--- a/{change}\n+++ b/{change}\n@@ -1 +1 @@\n-fun value() = 1\n+fun value() = 2\n",
+            ),
+            CandidatePayload(CandidateKind.ZIP, self.task.source_commit, archive_bytes.getvalue()),
+        )
+        for i, candidate in enumerate(candidates):
+            with self.subTest(kind=candidate.kind):
+                destination = self.root.parent / f"review-{i}.zip"
+                result = handoff.produce(
+                    BatchHandoffRequest(base.context, self.task, candidate, destination)
+                )
+                self.assertEqual((change,), result.files)
+                with ZipFile(destination) as archive:
+                    self.assertEqual(new, archive.read(f"{self.root.name}/{change}"))
+        self.assertEqual(old, (self.root / change).read_bytes())
+        self.assertTrue(git.inspect(self.root).clean)
+        # A caller cannot widen or omit the committed layout at the change/ZIP boundary.
+        entry = next(item for item in base.context.files if item.path == layout_path)
+        altered = json.dumps({**layout, "source_roots": ["shared", "web", "foreign"]})
+        forged = replace(
+            entry, content=altered, sha256=hashlib.sha256(altered.encode()).hexdigest()
+        )
+        other_files = tuple(item for item in base.context.files if item.path != layout_path)
+        changes = normalizer.normalize(base.context, candidates[0])
+        for files in (other_files, other_files + (forged,)):
+            fake = replace(base.context, files=files)
+            with self.assertRaises(ChangeValidationError):
+                normalizer.normalize(fake, candidates[0])
+            with self.assertRaises(HandoffError):
+                producer.produce(
+                    HandoffRequest(
+                        fake, changes, self.root.parent / "forged.zip", self.task.commit_message
+                    )
+                )
+        self.assertFalse((self.root.parent / "forged.zip").exists())
+        (self.root / "shared/MODULES.md").unlink()
+        self.commit_fixture()
+        with self.assertRaises(ContextError) as rejected:
+            builder.build(self.root, replace(request, task=self.task))
+        self.assertEqual("MODULE_MAP_REQUIRED", rejected.exception.code)
 
     def test_ignored_module_map_and_extra_file_never_enter_archive(self) -> None:
         mapping = self.root / "src/sddorchestrator/MODULES.md"

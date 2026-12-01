@@ -19,11 +19,12 @@ from sddorchestrator.mo_changes.api import (
     ChangeSetValidatorProtocol,
     ChangeValidationError,
     GitIndexReaderProtocol,
+    verify_context_layout,
 )
 from sddorchestrator.mo_changes.source import candidate_path, read_existing, validate_path
 from sddorchestrator.mo_context.api import ContextBundle
 from sddorchestrator.mo_models.api import ModelReply, ReplyKind
-from sddorchestrator.mo_project.api import path_identity
+from sddorchestrator.mo_project.api import TargetLayout, path_identity
 from sddorchestrator.mo_sdd.api import GitRevisionReaderProtocol, TaskSelectionError
 
 _HUNK = re.compile(r"@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@(?: .*)?\Z")
@@ -63,9 +64,9 @@ class BatchCandidateNormalizer(CandidateNormalizerProtocol):
             raise ChangeValidationError("STALE_REVISION")
 
     def _operation(
-        self, context: ContextBundle, path: str, data: bytes | None
+        self, context: ContextBundle, path: str, data: bytes | None, layout: TargetLayout
     ) -> dict[str, object]:
-        name = validate_path(path, context.area)
+        name = validate_path(path, context.area, layout)
         if name not in context.change_paths:
             raise ChangeValidationError("CHANGE_SCOPE_DENIED")
         if data is not None:
@@ -90,7 +91,9 @@ class BatchCandidateNormalizer(CandidateNormalizerProtocol):
             return {"action": "delete", "path": name, "old_sha256": digest}
         return {"action": "modify", "path": name, "old_sha256": digest, "new_content": final}
 
-    def _unified(self, context: ContextBundle, payload: str) -> list[dict[str, object]]:
+    def _unified(
+        self, context: ContextBundle, payload: str, layout: TargetLayout
+    ) -> list[dict[str, object]]:
         if not payload or "\x00" in payload or not payload.endswith("\n"):
             raise ChangeValidationError("DIFF_INVALID")
         lines = payload.splitlines(keepends=True)
@@ -118,7 +121,7 @@ class BatchCandidateNormalizer(CandidateNormalizerProtocol):
                 path = old_label[2:]
                 if new_label not in ("/dev/null", f"b/{path}"):
                     raise ChangeValidationError("DIFF_RENAME_UNSUPPORTED")
-                validate_path(path, context.area)
+                validate_path(path, context.area, layout)
                 if path not in context.change_paths:
                     raise ChangeValidationError("CHANGE_SCOPE_DENIED")
                 source = read_existing(
@@ -194,14 +197,16 @@ class BatchCandidateNormalizer(CandidateNormalizerProtocol):
             if new_label == "/dev/null":
                 if final:
                     raise ChangeValidationError("DIFF_HUNK_MISMATCH")
-                operations.append(self._operation(context, path, None))
+                operations.append(self._operation(context, path, None, layout))
             else:
-                operations.append(self._operation(context, path, final))
+                operations.append(self._operation(context, path, final, layout))
             if position < len(lines) and not lines[position].startswith("--- "):
                 raise ChangeValidationError("DIFF_INVALID")
         return operations
 
-    def _archive(self, context: ContextBundle, payload: bytes) -> list[dict[str, object]]:
+    def _archive(
+        self, context: ContextBundle, payload: bytes, layout: TargetLayout
+    ) -> list[dict[str, object]]:
         if not payload or len(payload) > _MAX_ZIP_BYTES:
             raise ChangeValidationError("ARCHIVE_TOO_LARGE")
         operations: list[dict[str, object]] = []
@@ -227,7 +232,7 @@ class BatchCandidateNormalizer(CandidateNormalizerProtocol):
                         or info.file_size > max(info.compress_size, 1) * _MAX_COMPRESSION_RATIO
                     ):
                         raise ChangeValidationError("ARCHIVE_UNSAFE_MEMBER")
-                    path = validate_path(info.filename, context.area)
+                    path = validate_path(info.filename, context.area, layout)
                     if path_identity(path) in names:
                         raise ChangeValidationError("DUPLICATE_OR_COLLIDING_PATH")
                     names.add(path_identity(path))
@@ -239,7 +244,7 @@ class BatchCandidateNormalizer(CandidateNormalizerProtocol):
                     data = source.read(info)
                     if len(data) != info.file_size:
                         raise ChangeValidationError("ARCHIVE_INVALID")
-                    operations.append(self._operation(context, path, data))
+                    operations.append(self._operation(context, path, data, layout))
         except ChangeValidationError:
             raise
         except (OSError, UnicodeError, ValueError, zipfile.BadZipFile, zipfile.LargeZipFile) as exc:
@@ -250,6 +255,7 @@ class BatchCandidateNormalizer(CandidateNormalizerProtocol):
         if candidate.base_commit != context.base_commit:
             raise ChangeValidationError("INVALID_REPLY_BASE")
         self._inspect(context)
+        layout = verify_context_layout(context, self._index)
         if candidate.kind == CandidateKind.STRUCTURED:
             if not isinstance(candidate.payload, str):
                 raise ChangeValidationError("INVALID_SCHEMA")
@@ -267,12 +273,12 @@ class BatchCandidateNormalizer(CandidateNormalizerProtocol):
                 raise ChangeValidationError("INVALID_ENCODING") from exc
             if candidate_size > self._limits.max_payload_bytes:
                 raise ChangeValidationError("PAYLOAD_TOO_LARGE")
-            operations = self._unified(context, candidate.payload)
+            operations = self._unified(context, candidate.payload, layout)
             payload = json.dumps({"changes": operations}, ensure_ascii=False)
         elif candidate.kind == CandidateKind.ZIP:
             if not isinstance(candidate.payload, bytes):
                 raise ChangeValidationError("ARCHIVE_INVALID")
-            operations = self._archive(context, candidate.payload)
+            operations = self._archive(context, candidate.payload, layout)
             payload = json.dumps({"changes": operations}, ensure_ascii=False)
         else:
             raise ChangeValidationError("CANDIDATE_KIND_UNSUPPORTED")
