@@ -26,9 +26,8 @@ from sddorchestrator.mo_handoff.api import (
     HandoffError,
     HandoffObservationError,
     HandoffProducerProtocol,
-    HandoffRequest,
     HandoffResult,
-    publish_review,
+    review_candidate,
 )
 from sddorchestrator.mo_models.api import (
     ModelExecutorProtocol,
@@ -45,9 +44,11 @@ from sddorchestrator.mo_orchestration.api import (
 )
 from sddorchestrator.mo_orchestration.lock import exclusive_run_lock
 from sddorchestrator.mo_orchestration.states import (
+    ReviewGateError,
     confirmed_operation,
     context_additions,
     context_matches,
+    invoke_model,
     requested_paths,
     require_completed_reply,
     usage_evidence,
@@ -216,6 +217,15 @@ class TaskLoop:
                     started_at=_now(),
                 )
             )
+
+            def recheck() -> None:
+                try:
+                    if self._contexts.tasks.select(request.repository) == task:
+                        return
+                except (OSError, ValueError):
+                    pass
+                raise ReviewGateError("TASK_IDENTITY_CHANGED")
+
             original_manifest = bundle.manifest_sha256
             extra_paths: tuple[str, ...] = ()
             extra_round = 0
@@ -238,14 +248,9 @@ class TaskLoop:
 
                 model_request = ModelRequest(context=bundle, model=request.model)
                 try:
-                    if self._contexts.tasks.select(request.repository) != task:
-                        raise LoopError("TASK_IDENTITY_CHANGED")
-                except (OSError, ValueError):
-                    return stop(LoopStatus.BLOCKED, "TASK_IDENTITY_CHANGED", dispatched=False)
-                try:
-                    result = self._models.execute(model_request)
-                    if self._contexts.tasks.select(request.repository) != task:
-                        raise LoopError("TASK_IDENTITY_CHANGED")
+                    result = invoke_model(lambda: self._models.execute(model_request), recheck)
+                except ReviewGateError as exc:
+                    return stop(LoopStatus.BLOCKED, exc.code, dispatched=False)
                 except Exception:
                     return stop(LoopStatus.UNKNOWN, "MODEL_ATTEMPT_UNVERIFIED")
                 self._store.record_usage(
@@ -298,21 +303,23 @@ class TaskLoop:
                 if reply.kind != ReplyKind.PATCH:
                     return stop(LoopStatus.BLOCKED, "MODEL_BLOCKED")
                 try:
-                    changes = self._changes.validate(bundle, reply)
-                    handoff = publish_review(
+                    handoff = review_candidate(
                         self._handoffs,
-                        HandoffRequest(
-                            context=bundle,
-                            changes=changes,
-                            destination=request.handoff_destination,
-                            commit_message=request.commit_message,
-                        ),
+                        bundle,
+                        lambda: self._changes.validate(bundle, reply),
+                        request.handoff_destination,
+                        request.commit_message,
+                        recheck=recheck,
                     )
                 except HandoffObservationError as exc:
                     return stop(LoopStatus.UNKNOWN, exc.code)
+                except ReviewGateError as exc:
+                    return stop(LoopStatus.BLOCKED, exc.code)
                 except (ChangeValidationError, HandoffError) as exc:
                     return stop(LoopStatus.FAILED, exc.code)
-                paths = tuple(item.path for item in changes.files)
+                except Exception:
+                    return stop(LoopStatus.UNKNOWN, "CANDIDATE_REVIEW_UNVERIFIED")
+                paths = tuple(sorted(handoff.files + handoff.delete_paths))
                 self._store.append_change(
                     ChangeJournalEntry(
                         run_id=run_id,

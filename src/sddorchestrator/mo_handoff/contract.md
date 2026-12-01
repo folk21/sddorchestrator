@@ -37,14 +37,17 @@ registry packaging.
 
 ## Result guarantee
 
-Single-task, pilot and batch proposal consumers use `publish_review` after
-candidate normalization/validation. It verifies the ChangeSet base, global
-write policy and explicit scope before invoking the producer, and checks the
-returned destination, branch, source revision, exact file/deletion partition,
-digest format and size. Contradictory or missing publication evidence is
-`HandoffObservationError` and must stop further operations as `UNKNOWN`.
-This is not a substitute for the producer's independent source and ZIP checks.
-
+Single-task, pilot and batch proposal consumers use `review_candidate` as the
+same candidate transaction. It invokes the trusted validator/normalizer once,
+checks the returned ChangeSet base, global write policy and explicit scope,
+then publishes and verifies the returned destination, branch, source revision,
+exact file/deletion partition, digest format and size. An optional trusted
+in-process identity guard is checked after validation and again after publication;
+it cannot be supplied by model output. A refusal before publication prevents the
+producer call. A contradictory artifact observation or a failed post-publication
+identity check is `HandoffObservationError` and must stop further operations as
+`UNKNOWN`, even if a ZIP exists. This is not a substitute for the producer's
+independent source and ZIP checks.
 
 The producer independently verifies member names/types, CRC, bytes, metadata
 and committed source identity before exclusively publishing to a new destination.

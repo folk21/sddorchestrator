@@ -1,6 +1,7 @@
 """Public contracts for a read-only-source apatch ZIP handoff producer."""
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
@@ -62,12 +63,17 @@ class HandoffProducerProtocol(Protocol):
 
 @dataclass(frozen=True)
 class BatchHandoffRequest:
-    """Trusted selected task, untrusted candidate, and external ZIP destination."""
+    """Trusted selected task, untrusted candidate, and external ZIP destination.
+
+    The optional recheck is a trusted in-process authorization/identity guard.
+    It is not part of model output or serialized handoff metadata.
+    """
 
     context: ContextBundle
     task: BatchSelectedTask
     candidate: CandidatePayload
     destination: Path
+    recheck: Callable[[], None] | None = None
 
 
 class BatchHandoffProducerProtocol(Protocol):
@@ -76,11 +82,15 @@ class BatchHandoffProducerProtocol(Protocol):
     def produce(self, request: BatchHandoffRequest) -> HandoffResult: ...
 
 
+class ReviewScopeError(ChangeValidationError):
+    """A returned ChangeSet contradicts the authorized review scope."""
+
+
 class HandoffObservationError(HandoffError):
     """Publication may have occurred, but its returned identity is unverified."""
 
 
-def review_paths(context: ContextBundle, changes: ChangeSet) -> tuple[str, ...]:
+def _review_paths(context: ContextBundle, changes: ChangeSet) -> tuple[str, ...]:
     """Check an injected validator's output against the original write scope."""
     paths = tuple(change.path for change in changes.files)
     try:
@@ -94,15 +104,27 @@ def review_paths(context: ContextBundle, changes: ChangeSet) -> tuple[str, ...]:
                 for path in paths
             )
         ):
-            raise ChangeValidationError("CHANGE_SCOPE_DENIED")
+            raise ReviewScopeError("CHANGE_SCOPE_DENIED")
     except ProjectPathError as exc:
-        raise ChangeValidationError("CHANGE_SCOPE_DENIED") from exc
+        raise ReviewScopeError("CHANGE_SCOPE_DENIED") from exc
     return paths
 
 
-def publish_review(producer: HandoffProducerProtocol, request: HandoffRequest) -> HandoffResult:
-    """Shared review-only publication boundary, independent of execution mode."""
-    paths = review_paths(request.context, request.changes)
+def review_candidate(
+    producer: HandoffProducerProtocol,
+    context: ContextBundle,
+    validate: Callable[[], ChangeSet],
+    destination: Path,
+    commit_message: str,
+    *,
+    feature_branch: str | None = None,
+    recheck: Callable[[], None] | None = None,
+) -> HandoffResult:
+    """Validate once, check the review boundary, publish and confirm its identity."""
+    request = HandoffRequest(context, validate(), destination, commit_message, feature_branch)
+    paths = _review_paths(context, request.changes)
+    if recheck is not None:
+        recheck()
     expected_deleted = request.changes.delete_paths
     expected_files = set(paths) - set(expected_deleted)
     try:
@@ -139,4 +161,11 @@ def publish_review(producer: HandoffProducerProtocol, request: HandoffRequest) -
         raise
     except Exception as exc:
         raise HandoffObservationError("HANDOFF_IDENTITY_UNVERIFIED") from exc
+    if recheck is not None:
+        try:
+            recheck()
+        except HandoffError as exc:
+            raise HandoffObservationError(exc.code) from exc
+        except Exception as exc:
+            raise HandoffObservationError("HANDOFF_SOURCE_UNVERIFIED") from exc
     return result

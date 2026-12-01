@@ -12,9 +12,8 @@ from sddorchestrator.mo_handoff.api import (
     HandoffError,
     HandoffObservationError,
     HandoffProducerProtocol,
-    HandoffRequest,
-    publish_review,
-    review_paths,
+    ReviewScopeError,
+    review_candidate,
 )
 from sddorchestrator.mo_models.api import (
     ExecutionMode,
@@ -32,7 +31,13 @@ from sddorchestrator.mo_orchestration.api import (
     PilotProposalReviewRequest,
     PilotProposalReviewResult,
 )
-from sddorchestrator.mo_orchestration.states import context_matches, require_completed_reply
+from sddorchestrator.mo_orchestration.states import (
+    ModelAttemptUnverified,
+    ReviewGateError,
+    context_matches,
+    invoke_model,
+    require_completed_reply,
+)
 from sddorchestrator.mo_project.api import ProjectPathError, validate_write_path
 from sddorchestrator.mo_sdd.api import GitRevisionReaderProtocol, GitSnapshot, TaskSourceProtocol
 
@@ -160,6 +165,31 @@ class PilotProposalReviewer:
         security = self._preflight.inspect(request.security)
         if security.status is not RunStatus.COMPLETED:
             return _blocked(security.error_code)
+
+        def recheck(*, before_publication: bool = False) -> None:
+            try:
+                if not _git_matches(self._git.inspect(request.repository), request):
+                    raise ReviewGateError("PILOT_REVIEW_SOURCE_DRIFT")
+                if (
+                    request.repository.resolve(strict=True) != repository
+                    or context.repository.resolve(strict=True) != repository
+                ):
+                    raise ReviewGateError("PILOT_REVIEW_REPOSITORY_MISMATCH")
+                if isinstance(request, PilotNativeReviewRequest) and not self._native_task_matches(
+                    request
+                ):
+                    raise ReviewGateError("PILOT_REVIEW_TASK_MISMATCH")
+                if (
+                    request.destination.is_symlink()
+                    or request.destination.resolve(strict=False) != destination
+                    or (before_publication and request.destination.exists())
+                ):
+                    raise ReviewGateError("PILOT_REVIEW_DESTINATION_UNSAFE")
+            except ReviewGateError:
+                raise
+            except (OSError, ValueError, RuntimeError) as exc:
+                raise ReviewGateError("PILOT_REVIEW_SOURCE_UNVERIFIED") from exc
+
         if isinstance(request, PilotNativeReviewRequest):
             transport = self._native_transport
             if transport is None or self._native_tasks is None:
@@ -179,31 +209,19 @@ class PilotProposalReviewer:
             if any(not _safe_path(path, allowed, context.area) for path in allowed):
                 return _blocked("PILOT_REVIEW_CHANGES_OUT_OF_SCOPE")
             try:
-                if not self._native_task_matches(request):
-                    return _blocked("PILOT_REVIEW_TASK_MISMATCH")
-                if not _git_matches(self._git.inspect(request.repository), request):
-                    return _blocked("PILOT_REVIEW_SOURCE_DRIFT")
-            except (OSError, ValueError):
-                return _blocked("PILOT_REVIEW_SOURCE_UNVERIFIED")
-            try:
-                result = transport.execute(request.transport)
-                if (
-                    request.repository.resolve(strict=True) != repository
-                    or context.repository.resolve(strict=True) != repository
-                    or not _git_matches(self._git.inspect(request.repository), request)
-                    or not self._native_task_matches(request)
-                ):
-                    return PilotProposalReviewResult(
-                        LoopStatus.UNKNOWN, "PILOT_REVIEW_SOURCE_DRIFT"
-                    )
-                if (
-                    request.destination.is_symlink()
-                    or request.destination.exists()
-                    or request.destination.resolve(strict=False) != destination
-                ):
-                    return PilotProposalReviewResult(
-                        LoopStatus.UNKNOWN, "PILOT_REVIEW_DESTINATION_UNSAFE"
-                    )
+                result = invoke_model(
+                    lambda: transport.execute(request.transport),
+                    lambda: recheck(before_publication=True),
+                )
+            except ReviewGateError as exc:
+                return _blocked(exc.code)
+            except ModelAttemptUnverified as exc:
+                code = (
+                    "PILOT_REVIEW_EXTERNAL_UNKNOWN"
+                    if exc.code == "MODEL_ATTEMPT_UNVERIFIED"
+                    else exc.code
+                )
+                return PilotProposalReviewResult(LoopStatus.UNKNOWN, code)
             except Exception:
                 return PilotProposalReviewResult(
                     LoopStatus.UNKNOWN, "PILOT_REVIEW_EXTERNAL_UNKNOWN"
@@ -258,61 +276,31 @@ class PilotProposalReviewer:
         if not request.commit_message.strip():
             return _blocked("PILOT_REVIEW_COMMIT_MESSAGE_MISSING")
         try:
-            changes = self._changes.validate(context, reply)
-            try:
-                paths = review_paths(context, changes)
-            except ChangeValidationError:
-                return _failed("PILOT_REVIEW_CHANGES_OUT_OF_SCOPE")
-            # Independent validation runs before ZIP creation, never after it.
-            if not _git_matches(self._git.inspect(request.repository), request):
-                return _blocked("PILOT_REVIEW_SOURCE_DRIFT")
-            if isinstance(request, PilotNativeReviewRequest):
-                if (
-                    request.repository.resolve(strict=True) != repository
-                    or context.repository.resolve(strict=True) != repository
-                ):
-                    return _blocked("PILOT_REVIEW_REPOSITORY_MISMATCH")
-                if not self._native_task_matches(request):
-                    return _blocked("PILOT_REVIEW_TASK_MISMATCH")
-                if (
-                    request.destination.is_symlink()
-                    or request.destination.exists()
-                    or request.destination.resolve(strict=False) != destination
-                ):
-                    return _blocked("PILOT_REVIEW_DESTINATION_UNSAFE")
-            handoff = publish_review(
+            handoff = review_candidate(
                 self._handoffs,
-                HandoffRequest(
-                    context=context,
-                    changes=changes,
-                    destination=request.destination,
-                    commit_message=request.commit_message,
-                ),
+                context,
+                lambda: self._changes.validate(context, reply),
+                request.destination,
+                request.commit_message,
+                recheck=recheck,
             )
-        except HandoffObservationError:
-            return PilotProposalReviewResult(LoopStatus.UNKNOWN, "PILOT_REVIEW_HANDOFF_UNVERIFIED")
+        except HandoffObservationError as exc:
+            code = (
+                exc.code
+                if exc.code.startswith("PILOT_REVIEW_")
+                else "PILOT_REVIEW_HANDOFF_UNVERIFIED"
+            )
+            return PilotProposalReviewResult(LoopStatus.UNKNOWN, code)
+        except ReviewGateError as exc:
+            return _blocked(exc.code)
+        except ReviewScopeError:
+            return _failed("PILOT_REVIEW_CHANGES_OUT_OF_SCOPE")
         except (ChangeValidationError, HandoffError) as exc:
             return _failed(exc.code)
-        except (OSError, ValueError, RuntimeError):
+        except Exception:
             return PilotProposalReviewResult(LoopStatus.UNKNOWN, "PILOT_REVIEW_EXTERNAL_UNKNOWN")
-        try:
-            current = self._git.inspect(request.repository)
-        except (OSError, ValueError):
-            return PilotProposalReviewResult(LoopStatus.UNKNOWN, "PILOT_REVIEW_SOURCE_UNVERIFIED")
-        if not _git_matches(current, request):
-            return PilotProposalReviewResult(LoopStatus.UNKNOWN, "PILOT_REVIEW_SOURCE_DRIFT")
-        try:
-            if (
-                handoff.destination.is_symlink()
-                or handoff.destination.resolve(strict=False) != destination
-            ):
-                return PilotProposalReviewResult(
-                    LoopStatus.UNKNOWN, "PILOT_REVIEW_HANDOFF_UNVERIFIED"
-                )
-        except (OSError, RuntimeError):
-            return PilotProposalReviewResult(LoopStatus.UNKNOWN, "PILOT_REVIEW_HANDOFF_UNVERIFIED")
         return PilotProposalReviewResult(
             LoopStatus.REVIEW_REQUIRED,
             handoff=handoff,
-            changed_paths=paths,
+            changed_paths=tuple(sorted(handoff.files + handoff.delete_paths)),
         )

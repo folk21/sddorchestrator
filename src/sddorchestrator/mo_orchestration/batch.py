@@ -33,6 +33,7 @@ from sddorchestrator.mo_models.api import (
     BatchCodexProfileError,
     CapabilityState,
     ModelProtocolError,
+    ModelResult,
     ReplyKind,
     RunStatus,
     TokenUsage,
@@ -54,9 +55,11 @@ from sddorchestrator.mo_orchestration.api import (
 )
 from sddorchestrator.mo_orchestration.lock import exclusive_run_lock
 from sddorchestrator.mo_orchestration.states import (
+    ModelAttemptUnverified,
     confirmed_operation,
     context_additions,
     context_matches,
+    invoke_model,
     matches_status,
     require_completed_reply,
     usage_evidence,
@@ -667,6 +670,11 @@ class BatchCoordinator:
         usages: list[TokenUsage],
     ) -> _AttemptOutcome:
         retry = attempt.attempt > 1
+
+        def recheck() -> None:
+            if self._select(request, baseline) != task:
+                raise LoopError("BATCH_ATTEMPT_IDENTITY_CHANGED")
+
         while True:
             self._time_budget(request)
             elapsed = (
@@ -686,23 +694,24 @@ class BatchCoordinator:
                 or transport.role != ("retry" if retry else "work")
             ):
                 raise LoopError("BATCH_TRANSPORT_IDENTITY_INVALID")
-            self._journal.append_event(
-                EvidenceEvent(
-                    attempt.run_id, attempt.attempt, "BATCH_MODEL_CALL", "STARTED", _now()
+
+            def dispatch() -> ModelResult:
+                self._journal.append_event(
+                    EvidenceEvent(
+                        attempt.run_id, attempt.attempt, "BATCH_MODEL_CALL", "STARTED", _now()
+                    )
                 )
-            )
-            try:
-                result = self._worker.execute(
+                return self._worker.execute(
                     BatchWorkerRequest(transport, self._diagnostic_codes(prior))
                 )
+
+            try:
+                result = invoke_model(dispatch, recheck)
             except ModelProtocolError as exc:
-                self._assert_git(request, baseline)
                 code = _code(exc.code, "BATCH_MODEL_FAILED")
                 return _AttemptOutcome(
                     "FAILED", code if code in _MODEL_REPAIR else "BATCH_MODEL_FAILED"
                 )
-            if self._select(request, baseline) != task:
-                raise LoopError("BATCH_ATTEMPT_IDENTITY_CHANGED")
             if result.provider != "codex-cli" or result.model != profile.model_id:
                 raise LoopError("BATCH_MODEL_IDENTITY_INVALID")
             usage = result.usage
@@ -763,11 +772,16 @@ class BatchCoordinator:
                             CandidateKind.STRUCTURED, reply.base_commit, reply.payload
                         ),
                         destination,
+                        recheck=recheck,
                     )
                 )
             except ChangeValidationError as exc:
                 code = _code(exc.code, "BATCH_CANDIDATE_DENIED")
                 return _AttemptOutcome("FAILED" if code in _CANDIDATE_REPAIR else "BLOCKED", code)
+            try:
+                recheck()
+            except Exception as exc:
+                raise HandoffObservationError("BATCH_HANDOFF_IDENTITY_INVALID") from exc
             if (
                 handoff.destination != destination
                 or handoff.base_commit != baseline.head
@@ -852,7 +866,7 @@ class BatchCoordinator:
                 previous_patch,
                 usages,
             )
-        except HandoffObservationError as exc:
+        except (HandoffObservationError, ModelAttemptUnverified) as exc:
             outcome = _AttemptOutcome("UNKNOWN", exc.code)
         except (
             LoopError,

@@ -35,6 +35,7 @@ from sddorchestrator.mo_models.api import (
     CapabilityState,
     ExecutionMode,
     ExecutorIdentity,
+    ModelProtocolError,
     ModelReply,
     ModelResult,
     ReplyKind,
@@ -491,6 +492,41 @@ class BatchCoordinatorTests(TestCase):
         self.assertEqual(1, len(self.worker.requests))
         self.assertEqual(report, self.coordinator().run(self.request))
         self.assertEqual(1, len(self.worker.requests))
+
+    def test_authorization_revoked_during_protocol_failure_prevents_retry(self) -> None:
+        authorization = self.authorization
+
+        class RevokingWorker(FixtureWorker):
+            def execute(self, request: BatchWorkerRequest) -> ModelResult:
+                self.requests.append(request)
+                authorization.revoked = True
+                raise ModelProtocolError("INVALID_MODEL_JSON")
+
+        self.worker = RevokingWorker()
+        report = self.coordinator().run(self.request)
+        self.assertEqual("UNKNOWN", report.status)
+        self.assertEqual("MODEL_ATTEMPT_UNVERIFIED", report.error_code)
+        self.assertEqual(1, len(self.worker.requests))
+        self.assertEqual([], self.handoffs.requests)
+        self.assertEqual([], self.local.steps)
+        self.assertEqual(0, report.session.cursor)
+
+    def test_authorization_revoked_by_injected_handoff_prevents_local_operations(self) -> None:
+        authorization = self.authorization
+
+        class RevokingHandoff(FixtureHandoffs):
+            def produce(self, request: BatchHandoffRequest) -> HandoffResult:
+                result = super().produce(request)
+                authorization.revoked = True
+                return result
+
+        self.handoffs = RevokingHandoff()
+        report = self.coordinator().run(self.request)
+        self.assertEqual("UNKNOWN", report.status)
+        self.assertEqual("BATCH_HANDOFF_IDENTITY_INVALID", report.error_code)
+        self.assertEqual(1, len(self.worker.requests))
+        self.assertEqual([], self.local.steps)
+        self.assertEqual(0, report.session.cursor)
 
     def test_unknown_apatch_and_unapproved_checkpoint_block(self) -> None:
         self.local.unknown = True

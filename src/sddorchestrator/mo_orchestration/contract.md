@@ -12,8 +12,11 @@ context, an injected model executor, ChangeSet validation, ZIP handoff and
 persistent run evidence. The selected task, plan, source SHA, branch, area,
 feature IDs and change scope remain pinned across additional context requests.
 All proposal routes share the task/context identity and completed-reply checks.
-Single-task and batch calls reselect the authorized task around dispatch; a
-changed task or an uncertain dispatch cannot publish a proposal. Completed
+Single-task, batch and native fixture dispatch use the same guarded invocation
+boundary; each caller supplies its own trusted identity checks and transport.
+A known model-protocol failure is eligible for caller-specific handling only if
+post-dispatch identity is still verified. A changed task or an uncertain dispatch
+cannot publish a proposal or trigger a retry. Completed
 replies must match the requested model and base and respect the output bound.
 Mode-specific provider, usage and capability checks remain separate. Models
 cannot approve tasks or widen write permission; stale responses or Git drift fail
@@ -30,8 +33,11 @@ repeated keys, repeats and exhausted budgets block. Both single-task and batch
 continuations preserve every prior context fragment and its identity; additions
 must be requested and allowlisted. Failed model/validation/handoff operations
 never yield a successful candidate. All proposal entry points use the shared
-review-only publication boundary in `mo_handoff`; contradictory returned artifact
-identity is `UNKNOWN`, not a retryable validation failure. Single and batch
+candidate validation and review-only publication transaction in `mo_handoff`.
+All three routes recheck their task/source identity between validation and
+publication and after publication; batch also independently checks injected
+handoff observations. Contradictory returned artifact or post-publication identity
+is `UNKNOWN`, not a retryable validation failure. Single and batch
 usage evidence use the same reported/unknown accounting. A valid ZIP yields `REVIEW_REQUIRED`, not
 applied, checked, committed or accepted code.
 

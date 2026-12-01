@@ -2,12 +2,21 @@
 
 import json
 import re
+from collections.abc import Callable
 from pathlib import Path
-from typing import cast
+from typing import TypeVar, cast
 
 from sddorchestrator.mo_apatch.api import ApatchStatus, StepOutcome, StepResult
 from sddorchestrator.mo_context.api import ContextBundle
-from sddorchestrator.mo_models.api import ModelReply, ModelResult, ReplyKind, RunStatus, TokenUsage
+from sddorchestrator.mo_handoff.api import HandoffError
+from sddorchestrator.mo_models.api import (
+    ModelProtocolError,
+    ModelReply,
+    ModelResult,
+    ReplyKind,
+    RunStatus,
+    TokenUsage,
+)
 from sddorchestrator.mo_orchestration.api import LoopError
 from sddorchestrator.mo_sdd.api import BatchSelectedTask, SelectedTask
 from sddorchestrator.mo_storage.api import (
@@ -17,6 +26,35 @@ from sddorchestrator.mo_storage.api import (
     UsageEvidence,
     UsageSource,
 )
+
+_Result = TypeVar("_Result")
+
+
+class ReviewGateError(HandoffError):
+    """A trusted identity check refused before publication or dispatch."""
+
+
+class ModelAttemptUnverified(LoopError):
+    """Dispatch occurred or may have occurred; the result cannot enter review."""
+
+
+def invoke_model(call: Callable[[], _Result], recheck: Callable[[], None]) -> _Result:
+    """Own the dispatch transition, including identity after a protocol failure."""
+    recheck()
+    try:
+        try:
+            return call()
+        except ModelProtocolError:
+            raise
+        except Exception as exc:
+            raise ModelAttemptUnverified("MODEL_ATTEMPT_UNVERIFIED") from exc
+    finally:
+        try:
+            recheck()
+        except ReviewGateError as exc:
+            raise ModelAttemptUnverified(exc.code) from exc
+        except Exception as exc:
+            raise ModelAttemptUnverified("MODEL_ATTEMPT_UNVERIFIED") from exc
 
 
 def requested_paths(payload: str, permitted: tuple[str, ...]) -> tuple[str, ...]:

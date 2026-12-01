@@ -283,6 +283,46 @@ class TaskLoopTests(TestCase):
         self.assertEqual([], apatch.actions)
         self.assertEqual([], list(self.store.list_changes(run_id(report))))
 
+    def test_task_drift_during_validation_prevents_publication(self) -> None:
+        selection = FakeSelection(self.repository)
+        self.service = TaskContextService(selection, self.contexts, self.exporter)
+
+        class DriftingValidator(FakeChangeValidator):
+            def validate(self, context: ContextBundle, reply: ModelReply) -> ChangeSet:
+                changes = super().validate(context, reply)
+                selection.task = replace(selection.task, branch="feature/changed")
+                return changes
+
+        model = FakeModel([ModelReply(ReplyKind.PATCH, "candidate", BASE)])
+        handoff = Mock(spec=FakeHandoff)
+        report = TaskLoop(self.service, model, DriftingValidator(), handoff, self.store).run(
+            self.request()
+        )
+        self.assertEqual(LoopStatus.BLOCKED, report.status)
+        self.assertEqual("TASK_IDENTITY_CHANGED", report.error_code)
+        handoff.produce.assert_not_called()
+        self.assertFalse(self.store.list_changes(run_id(report)))
+
+    def test_task_drift_during_publication_is_unknown_before_apatch(self) -> None:
+        selection = FakeSelection(self.repository)
+        self.service = TaskContextService(selection, self.contexts, self.exporter)
+
+        class DriftingHandoff(FakeHandoff):
+            def produce(self, request: HandoffRequest) -> HandoffResult:
+                result = super().produce(request)
+                selection.task = replace(selection.task, branch="feature/changed")
+                return result
+
+        model = FakeModel([ModelReply(ReplyKind.PATCH, "candidate", BASE)])
+        apatch = UncertainApatch()
+        report = TaskLoop(
+            self.service, model, FakeChangeValidator(), DriftingHandoff(), self.store, apatch
+        ).run(self.request(authorize_local_apatch=True, previous_patch="predecessor.zip"))
+        self.assertEqual(LoopStatus.UNKNOWN, report.status)
+        self.assertEqual("TASK_IDENTITY_CHANGED", report.error_code)
+        self.assertEqual([], apatch.actions)
+        self.assertFalse(self.store.list_changes(run_id(report)))
+
     def test_needs_context_requests_are_limited(self) -> None:
         allowed = "src/sample/mo_dep/api.py"
         scope = TaskContextScope(
@@ -867,6 +907,23 @@ class PilotProposalReviewTests(TestCase):
         observed = reviewer.review(self.request)
         self.assertEqual(LoopStatus.UNKNOWN, observed.status)
         self.assertEqual("PILOT_REVIEW_HANDOFF_UNVERIFIED", observed.error_code)
+
+    def test_source_drift_during_publication_is_unknown(self) -> None:
+        git = self.git
+
+        class DriftingHandoff(FakeHandoff):
+            def produce(self, request: HandoffRequest) -> HandoffResult:
+                result = super().produce(request)
+                git.clean = False
+                return result
+
+        reviewer = PilotProposalReviewer(
+            git, self.changes, DriftingHandoff(), preflight=FixturePilotPreflight()
+        )
+        observed = reviewer.review(self.request)
+        self.assertEqual(LoopStatus.UNKNOWN, observed.status)
+        self.assertEqual("PILOT_REVIEW_SOURCE_DRIFT", observed.error_code)
+        self.assertIsNone(observed.handoff)
 
     def test_task_and_manifest_rebinding_blocks_before_review(self) -> None:
         changed_context = replace(
