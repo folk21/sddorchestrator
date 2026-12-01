@@ -23,20 +23,20 @@ Production modules are located under `src/sddorchestrator/mo_*`.
 imports, standard-library dependencies, test imports and dependencies of the
 package composition root. `None` means no direct `mo_*` imports.
 
-| Module | Responsibility | Direct dependencies |
-| --- | --- | --- |
-| `mo_apatch` | Guarded local `apatch` status, operations and recovery | `mo_handoff` |
-| `mo_artifacts` | Private, integrity-checked evidence artifacts | None |
-| `mo_changes` | Validate proposed file changes against source and task scope | `mo_context`, `mo_models`, `mo_project`, `mo_sdd` |
-| `mo_cli` | CLI parsing, diagnostics and guarded context export | `mo_context`, `mo_logging`, `mo_orchestration`, `mo_project`, `mo_sdd` |
-| `mo_context` | Assemble source-pinned, bounded task context | `mo_project`, `mo_sdd` |
-| `mo_handoff` | Verify and package review-only `apatch` ZIPs | `mo_changes`, `mo_context`, `mo_project`, `mo_sdd` |
-| `mo_logging` | Minimal structured operational events | None |
-| `mo_models` | Model requests, replies, capabilities and guarded adapters | `mo_context`, `mo_sdd` |
-| `mo_orchestration` | Authorized task lifecycle, model coordination and evidence | `mo_apatch`, `mo_changes`, `mo_context`, `mo_handoff`, `mo_models`, `mo_project`, `mo_sdd`, `mo_storage` |
-| `mo_project` | Project structure, path classification and environment inspection | None |
-| `mo_sdd` | SDD task discovery, authorization and Git identity | `mo_project` |
-| `mo_storage` | Durable SQLite runs, attempts and operation evidence | `mo_artifacts` |
+| Module | Responsibility | Direct dependencies | Public API | Contract | Focused test entry |
+| --- | --- | --- | --- | --- | --- |
+| `mo_apatch` | Guarded local `apatch` status, operations and recovery | `mo_handoff` | [API](mo_apatch/api.py) | [Contract](mo_apatch/contract.md) | [test_apatch_lifecycle.py](../../tests/test_apatch_lifecycle.py) |
+| `mo_artifacts` | Private, integrity-checked evidence artifacts | None | [API](mo_artifacts/api.py) | [Contract](mo_artifacts/contract.md) | [test_artifact_store.py](../../tests/test_artifact_store.py) |
+| `mo_changes` | Validate proposed file changes against source and task scope | `mo_context`, `mo_models`, `mo_project`, `mo_sdd` | [API](mo_changes/api.py) | [Contract](mo_changes/contract.md) | [test_change_validation.py](../../tests/test_change_validation.py) |
+| `mo_cli` | CLI parsing, diagnostics and guarded context export | `mo_context`, `mo_logging`, `mo_orchestration`, `mo_project`, `mo_sdd` | [API](mo_cli/api.py) | [Contract](mo_cli/contract.md) | [test_cli.py](../../tests/test_cli.py) |
+| `mo_context` | Assemble source-pinned, bounded task context | `mo_project`, `mo_sdd` | [API](mo_context/api.py) | [Contract](mo_context/contract.md) | [test_context_builder.py](../../tests/test_context_builder.py) |
+| `mo_handoff` | Verify and package review-only `apatch` ZIPs | `mo_changes`, `mo_context`, `mo_project`, `mo_sdd` | [API](mo_handoff/api.py) | [Contract](mo_handoff/contract.md) | [test_zip_handoff.py](../../tests/test_zip_handoff.py) |
+| `mo_logging` | Minimal structured operational events | None | [API](mo_logging/api.py) | [Contract](mo_logging/contract.md) | [test_event_logging.py](../../tests/test_event_logging.py) |
+| `mo_models` | Model requests, replies, capabilities and guarded adapters | `mo_context`, `mo_sdd` | [API](mo_models/api.py) | [Contract](mo_models/contract.md) | [test_codex_executor.py](../../tests/test_codex_executor.py) |
+| `mo_orchestration` | Authorized task lifecycle, model coordination and evidence | `mo_apatch`, `mo_changes`, `mo_context`, `mo_handoff`, `mo_models`, `mo_project`, `mo_sdd`, `mo_storage` | [API](mo_orchestration/api.py) | [Contract](mo_orchestration/contract.md) | [test_task_loop.py](../../tests/test_task_loop.py) |
+| `mo_project` | Project structure, path classification and environment inspection | None | [API](mo_project/api.py) | [Contract](mo_project/contract.md) | [test_project_path_policy.py](../../tests/test_project_path_policy.py) |
+| `mo_sdd` | SDD task discovery, authorization and Git identity | `mo_project` | [API](mo_sdd/api.py) | [Contract](mo_sdd/contract.md) | [test_sdd_selection.py](../../tests/test_sdd_selection.py) |
+| `mo_storage` | Durable SQLite runs, attempts and operation evidence | `mo_artifacts` | [API](mo_storage/api.py) | [Contract](mo_storage/contract.md) | [test_run_persistence.py](../../tests/test_run_persistence.py) |
 
 `src/sddorchestrator/bootstrap.py` is the composition root, outside the
 `mo_*` dependency graph. It may construct concrete module implementations;

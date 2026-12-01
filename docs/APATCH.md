@@ -55,108 +55,62 @@ confirmation prompts, **not** safety checks or publication authorization.
 
 ## What the partial programmatic adapter can do
 
-`mo_apatch` has a typed client for status inspection, guarded follow-up
-`APL` and restricted local `FMT`/`CHK`/`CMT` continuation, plus a bounded
-subprocess transport. Its `STS` parser handles a known **human-readable**
-status format, not a stable machine API. Exact compatibility with a local
-installed `apatch` build has not been established in this project. A terminal
-`synced` STS report may show `Current branch: main` while retaining its original
-`Actual patch branch: feature/...`; a verified applied `synced` status is
-readable for inspection, **not** eligible for another `APL` or local continuation.
-Local `STS` output is not independent verification of GitHub publication.
+The typed `mo_apatch` client supports status inspection and restricted local
+follow-up `APL`, `FMT`, `CHK` and `CMT` with a bounded transport. It is not a
+complete installed-tool integration: the current client assumes the
+`sddorchestrator` ZIP naming/root convention, requires an existing feature
+branch, and has no initial `BRN` or final clean-HEAD check runner. Do not use
+it for automatic application in unrelated target repositories. No public CLI
+invokes the adapter. The [module contract](../src/sddorchestrator/mo_apatch/contract.md)
+owns the implemented boundary.
 
-The dependency-injected `mo_orchestration.TaskLoop` can optionally record an
-operation intent in SQLite **before** invoking authorized local follow-up
-stages. A missing or contradictory result is `UNKNOWN`, blocks further
-actions and must be reconciled against actual `STS` and Git state after
-restart. SQLite persistence alone does not provide automated safe retries.
-The store refuses an attempt marked `COMPLETED` after a failed, blocked or
-unresolved external operation. `REVIEW_REQUIRED` requires a completed latest
-attempt and no unconfirmed external operations; neither database state is
-proof of a successful remote action or developer acceptance.
-The library does not expose an initial-branch creation runner, final CHK
-pipeline or remote publication controller. The user-facing CLI has **no**
-`apatch` execution command.
+The upstream reference snapshot at commit
+`9bb60d4d5bd0ecbead250a7b2ed8711915a59f31` (2026-11-25) provides the following
+consumer contracts to verify against the actual installed tool before enabling
+local automation:
+
+| Boundary | Integration consideration |
+| --- | --- |
+| `op=STS patch=NAME.zip` | Select a specific patch; human-readable evidence, not a machine-stable status API. `Checks passed: YES [RECORDED]` is a saved checkpoint, not current byte verification. `Commit` displays a 12-character prefix; independently compare the actual full Git HEAD. |
+| `op=AUD` | Read-only local history reconciliation; `verifyRemote=true` explicitly adds remote reads. Never use audit as authorization or automatic repair. |
+| `goal=CHECKED` / `goal=COMMITTED`, `planOnly=true` | Upstream has guarded planning and commit-scope checks. Preview does not authorize execution; do not delegate without verifying exact planned effects and configured hooks. |
+| `FMT`, `CHK`, `REV` | Formatting invalidates checks/review; CHK must be read-only; configured required review may block CMT. Never override gates to force progress. |
+| ZIP and history | Upstream binds archive identity, planned/effective branch, application journal and predecessor history. Do not rewrite its private state or reconstruct a missing registry from guesses. |
+| Result and recovery | Exit code, action marker and phase alone cannot establish the exact effect. Reconcile actual Git and selected-patch evidence; unknown effects stop. |
+
+Keep this as an external CLI boundary. Do not import or vendor upstream private
+Python modules, duplicate its state machine or assume the reference snapshot
+is the locally installed build. `STS` may record tool-wide progress outside the
+checkout even when it makes no Git/worktree changes. Verify installation,
+configuration, diagnostics, required review and configured base before use.
 
 ## Batch planning and recovery
 
-The offline batch foundation independently selects the normative workstream
-feature branch and complete task commit message. It validates untrusted
-structured edits, exact diffs or bounded candidate ZIPs through the shared
-ChangeSet gate, then re-emits trusted handoff metadata. A candidate ZIP is not
-an `apatch` handoff. The current coordinator uses the structured PATCH reply
-format; other formats are supported at the independent normalizer boundary.
-
-`BatchApatchRecoveryPlanner` produces advisory local stage order from fresh
-Git/STS, trusted authorization and installed-tool evidence. A first task on a
-clean synchronized base requires `APL` before `BRN`; a subsequent task or
-correction on the same unfinished feature branch requires a new verified ZIP
-and eligible follow-up, not another `BRN`. With an activated batch workstream
-and explicit operation grants, optional configured `FMT`, canonical `CHK` and
-`CMT` follow in order. The coordinator requires confirmed `CHK` and `CMT` and
-a clean resulting feature HEAD before advancing its operational cursor.
-The existing local client supports guarded follow-ups, not initial `BRN` or
-a final post-commit check pipeline; the coordinator's complete local workflow
-requires a trusted injected adapter. The default CLI does not invoke it.
-
-For manual recovery, first inspect the existing installed-tool checkpoint:
-
-```sh
-apatch op=STS skipApproves=true
-```
+The offline coordinator owns task ordering, budgets and durable intent/outcome
+records. Its injected local adapter must reconcile fresh Git and `apatch`
+evidence before each authorized effect. It does not supply an installed-tool
+adapter for the full initial-branch or recovery lifecycle.
 
 | Observed state | Required handling |
 | --- | --- |
-| Confirmed `APL`, failed `FMT` or `CHK` | Keep the applied checkout. Diagnose and repair the owning task; resume the failed step after verifying STS and Git. Do not replay `APL`. |
-| Corrective source changes needed | Review a new uniquely named follow-up ZIP against the actual unfinished branch, verified predecessor and registry. Never reuse an old ZIP or recreate the branch. |
-| Unknown or interrupted effect | Stop and reconcile actual Git and STS evidence. A missing outcome or nonzero exit does not prove rollback. |
-| Confirmed `CHK` and `CMT` | Verify the clean resulting HEAD; independent eligibility is still required for the next task. |
-| Terminal `synced` on base | Inspection only; a later workstream handoff requires a new eligible branch lifecycle, not follow-up on the merged branch. |
+| Confirmed `APL`, failed `FMT` or `CHK` | Inspect STS/Git, correct the existing applied checkout, then resume the failed stage without replaying APL. |
+| New corrective ZIP | Use a unique follow-up on the verified unfinished branch, with compatible registry and source identity. |
+| Unknown or interrupted effect | Stop; inspect actual state and journal before any additional mutation. |
+| Confirmed `CHK` and `CMT` | Independently verify resulting clean HEAD and next task eligibility. |
+| Terminal synchronized base | Inspection only; a new feature needs a new eligible branch lifecycle. |
 
-For an already applied PATCH whose `CHK` failed, after diagnosis and a safe
-correction to the existing checkout, the installed tool may resume checks as
-follows (only with explicit authorization and matching cached state):
-
-```sh
-apatch opSeq=CHK,STS skipApproves=true
-```
-
-If a corrective ZIP is needed, use a new handoff and the installed tool's
-verified follow-up rules; this is different from resuming the same ZIP. The
-batch coordinator itself does not fix dirty source or run rollback: a
-confirmed repairable `CHECK_FAILED` requires independently verified recovery
-to the original clean pinned baseline and a compatible patch registry before
-another model attempt. If that recovery cannot be established, the session
-stays blocked. `UNKNOWN` stops further side effects. Durable intents are
-written before operations; bounded diagnostic codes/digests and recorded
-outcomes are retained privately. See [session status](INSTALLATION.md#session-evidence-status-and-resume).
-
-`skipApproves=true` only affects supported confirmation prompts, not safety
-checks or grants. Remote `PSH`, `PR`, `MRG`, `SYN` are not batch operations;
-final clean-HEAD `CHK`, developer acceptance and publication authorization
-remain independent gates.
+A confirmed repairable check failure does not prove rollback. The batch
+coordinator waits for separately authorized restoration of the original clean
+pinned baseline before generating another candidate. It does not restore or
+replay a failed ZIP itself. See [session status](INSTALLATION.md#session-evidence-status-and-resume).
 
 ## Live Pilot review-only handoff (draft)
 
-The [Live Codex Pilot draft](specs/planned/codex-live-pilot/subspec.md)
-adds only **offline candidate review** boundaries. Its built-in security
-preflight and process transport refuse live execution; no installed
-`apatch` command is invoked by these pilot interfaces. The JSONL decoder
-classifies already captured private data; it does not make an agent output
-or workspace tree trusted.
-
-`PilotProposalReviewer` can call the established independent ChangeSet
-validator and ZIP producer only after a separately trusted positive security
-gate and pinned task/source checks. The built-in gate always blocks; positive
-fake gates exist for test isolation only. If a future authorized pilot emits
-a ZIP, its result is `REVIEW_REQUIRED`, not applied, checked, committed,
-published or accepted. The operator must validate the actual ZIP, its source
-identity and the installed `apatch STS` before any separate `APL` decision.
-
-If a subprocess, cleanup, ZIP, Git or `apatch` effect is uncertain, keep the
-outcome `UNKNOWN`, preserve private evidence, reconcile the actual local
-status and **do not replay a side-effecting operation blindly**. Neither
-pilot observations nor the `--json` CLI flag grant Git or GitHub permissions.
+The [Live Codex Pilot](specs/planned/codex-live-pilot/subspec.md) targets a
+review-only ZIP through the existing candidate validation boundary. Offline
+fixtures do not grant live or local-operation authority. Independently review
+the actual ZIP, source identity and installed-tool evidence before any separate
+application decision.
 
 ## Publication and acceptance
 

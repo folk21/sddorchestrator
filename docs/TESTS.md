@@ -32,7 +32,7 @@ formatting or verification. Missing dependencies stop the command; activate the
 intended environment and install `.[dev]` manually. For a focused read-only run:
 
 ```sh
-PYTHONPATH=src python3 -B -m unittest discover -s tests -p 'test_*.py' -v
+python3 -B -m pytest -p no:cacheprovider tests/test_context_builder.py -q
 python3 -B tools/specs/validate_docs.py
 python3 -B tools/specs/validate_state.py
 ```
@@ -72,118 +72,36 @@ proof of host isolation, accepted SDD state or safe agent tool use.
 The real local model is an explicit external dependency; the canonical suite
 remains deterministic and must not start Ollama implicitly.
 
-## Coverage present in source
+## Stabilization acceptance coverage
 
-Tests exist for CLI/doctor, SDD task and plan selection, context assembly and
-export, model reply handling and the blocked Codex executor, ChangeSet and ZIP
-validation, local apatch status/recovery, SQLite run persistence, private
-artifacts and the dependency-injected single-task loop. The module contracts
-and `docs/specs/feature-cross-ref.yaml` identify the owning fixtures.
-Their existence does **not** demonstrate successful execution, local Codex
-eligibility, real installed-apatch compatibility or MVP acceptance.
+The following test locations support the normative oracles in the
+[stabilization specification](specs/active/architecture-stabilization/subspec.md).
+They are navigation, not recorded execution or acceptance evidence.
 
-The task loop's fixture adapters can exercise proposal/evidence flow without
-calling an actual model. There is no live `task run` CLI to test yet. Live
-Codex CLI tool-free isolation, model entitlement, and the batch logical
-Luna/Sol profiles are **not live-verified** by these unit tests.
-
-Additional focused regressions have been authored for the terminal `synced`
-`apatch STS` read-only case (`tests/test_apatch_lifecycle.py`), rejection of
-unfinished or unconfirmed SQLite attempt/review transitions
-(`tests/test_run_persistence.py`), and stale or rebinding `NEEDS_CONTEXT`
-responses (`tests/test_task_loop.py`). Their presence is not a passing check:
-these follow-up changes have not received final clean-HEAD canonical `CHK`
-evidence. The acceptance task must reconcile and execute these tests before
-publication.
-
-## Executor Foundation regression inventory (draft, not yet accepted)
-
-The proposed Stage 2 foundation has deferred, mock-based test files:
-
-- `tests/test_executor_plugins.py` for typed capability evidence, unknown states,
-  terminal outcomes and fake plugin compatibility.
-- `tests/test_codex_probe.py` for missing executables, version/help observations,
-  executable drift, subprocess stream capture, output limits, timeout and
-  restricted metadata-probe environment.
-- `tests/test_executor_selection.py` for unregistered plugins, absent task
-  authorization, stale evidence, installation drift, unsupported model/mode,
-  forbidden Agent Mode and refusal even with forged positive capability claims.
-- Existing `tests/test_codex_executor.py` and task-loop/integration regressions
-  remain required to demonstrate that no unapproved live path was enabled.
-
-These files have been authored as `DEVELOP`-stage candidates; their existence
-is **not** a passing test result. `MVP02-EF-T05` is the proposed final `ACCEPT`
-task for reconciling these regressions, running focused and full checks,
-recording actual versions/outcomes and obtaining canonical `apatch CHK`
-on the final clean HEAD. No real Codex invocation, entitlement test or
-independent tool-free isolation proof is provided by the mock fixtures.
-This is historical coverage; stabilization is the selected workstream.
-
-## Live Codex Pilot regression inventory (draft)
-
-The unselected [Live Codex Pilot](specs/planned/codex-live-pilot/subspec.md)
-adds candidate `DEVELOP` fixtures, not operational or accepted coverage:
-
-- `tests/test_codex_pilot_security.py` exercises missing/expired containment
-  claims, policy mismatch, task/mode authorization and refusal even when
-  credential-like evidence is supplied.
-- `tests/test_codex_pilot_transport.py` exercises bounded **offline** JSONL
-  captures, invalid/contradictory events, terminal states, incomplete output,
-  usage limits and refusal-only transport behavior. No live subprocess is run.
-- `tests/test_task_loop.py` includes pilot review fixtures that inject
-  a fake security result to exercise source/scope revalidation, including
-  canonical filesystem-path equivalence, without granting live authority.
-- `tests/integration/test_codex_live_pilot.py` exercises offline refusal,
-  interruption, source drift, output limits and review-only handoff with a
-  disposable Git fixture and real ChangeSet/ZIP validators.
-
-These fixtures were authored during deferred `DEVELOP` work and checked later
-in the acceptance pass. On 2026-11-24 the operator reported a successful
-post-commit canonical `apatch CHK` for commit `42bc44fe4d5a` on
-`feature/mvp02-codex-live-pilot-spec`; the accompanying `STS` reported phase
-`committed` and a saved successful verification checkpoint. This is evidence
-for that revision, **not** independent host containment or proof of live CLI
-execution. This documentation update requires another final clean-HEAD `CHK`
-before scoped offline publication.
-
-The developer elected to release the offline foundation separately; the
-[Live Pilot draft](specs/planned/codex-live-pilot/subspec.md#scoped-offline-foundation-release-decision-2026-11-24)
-retains open isolation, authenticated CLI canary and full workstream acceptance
-gates. Missing evidence remains `UNKNOWN` / `BLOCKED`. No live canary may be
-started merely to complete the Python suite, and successful tests do not
-approve the full workstream or SDD feature acceptance.
-
-## Batch foundation regression inventory (not accepted)
-
-The [batch sub-specification](specs/planned/batch-task-implementation/subspec.md)
-contains the normative acceptance oracles `BT-A01`–`BT-A09`. Focused fixtures
-are present for the offline foundation; the final acceptance matrix belongs to
-[T10](specs/planned/batch-task-implementation/task_impl_plan_10_acceptance_tests.md).
-
-| Fixture | Scope |
+| Oracle | Evidence locations |
 | --- | --- |
-| `tests/test_batch_task_selection.py` | Normative metadata, eligibility, dependencies and authorization |
-| `tests/test_batch_context_archive.py` | Bounded source-pinned context, direct dependency contracts and safe extensions |
-| `tests/test_batch_codex_profiles.py` | Trusted alias resolution, capability drift and refusal-only transport |
-| `tests/test_batch_candidate_handoff.py` | Candidate formats, exact source/write scope and trusted ZIP metadata |
-| `tests/test_batch_apatch_recovery.py` | Local operation planning, bounded diagnostics and uncertain effects |
-| `tests/test_batch_session_journal.py` | Schema migration, attempt budgets, private evidence and durable operation outcomes |
-| `tests/test_batch_coordinator.py` | Distinct tasks, bounded repair/context, interrupted attempts and unauthorized advancement |
-| `tests/test_batch_cli.py` | Bounded CLI arguments, default refusal, read-only status, trusted-envelope matching and existing command compatibility |
+| STAB-A01 | `test_sdd_documents.py`, `test_document_frontmatter.py`, `test_feature_traceability.py`, `test_check_launchers.py` |
+| STAB-A02 | `test_sdd_selection.py`, `test_batch_task_selection.py` |
+| STAB-A03 | `test_context_builder.py`, `test_batch_context_archive.py`, `integration/test_single_task_flow.py` |
+| STAB-A04 | `test_project_path_policy.py`, `test_change_validation.py`, `test_zip_handoff.py`, `test_task_loop.py` |
+| STAB-A05 | `test_architecture.py`, `test_task_loop.py`, `test_batch_coordinator.py`, `integration/test_single_task_flow.py`, `integration/test_codex_live_pilot.py` |
+| STAB-A06 | All of the above plus the canonical suite on the final clean HEAD and independent developer acceptance |
 
-The operator reported successful local checks and commits through T08 after
-its type-check correction. These are prior operational results, not fresh
-verification of the final revision or proof of live isolation. The final
-acceptance task must reconcile fixture coverage with every oracle and record
-actual commands, versions, exact source identity and outcomes. Missing live
-Codex containment/entitlement evidence and installed `apatch` automation
-compatibility remain `BLOCKED` or `NOT_RUN`; fixture success cannot replace
-those gates. A real canary requires separate authorization and an isolated
-environment, not the ordinary Python suite.
+All paths are relative to `tests/`. The external Kotlin fixture exercises
+production selection and owner-private operator approval, explicit disclosure,
+context, candidate validation, ZIP publication and durable evidence with only
+the model transport replaced. It also tests denial before dispatch. It does
+not compile Kotlin or prove live Codex or installed `apatch` compatibility.
+
+Other coverage is indexed in [feature traceability](specs/feature-cross-ref.yaml)
+and the [module map](../src/sddorchestrator/MODULES.md). Do not interpret an
+existing test, earlier commit or saved STS checkpoint as a current pass.
 
 ## Verification policy
 
 DEVELOP uses authorized static and focused regression checks; DOCS verifies
 structure and links. ACCEPT reconciles coverage and runs the full canonical
-suite. Final clean-HEAD CHK and separate developer acceptance remain required.
-See [repository guidance](../AGENTS.md) and the [selected workstream](specs/active/architecture-stabilization/subspec.md).
+suite. Record exact source identity, actual tool versions, commands and
+outcomes; unavailable checks remain NOT_RUN. Final clean-HEAD CHK and separate
+developer acceptance remain required. Live Codex and installed-apatch canaries
+are separate explicitly authorized activities, never implicit suite steps.

@@ -6,6 +6,7 @@ import hashlib
 import json
 import shutil
 import zipfile
+from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
@@ -31,6 +32,7 @@ from sddorchestrator.mo_orchestration.api import (
     TaskContextScope,
     TaskRunRequest,
 )
+from sddorchestrator.mo_orchestration.approval import OperatorApprovalFile
 from sddorchestrator.mo_orchestration.runner import TaskContextService, TaskLoop
 from sddorchestrator.mo_sdd.api import BatchSelectedTask, TaskSelectionError
 from sddorchestrator.mo_sdd.selection import LocalGitRevisionReader, TaskSelector
@@ -44,6 +46,7 @@ from .fixture_repo import (
     SPEC,
     FixtureApproval,
     ProposedFileModel,
+    fixture_git,
     prepare_repository,
 )
 
@@ -307,3 +310,192 @@ class SingleTaskAcceptanceTests(TestCase):
         self.assertEqual("TASK_UNAUTHORIZED", rejected.exception.code)
         self.assertFalse(self.output.exists())
         self.assertFalse((self.root / CHANGE).exists())
+
+
+class ExternalTargetAcceptanceTests(TestCase):
+    def test_kotlin_target_with_real_operator_approval(self) -> None:
+        if shutil.which("git") is None:
+            self.skipTest("Git is required for disposable repository acceptance")
+        with TemporaryDirectory() as directory:
+            private = Path(directory)
+            root = private / "atlas-fixture"
+            prepare_repository(root)
+            old_spec = root / SPEC
+            spec_dir = root / "docs/specs/active/catalog"
+            old_spec.parent.rename(spec_dir)
+            for path in (root / "docs/specs/STATE.json", *spec_dir.glob("*.md")):
+                text = path.read_text(encoding="utf-8")
+                text = (
+                    text.replace("mvp-01-task-loop", "catalog-refresh")
+                    .replace("MVP01-T01", "CAT-T01")
+                    .replace("MVP01-T02", "CAT-T02")
+                    .replace("mvp01-t01", "cat-t01")
+                    .replace("mvp01-t02", "cat-t02")
+                    .replace("active/example/", "active/catalog/")
+                    .replace(
+                        "Add a small, authorized Python file.",
+                        "Add a small, authorized Kotlin file.",
+                    )
+                )
+                path.write_text(text, encoding="utf-8")
+            shutil.rmtree(root / "src")
+            owner = "shared/catalog"
+            dep = "shared/types"
+            change = f"{owner}/Generated.kt"
+            test_path = "checks/CatalogTest.kt"
+            layout_path = "docs/specs/project-layout.json"
+            layout = {
+                "source_roots": ["shared"],
+                "module_root": "shared",
+                "import_package": None,
+                "public_entrypoints": ["public/api.kt", "contract.md"],
+                "test_roots": ["checks"],
+            }
+            sources = {
+                layout_path: json.dumps(layout),
+                f"{owner}/public/api.kt": "interface Catalog\n",
+                f"{owner}/contract.md": "# Catalog contract\n",
+                f"{dep}/public/api.kt": "interface Item\n",
+                f"{dep}/contract.md": "# Item contract\n",
+                f"{dep}/private.kt": "// Unapproved dependency implementation\n",
+                test_path: "fun testCatalog() = Unit\n",
+                "shared/MODULES.md": (
+                    "## CODE\n| Module | Responsibility | Direct dependencies |\n"
+                    "| --- | --- | --- |\n| `types` | Types | None |\n"
+                    "| `catalog` | Catalog | `types` |\n"
+                ),
+            }
+            for name, content in sources.items():
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(content, encoding="utf-8")
+            fixture_git(root, "add", "-A")
+            fixture_git(root, "commit", "--quiet", "-m", "Prepare Kotlin target")
+            git = LocalGitRevisionReader()
+            before = git.inspect(root)
+            approval_path = private / "approval.json"
+            approval_path.write_text(
+                json.dumps(
+                    {
+                        "schema_version": 2,
+                        "repository": str(root.resolve()),
+                        "base_branch": before.branch,
+                        "base_commit": before.head,
+                        "workstream_id": "catalog-refresh",
+                        "task_id": "CAT-T02",
+                        "requirements_approved": True,
+                        "implementation_authorized": True,
+                        "verified_dependencies": ["CAT-T01"],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            approval_path.chmod(0o600)
+            approval = OperatorApprovalFile(root, approval_path, git)
+            service = TaskContextService(
+                TaskSelector(approval, git), ContextBuilder(git), ManualContextExporter()
+            )
+            spec = "docs/specs/active/catalog/subspec.md"
+            scope = TaskContextScope(
+                owning_modules=(owner,),
+                dependency_modules=(dep,),
+                focused_tests=(test_path,),
+                change_paths=(change,),
+                discover_feature_owners=False,
+                approved_read_paths=(
+                    owner + "/",
+                    f"{dep}/public/api.kt",
+                    f"{dep}/contract.md",
+                    test_path,
+                    layout_path,
+                    "AGENTS.md",
+                    "docs/specs/AGENTS.md",
+                    spec,
+                    "docs/specs/active/catalog/task_impl_plan_02_example.md",
+                ),
+            )
+            generated = "fun generated() = 42\n"
+            calls: list[tuple[str, ...]] = []
+
+            class KotlinProposalModel:
+                def execute(self, request: ModelRequest) -> ModelResult:
+                    calls.append(tuple(file.path for file in request.context.files))
+                    payload = json.dumps(
+                        {"changes": [{"action": "add", "path": change, "new_content": generated}]}
+                    )
+                    return ModelResult(
+                        RunStatus.COMPLETED,
+                        "fixture",
+                        request.model,
+                        ModelReply(ReplyKind.PATCH, payload, request.context.base_commit),
+                    )
+
+            index = LocalGitIndexReader()
+            store = SqliteRunStore(private / "external.db")
+            try:
+                loop = TaskLoop(
+                    service,
+                    KotlinProposalModel(),
+                    ChangeSetValidator(git, index),
+                    ChangeSetZipProducer(git, index),
+                    store,
+                )
+                destination = private / "atlas-fixture-PATCH-catalog.zip"
+                request = TaskRunRequest(
+                    root,
+                    scope,
+                    "fixture-model",
+                    destination,
+                    "Add catalog value\n\nExercise the external Kotlin review boundary.",
+                    private / "external.lock",
+                )
+                protected = {
+                    name: (root / name).read_bytes()
+                    for name in (
+                        "AGENTS.md",
+                        "docs/specs/AGENTS.md",
+                        "docs/specs/STATE.json",
+                        spec,
+                        layout_path,
+                        f"{dep}/private.kt",
+                    )
+                }
+                denied = loop.run(replace(request, scope=replace(scope, approved_read_paths=())))
+                self.assertEqual(LoopStatus.BLOCKED, denied.status)
+                self.assertEqual("CONTEXT_DISCLOSURE_DENIED", denied.error_code)
+                self.assertFalse(calls)
+                self.assertFalse(destination.exists())
+                result = loop.run(request)
+                self.assertEqual(LoopStatus.REVIEW_REQUIRED, result.status, result.error_code)
+                self.assertEqual("CAT-T02", result.task_id)
+                self.assertEqual(before.head, result.base_commit)
+                self.assertEqual((change,), result.changed_paths)
+                self.assertEqual(1, len(calls))
+                self.assertIn(test_path, calls[0])
+                self.assertIn(f"{dep}/public/api.kt", calls[0])
+                self.assertNotIn(f"{dep}/private.kt", calls[0])
+                self.assertEqual(
+                    hashlib.sha256(destination.read_bytes()).hexdigest(), result.handoff_sha256
+                )
+                with zipfile.ZipFile(destination) as archive:
+                    self.assertIsNone(archive.testzip())
+                    self.assertEqual(
+                        {f"atlas-fixture/{change}", "atlas-fixture/.apatch/params.json"},
+                        set(archive.namelist()),
+                    )
+                    self.assertEqual(generated.encode(), archive.read(f"atlas-fixture/{change}"))
+                    params = json.loads(archive.read("atlas-fixture/.apatch/params.json"))
+                    self.assertEqual("atlas-fixture", params["repository"])
+                    self.assertEqual(destination.name, params["patch_file"])
+                    self.assertEqual(before.head, params["base_commit"])
+                    self.assertEqual(before.branch, params["feature_branch"])
+                assert result.run_id is not None
+                persisted = store.get_run(result.run_id)
+                assert persisted is not None
+                self.assertEqual("REVIEW_REQUIRED", persisted.status)
+                self.assertEqual(before, git.inspect(root))
+                self.assertFalse((root / change).exists())
+                for name, data in protected.items():
+                    self.assertEqual(data, (root / name).read_bytes(), name)
+            finally:
+                store.close()

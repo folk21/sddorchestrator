@@ -160,17 +160,39 @@ The default launcher has no such live composition or approval source. The
 repository's current `STATE.json` selects stabilization, not batch execution.
 
 The context builder produces a reproducible ZIP with `manifest.json` and
-numbered `files/*.txt` entries. The manifest binds one task and plan, Git
-revision/branch, module-map and per-entry hashes, inclusion reasons, explicit
-write paths and extension ancestry. Context includes applicable `AGENTS.md`,
-workstream constraints, full authorized owner modules and focused tests;
-direct dependencies contribute only public `api.py`/`contract.md` files.
-A missing `MODULES.md` permits only a bounded public-only fallback, not a
-repository dump. Unsafe paths, stale or malformed maps, source drift and budget
-excess are refused rather than silently truncated. `NEEDS_CONTEXT` requests
-require a reason and independently allowed files or symbols; additional reads
-never expand the candidate write scope. The archive is not an `apatch` ZIP.
-See the [context contract](../src/sddorchestrator/mo_context/contract.md).
+numbered `files/*.txt` entries. Model dispatch independently validates actual
+archive bytes, manifest identity and host-supplied `approved_read_paths`.
+The manifest and repository navigation metadata are not read grants.
+`NEEDS_CONTEXT` never enlarges the write scope. The archive is not an `apatch`
+ZIP. See the [context contract](../src/sddorchestrator/mo_context/contract.md).
+
+### Target layout and disclosure
+
+The optional tracked `docs/specs/project-layout.json` configures source/test
+roots and public entrypoints. For example, a Kotlin target can declare:
+
+```json
+{
+  "source_roots": ["shared", "web"],
+  "module_root": "shared",
+  "import_package": null,
+  "public_entrypoints": ["public/api.kt", "contract.md"],
+  "test_roots": ["checks"]
+}
+```
+
+Without this file, Python-oriented defaults apply. Batch declared mode requires
+a committed `MODULES.md` at the module root, with immediate child modules,
+explicit direct dependencies and the configured public entrypoints. Python mode
+also checks static imports. The declared graph is not a language-level import
+verification. Arbitrary multi-root module graphs are not supported.
+
+The operator must independently review all paths to be disclosed, including
+SDD fragments, rules, layout metadata and focused tests. Trusted library scope
+inputs use exact files or directory prefixes ending in `/`; an empty grant
+blocks model dispatch. Manual export is a local operation, not consent to send
+its content externally. The schema-v2 task approval file alone does not grant
+model read scope. No live CLI currently accepts or dispatches these grants.
 
 ### Session evidence, status and resume
 
@@ -249,70 +271,19 @@ executor-selection or live `task run` CLI command.
 
 ## Draft Live Codex Pilot boundaries
 
-The current [Live Codex Pilot draft](specs/planned/codex-live-pilot/subspec.md)
-adds library-level preflight, offline JSONL classification and proposal review
-interfaces, but no executable pilot command. For metadata-only inspection of
-an independently installed Codex CLI, an operator can run:
+The [Live Codex Pilot draft](specs/planned/codex-live-pilot/subspec.md)
+identifies native proposal-agent as the intended first live route. Native
+read-only protection is not tool-free isolation or a complete host sandbox.
+A live call requires independent evidence for the installed CLI, source and
+workspace protections, bounded process behavior, credentials, read disclosure,
+cleanup and explicitly accepted residual risk. Strict Controlled Mode and
+isolated Agent Mode have their own distinct gates.
 
-```sh
-codex --version
-codex exec --help
-```
-
-An operator observation of `codex-cli 0.171.0` showed the `--json`,
-`--output-schema`, `--ephemeral`, `--ignore-user-config`, `--sandbox` and `--cd`
-options. This is CLI **help evidence only**; neither an actual JSONL session
-nor the installed host's isolation or model entitlement has been validated.
-These commands must not be confused with an authorized live pilot.
-
-`mo_models.pilot_security.PilotSecurityPreflight` checks an authorized task's
-claimed workspace hash, trusted issuer/policy labels and short-lived evidence.
-It refuses with codes such as `PILOT_TASK_NOT_AUTHORIZED`,
-`PILOT_ISOLATION_UNVERIFIED`, `PILOT_POLICY_NOT_APPROVED`,
-`PILOT_WORKSPACE_CHANGED` or `PILOT_EXECUTION_NOT_AUTHORIZED`.
-Even complete-looking evidence returns `BLOCKED`: the attestation is not
-cryptographically authenticated and does not establish containment.
-
-A future live boundary must independently verify the disposable workspace,
-filesystem permissions, network and process constraints, executable identity,
-credential isolation and cleanup. No host-side adapter or credential setup
-procedure is provided. Never use an unrestricted `codex exec`, a prompt-only
-policy, or Codex's `--sandbox read-only` flag as a substitute for this proof.
-Missing isolation or usable credentials is a **blocking prerequisite**, not a
-reason to relax permissions, inherit arbitrary environment variables or retry
-outside containment.
-
-`mo_models.pilot_transport.inspect_pilot_capture` accepts only **previously
-captured private bytes** and classifies bounded events, terminal state and
-reported usage. It never spawns Codex. The corresponding
-`RefusalOnlyCodexPilotTransport` refuses before creating a workspace/process.
-`mo_orchestration.pilot_review.PilotProposalReviewer` defaults to that same
-refusal-only security boundary. A positive injected gate in tests does not
-make it safe for production: only an independently approved host verifier
-could become a trusted composition dependency. Preserve raw prompts, CLI output
-and any credentials outside routine logs; normal diagnostics use bounded
-codes and source-independent evidence. No live `task run` is supported.
-
-## Other interfaces and limitations
-
-`mo_orchestration.TaskLoop` is a **library** composition point for trusted,
-injected model/validator/handoff/store adapters. It is not exposed as a live
-CLI task runner; the concrete Codex adapter is currently blocked by an
-unverified tool-free isolation capability. The Executor Foundation plugin
-protocol, metadata-only probe and refusal-only selector exist as library
-components; they are not selectable CLI options or approved live execution.
-The legacy single-task store and private artifacts use caller-chosen paths.
-The batch foundation separately provides trusted logical profile resolution
-and read-only session status, as described above; live routing remains blocked.
-
-In the injected library workflow, `NEEDS_CONTEXT` can request bounded,
-allowlisted source context, but the resulting bundle must preserve the selected
-task, Git revision, branch and authorized write scope. The SQLite store refuses
-`REVIEW_REQUIRED` when the latest attempt is unfinished or external operations
-are unresolved or unconfirmed. These are library-level safeguards, not CLI
-commands or proof of live task execution. See the
-[orchestration contract](../src/sddorchestrator/mo_orchestration/contract.md)
-and [storage contract](../src/sddorchestrator/mo_storage/contract.md).
+Production preflight and executor remain refusal-only. Offline JSONL capture
+classification and synthetic native review fixtures do not establish live
+capability. There is no public `task run` CLI. See the
+[model contract](../src/sddorchestrator/mo_models/contract.md) and
+[orchestration contract](../src/sddorchestrator/mo_orchestration/contract.md).
 
 ## Developer checks
 

@@ -7,7 +7,7 @@ description: Current workstream, suspended references and developer-controlled c
 
 ## Current work
 
-[Architecture and SDD Stabilization](active/architecture-stabilization/subspec.md) is the selected workstream. [STATE.json](STATE.json) is the processing pointer; The selected stabilization task is a manual implementation candidate awaiting review. No feature is accepted. The six tasks address governance, generic selection, source context, authorization/path policy, shared execution and final acceptance.
+[Architecture and SDD Stabilization](active/architecture-stabilization/subspec.md) is the selected workstream. [STATE.json](STATE.json) is the processing pointer. The selected stabilization task is a manual implementation candidate awaiting review. No feature is accepted. The six tasks address governance, generic selection, source context, authorization/path policy, shared execution and final acceptance.
 
 ## Suspended workstreams
 
@@ -18,7 +18,7 @@ description: Current workstream, suspended references and developer-controlled c
 | [Live Codex Pilot](planned/codex-live-pilot/subspec.md) | Unaccepted native protection, transport and review candidates. |
 | [Batch Task Implementation](planned/batch-task-implementation/subspec.md) | Previously approved offline preparation, not selected or accepted. |
 
-Keep these references until S06 reconciles their surviving requirements, links and code. They are not routine worker context. No live Codex run or automated publication is approved by this transition.
+These references retain distinct requirements and linked plans; no superseded plan is removed without verifying its retained obligations. They are not routine worker context. No live Codex run or automated publication is approved by this transition.
 
 ## Authorities
 

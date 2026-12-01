@@ -72,49 +72,21 @@ Existing private sessions can be inspected with
 model or `apatch`. See the [batch CLI guide](docs/INSTALLATION.md#batch-cli-offline)
 for limits, status interpretation and the remaining live gates.
 
-## Optional Codex installation discovery (library only)
+## Library and execution boundaries
 
-`mo_models.codex_probe.CodexCliProbe` can inspect an optional local `codex`
-installation by running only `codex --version` and `codex exec --help` in a
-private temporary directory with a restricted environment. It records the
-observed version and a stat-based executable fingerprint, but leaves model
-entitlement, structured output, usage reporting and tool-free isolation
-`UNKNOWN`. The pre-execution `TrustedExecutorRegistry` checks trusted selection,
-SDD authorization and installation evidence, then still refuses live execution;
-`CodexCliExecutor` does not spawn Codex. A successful manual Codex smoke test
-or `--sandbox read-only` does not establish tool-free isolation. See the
-[optional inspection procedure](docs/INSTALLATION.md#optional-codex-discovery).
+The offline single-task, batch and pilot paths share guarded model dispatch,
+context identity checks and candidate validation/review publication. Their
+outer coordination, retries and evidence policies are not fully unified.
+Target layouts support configurable source/test roots and public entrypoints;
+non-Python batch targets use a declared module graph. See the
+[context contract](src/sddorchestrator/mo_context/contract.md).
 
-These components belong to the unselected
-[Executor Foundation draft](docs/specs/planned/executor-foundation/subspec.md).
-Their presence in source code is not workstream activation, acceptance or
-permission for an automated run.
-
-## Native Codex development boundary
-
-The native proposal-agent candidate uses a bounded local CLI and private
-workspace, with verified file protections and explicit residual-risk approval.
-Existing preflight and production executor remain refusal-only. Synthetic
-process and review fixtures exercise the transport and ChangeSet/ZIP boundary;
-there is no supported live CLI command. A read-only sandbox is not tool-free
-or complete isolation. See [pilot boundaries](docs/INSTALLATION.md#draft-live-codex-pilot-boundaries).
-
-## Implementation boundaries
-
-The provider-neutral library can compose an authorized selected task, context,
-model result, validated ChangeSet, ZIP and SQLite evidence with injected
-adapters. An emitted ZIP has status `REVIEW_REQUIRED`, not accepted or merged.
-Optional external local `apatch` activity requires explicit approval and
-reconciliation; uncertain effects remain `UNKNOWN`. The offline batch coordinator adds sequential task selection, separate repair
-and context budgets, and durable operation evidence through injected adapters.
-It does not provide background scheduling, automatic model escalation,
-rollback or an authorized live agent workspace. Public interfaces and limitations live
-in each `src/sddorchestrator/mo_*/contract.md`.
-
-External `apatch` remains the only Git/check lifecycle owner. This repository
-never treats a successful model response as permission to apply, commit, push
-or merge. See [external apatch guidance](docs/APATCH.md) and
-[verification policy](docs/TESTS.md).
+Git provenance is not permission to disclose source. Model dispatch requires
+independent host read grants, and a review ZIP does not authorize application.
+Native Codex is the intended first live mode, but the production executor and
+preflight still refuse. See [installation and pilot limits](docs/INSTALLATION.md)
+and [external apatch](docs/APATCH.md). Local automated application, remote
+publication and feature acceptance require separate authorization and evidence.
 
 ## Project documentation
 
