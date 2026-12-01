@@ -61,9 +61,9 @@ the batch builder derives the module root from the common parent of explicit
 owners and the Python package name from that parent's basename. Target layout
 cannot expand global path or candidate permissions. The batch module root
 contains immediate modules with `api.py` and `contract.md`; a committed
-`MODULES.md` there declares direct public dependencies. The Python absolute
-import check detects stale maps; it is not a general language or dynamic import
-analyzer. A missing committed map permits bounded public-only fallback.
+`MODULES.md` there declares direct public dependencies. The shared static Python import check resolves absolute and relative imports,
+rejects non-public cross-module edges and detects stale or cyclic maps; it is
+not a general language or dynamic import analyzer. A missing committed map permits bounded public-only fallback.
 Malformed, stale or cyclic maps block archive creation. The archive embeds
 the selected task, its plan and workstream-wide constraints without unrelated
 task bodies, with a

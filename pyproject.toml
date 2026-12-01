@@ -39,7 +39,7 @@ line-length = 100
 select = ["E4", "E7", "E9", "F", "I"]
 
 [tool.pyright]
-include = ["src", "tests"]
+include = ["src", "tests", "tools/specs"]
 extraPaths = ["src"]
 pythonVersion = "3.12"
 typeCheckingMode = "strict"

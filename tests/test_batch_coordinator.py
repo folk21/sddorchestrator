@@ -227,11 +227,19 @@ class FixtureWorker:
 class FixtureHandoffs:
     def __init__(self) -> None:
         self.requests: list[BatchHandoffRequest] = []
+        self.invalid_observation = False
 
     def produce(self, request: BatchHandoffRequest) -> HandoffResult:
         self.requests.append(request)
         return HandoffResult(
-            request.destination, DIGEST, 1, (PATH,), (), request.task.source_commit, BRANCH, False
+            request.destination,
+            DIGEST,
+            1,
+            (PATH,),
+            (),
+            "b" * 40 if self.invalid_observation else request.task.source_commit,
+            BRANCH,
+            False,
         )
 
 
@@ -442,6 +450,17 @@ class BatchCoordinatorTests(TestCase):
         self.assertEqual("BATCH_CONTEXT_BUDGET_EXHAUSTED", report.error_code)
         self.assertEqual(2, report.model_calls)
         self.assertEqual([], self.local.steps)
+
+    def test_unverified_handoff_stops_without_retry_or_local_operations(self) -> None:
+        self.handoffs.invalid_observation = True
+        report = self.coordinator().run(self.request)
+        self.assertEqual("UNKNOWN", report.status)
+        self.assertEqual("BATCH_HANDOFF_IDENTITY_INVALID", report.error_code)
+        self.assertEqual(0, report.session.cursor)
+        self.assertEqual([], self.local.steps)
+        self.assertEqual(1, len(self.worker.requests))
+        self.assertEqual(report, self.coordinator().run(self.request))
+        self.assertEqual(1, len(self.worker.requests))
 
     def test_unknown_apatch_and_unapproved_checkpoint_block(self) -> None:
         self.local.unknown = True

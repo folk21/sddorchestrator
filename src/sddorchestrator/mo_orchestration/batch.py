@@ -25,6 +25,7 @@ from sddorchestrator.mo_handoff.api import (
     BatchHandoffProducerProtocol,
     BatchHandoffRequest,
     HandoffError,
+    HandoffObservationError,
     HandoffResult,
 )
 from sddorchestrator.mo_models.api import (
@@ -52,6 +53,7 @@ from sddorchestrator.mo_orchestration.api import (
     LoopError,
 )
 from sddorchestrator.mo_orchestration.lock import exclusive_run_lock
+from sddorchestrator.mo_orchestration.states import usage_evidence
 from sddorchestrator.mo_sdd.api import (
     BatchAuthorizationSourceProtocol,
     BatchSelectedTask,
@@ -72,8 +74,6 @@ from sddorchestrator.mo_storage.api import (
     OperationOutcome,
     OperationRecord,
     RunRecord,
-    UsageEvidence,
-    UsageSource,
 )
 
 _LOCAL = frozenset({"STS", "APL", "BRN", "FMT", "CHK", "CMT"})
@@ -491,35 +491,6 @@ class BatchCoordinator:
                 codes.add(event.error_code)
         return tuple(sorted(codes))[:17]
 
-    def _record_usage(
-        self, attempt: BatchTaskAttempt, usages: list[TokenUsage], profile: BatchCodexProfile
-    ) -> None:
-        def total(values: list[int | None]) -> int | None:
-            return (
-                sum(value for value in values if value is not None)
-                if values and all(value is not None for value in values)
-                else None
-            )
-
-        measured = bool(usages) and all(usage.source == "reported" for usage in usages)
-        inputs = total([usage.input_tokens for usage in usages]) if measured else None
-        outputs = total([usage.output_tokens for usage in usages]) if measured else None
-        cached = total([usage.cached_input_tokens for usage in usages]) if measured else None
-        self._journal.record_usage(
-            UsageEvidence(
-                attempt.run_id,
-                attempt.attempt,
-                UsageSource.MEASURED
-                if inputs is not None or outputs is not None
-                else UsageSource.UNKNOWN,
-                inputs,
-                outputs,
-                cached if inputs is not None or outputs is not None else None,
-                provider="codex-cli",
-                model=profile.model_id,
-            )
-        )
-
     def _step(
         self,
         request: BatchSessionRequest,
@@ -830,7 +801,7 @@ class BatchCoordinator:
                 and not handoff.delete_paths
                 or not set(handoff.files + handoff.delete_paths) <= set(scope.change_paths)
             ):
-                raise LoopError("BATCH_HANDOFF_IDENTITY_INVALID")
+                raise HandoffObservationError("BATCH_HANDOFF_IDENTITY_INVALID")
             self._journal.append_change(
                 ChangeJournalEntry(
                     attempt.run_id,
@@ -904,6 +875,8 @@ class BatchCoordinator:
                 previous_patch,
                 usages,
             )
+        except HandoffObservationError as exc:
+            outcome = _AttemptOutcome("UNKNOWN", exc.code)
         except (
             LoopError,
             TaskSelectionError,
@@ -939,7 +912,11 @@ class BatchCoordinator:
                 )
             except Exception:
                 outcome = _AttemptOutcome("UNKNOWN", "BATCH_DIAGNOSTIC_PERSISTENCE_FAILED")
-        self._record_usage(attempt, usages, profile)
+        self._journal.record_usage(
+            usage_evidence(
+                attempt.run_id, attempt.attempt, "codex-cli", profile.model_id, tuple(usages)
+            )
+        )
         when = _now()
         status = (
             "COMPLETED"

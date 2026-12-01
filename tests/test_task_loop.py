@@ -252,6 +252,21 @@ class TaskLoopTests(TestCase):
         self.assertEqual(1, len(self.store.list_changes(run_id(result))))
         self.assertEqual(1, model.calls)
 
+    def test_unverified_handoff_stops_before_apatch(self) -> None:
+        class WrongObservation(FakeHandoff):
+            def produce(self, request: HandoffRequest) -> HandoffResult:
+                return replace(super().produce(request), base_commit="b" * 40)
+
+        apatch = UncertainApatch()
+        model = FakeModel([ModelReply(ReplyKind.PATCH, "candidate", BASE)])
+        report = TaskLoop(
+            self.service, model, FakeChangeValidator(), WrongObservation(), self.store, apatch
+        ).run(self.request(authorize_local_apatch=True, previous_patch="predecessor.zip"))
+        self.assertEqual(LoopStatus.UNKNOWN, report.status)
+        self.assertEqual("HANDOFF_IDENTITY_UNVERIFIED", report.error_code)
+        self.assertEqual([], apatch.actions)
+        self.assertEqual([], list(self.store.list_changes(run_id(report))))
+
     def test_needs_context_requests_are_limited(self) -> None:
         allowed = "src/sample/mo_dep/api.py"
         scope = TaskContextScope(
@@ -395,6 +410,16 @@ class TaskLoopTests(TestCase):
             with self.assertRaises(LoopError) as failure:
                 self.loop(FakeModel([], blocked=True)).run(request)
         self.assertEqual("PROJECT_BUSY", failure.exception.code)
+
+    def test_project_lock_rejects_a_different_lock_filename(self) -> None:
+        request = self.request()
+        with exclusive_run_lock(self.repository, request.runtime_lock):
+            with self.assertRaises(LoopError) as failure:
+                with exclusive_run_lock(self.repository, self.private / "another.lock"):
+                    self.fail("A second lock must not enter the same checkout")
+            self.assertEqual("PROJECT_BUSY", failure.exception.code)
+        with exclusive_run_lock(self.repository, self.private / "another.lock"):
+            pass
 
     def test_approval_cannot_rebind_repository_commit_or_branch(self) -> None:
         location = self.private / "approval-v2.json"

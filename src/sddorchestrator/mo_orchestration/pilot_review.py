@@ -10,8 +10,11 @@ from sddorchestrator.mo_changes.api import (
 )
 from sddorchestrator.mo_handoff.api import (
     HandoffError,
+    HandoffObservationError,
     HandoffProducerProtocol,
     HandoffRequest,
+    publish_review,
+    review_paths,
 )
 from sddorchestrator.mo_models.api import (
     ExecutionMode,
@@ -260,14 +263,9 @@ class PilotProposalReviewer:
             return _blocked("PILOT_REVIEW_COMMIT_MESSAGE_MISSING")
         try:
             changes = self._changes.validate(context, reply)
-            allowed = frozenset(request.approved_change_paths)
-            paths = tuple(change.path for change in changes.files)
-            if (
-                changes.base_commit != context.base_commit
-                or not paths
-                or len(paths) != len(set(paths))
-                or any(not _safe_path(path, allowed, context.area) for path in paths)
-            ):
+            try:
+                paths = review_paths(context, changes)
+            except ChangeValidationError:
                 return _failed("PILOT_REVIEW_CHANGES_OUT_OF_SCOPE")
             # Independent validation runs before ZIP creation, never after it.
             if not _git_matches(self._git.inspect(request.repository), request):
@@ -286,14 +284,17 @@ class PilotProposalReviewer:
                     or request.destination.resolve(strict=False) != destination
                 ):
                     return _blocked("PILOT_REVIEW_DESTINATION_UNSAFE")
-            handoff = self._handoffs.produce(
+            handoff = publish_review(
+                self._handoffs,
                 HandoffRequest(
                     context=context,
                     changes=changes,
                     destination=request.destination,
                     commit_message=request.commit_message,
-                )
+                ),
             )
+        except HandoffObservationError:
+            return PilotProposalReviewResult(LoopStatus.UNKNOWN, "PILOT_REVIEW_HANDOFF_UNVERIFIED")
         except (ChangeValidationError, HandoffError) as exc:
             return _failed(exc.code)
         except (OSError, ValueError, RuntimeError):
@@ -305,16 +306,14 @@ class PilotProposalReviewer:
         if not _git_matches(current, request):
             return PilotProposalReviewResult(LoopStatus.UNKNOWN, "PILOT_REVIEW_SOURCE_DRIFT")
         try:
-            observed_destination = handoff.destination.resolve(strict=False)
+            if (
+                handoff.destination.is_symlink()
+                or handoff.destination.resolve(strict=False) != destination
+            ):
+                return PilotProposalReviewResult(
+                    LoopStatus.UNKNOWN, "PILOT_REVIEW_HANDOFF_UNVERIFIED"
+                )
         except (OSError, RuntimeError):
-            return PilotProposalReviewResult(LoopStatus.UNKNOWN, "PILOT_REVIEW_HANDOFF_UNVERIFIED")
-        if (
-            handoff.base_commit != context.base_commit
-            or handoff.feature_branch != context.branch
-            or set(handoff.files).union(handoff.delete_paths) != set(paths)
-            or handoff.destination.is_symlink()
-            or observed_destination != destination
-        ):
             return PilotProposalReviewResult(LoopStatus.UNKNOWN, "PILOT_REVIEW_HANDOFF_UNVERIFIED")
         return PilotProposalReviewResult(
             LoopStatus.REVIEW_REQUIRED,

@@ -26,16 +26,17 @@ from sddorchestrator.mo_context.api import (
 )
 from sddorchestrator.mo_handoff.api import (
     HandoffError,
+    HandoffObservationError,
     HandoffProducerProtocol,
     HandoffRequest,
     HandoffResult,
+    publish_review,
 )
 from sddorchestrator.mo_models.api import (
     ModelExecutorProtocol,
     ModelRequest,
     ReplyKind,
     RunStatus,
-    TokenUsage,
 )
 from sddorchestrator.mo_orchestration.api import (
     LoopError,
@@ -45,7 +46,7 @@ from sddorchestrator.mo_orchestration.api import (
     TaskRunRequest,
 )
 from sddorchestrator.mo_orchestration.lock import exclusive_run_lock
-from sddorchestrator.mo_orchestration.states import requested_paths
+from sddorchestrator.mo_orchestration.states import requested_paths, usage_evidence
 from sddorchestrator.mo_sdd.api import SelectedTask, TaskSourceProtocol
 from sddorchestrator.mo_storage.api import (
     AttemptRecord,
@@ -55,8 +56,6 @@ from sddorchestrator.mo_storage.api import (
     OperationRecord,
     RunRecord,
     RunStoreProtocol,
-    UsageEvidence,
-    UsageSource,
 )
 
 
@@ -147,25 +146,6 @@ class TaskLoop:
         self._handoffs = handoffs
         self._store = store
         self._apatch = apatch
-
-    def _usage(
-        self, run_id: str, attempt: int, provider: str, model: str, usage: TokenUsage
-    ) -> None:
-        measured = usage.source == "reported" and (
-            usage.input_tokens is not None or usage.output_tokens is not None
-        )
-        self._store.record_usage(
-            UsageEvidence(
-                run_id=run_id,
-                attempt=attempt,
-                source=UsageSource.MEASURED if measured else UsageSource.UNKNOWN,
-                input_tokens=usage.input_tokens if measured else None,
-                output_tokens=usage.output_tokens if measured else None,
-                cached_input_tokens=usage.cached_input_tokens if measured else None,
-                provider=provider or None,
-                model=model or None,
-            )
-        )
 
     def _step(
         self,
@@ -266,7 +246,9 @@ class TaskLoop:
             for attempt in range(1, request.max_model_calls + 1):
                 self._store.begin_attempt(AttemptRecord(run_id, attempt, _now()))
                 result = self._models.execute(ModelRequest(context=bundle, model=request.model))
-                self._usage(run_id, attempt, result.provider, result.model, result.usage)
+                self._store.record_usage(
+                    usage_evidence(run_id, attempt, result.provider, result.model, (result.usage,))
+                )
                 if result.status != RunStatus.COMPLETED or result.reply is None:
                     reason = result.error_code or "MODEL_NO_REPLY"
                     status = (
@@ -351,13 +333,25 @@ class TaskLoop:
                     )
                 try:
                     changes = self._changes.validate(bundle, reply)
-                    handoff = self._handoffs.produce(
+                    handoff = publish_review(
+                        self._handoffs,
                         HandoffRequest(
                             context=bundle,
                             changes=changes,
                             destination=request.handoff_destination,
                             commit_message=request.commit_message,
-                        )
+                        ),
+                    )
+                except HandoffObservationError as exc:
+                    self._finish(run_id, attempt, LoopStatus.UNKNOWN, exc.code)
+                    return TaskRunReport(
+                        LoopStatus.UNKNOWN,
+                        run_id,
+                        task.task_id,
+                        task.base_commit,
+                        original_manifest,
+                        model_calls=attempt,
+                        error_code=exc.code,
                     )
                 except (ChangeValidationError, HandoffError) as exc:
                     self._finish(run_id, attempt, LoopStatus.FAILED, exc.code)

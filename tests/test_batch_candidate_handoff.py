@@ -6,6 +6,7 @@ import json
 import stat
 import warnings
 import zipfile
+from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
@@ -19,7 +20,14 @@ from sddorchestrator.mo_changes.api import (
 from sddorchestrator.mo_changes.normalize import BatchCandidateNormalizer
 from sddorchestrator.mo_changes.validate import ChangeSetValidator
 from sddorchestrator.mo_context.api import ContextBundle
-from sddorchestrator.mo_handoff.api import BatchHandoffRequest, HandoffError
+from sddorchestrator.mo_handoff.api import (
+    BatchHandoffRequest,
+    HandoffError,
+    HandoffObservationError,
+    HandoffRequest,
+    HandoffResult,
+    publish_review,
+)
 from sddorchestrator.mo_handoff.batch import BatchCandidateHandoff
 from sddorchestrator.mo_handoff.zip_producer import ChangeSetZipProducer
 from sddorchestrator.mo_sdd.api import BatchSelectedTask, GitSnapshot
@@ -286,6 +294,28 @@ class BatchCandidateTests(TestCase):
             self.assertEqual(_MESSAGE, params["commit_message"])
             self.assertEqual(destination.name, params["patch_file"])
         self.assertEqual(old, (self.root / _OWNER).read_bytes())
+
+    def test_shared_review_rejects_unverified_publication_observation(self) -> None:
+        candidate = self.candidate(
+            CandidateKind.STRUCTURED,
+            json.dumps({"changes": [{"action": "add", "path": _ADDED, "new_content": "x = 1\n"}]}),
+        )
+        context = self.context(_ADDED)
+        changes = self.normalizer.normalize(context, candidate)
+        destination = self.out / "sddorchestrator-PATCH-unknown.zip"
+        producer = self.producer
+
+        class WrongObservation:
+            def produce(self, request: HandoffRequest) -> HandoffResult:
+                return replace(producer.produce(request), delete_paths=(_ADDED,))
+
+        with self.assertRaises(HandoffObservationError):
+            publish_review(
+                WrongObservation(),
+                HandoffRequest(context, changes, destination, _MESSAGE, self.task().feature_branch),
+            )
+        self.assertTrue(destination.exists())
+        self.assertFalse((self.root / _ADDED).exists())
 
     def test_invalid_unicode_input_cannot_publish_handoff(self) -> None:
         destination = self.out / "sddorchestrator-PATCH-2026-11-27-10-28-unicode.zip"

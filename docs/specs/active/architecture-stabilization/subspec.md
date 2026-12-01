@@ -9,7 +9,7 @@ description: Bounded correction of architecture, SDD governance and source integ
 - **Workstream:** `architecture-stabilization`.
 - **Status:** APPROVED for bounded stabilization on 2026-11-30.
 - **Requirements approval:** APPROVED.
-- **Implementation authorization:** GRANTED for `STAB-S01` manual governance and checks and `STAB-S02` manual selector consolidation and `STAB-S03` manual source-context consolidation and `STAB-S04` manual authorization/path consolidation; subsequent tasks require explicit selection and authorization.
+- **Implementation authorization:** GRANTED for `STAB-S01` manual governance and checks and `STAB-S02` manual selector consolidation and `STAB-S03` manual source-context consolidation and `STAB-S04` manual authorization/path consolidation and `STAB-S05` manual execution-boundary consolidation; subsequent tasks require explicit selection and authorization.
 - **Acceptance:** PENDING.
 - **Manual branch continuation:** `feature/native-codex-policy-20261130` (continue the existing unfinished branch; verify STS before applying).
 - **Umbrella:** [Product specification](../../umbrella_spec_sddorchestrator.md).
@@ -26,7 +26,7 @@ Restore one generic, source-pinned task lifecycle before expanding execution mod
 | [STAB-S02](#stab-s02) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_02_task_discovery.md) | STAB-S01 | APPROVED |
 | [STAB-S03](#stab-s03) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_03_source_context.md) | STAB-S02 | APPROVED |
 | [STAB-S04](#stab-s04) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_04_authorization_paths.md) | STAB-S03 | APPROVED |
-| [STAB-S05](#stab-s05) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_05_execution_boundaries.md) | STAB-S04 | DRAFT |
+| [STAB-S05](#stab-s05) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_05_execution_boundaries.md) | STAB-S04 | APPROVED |
 | [STAB-S06](#stab-s06) | `GEN_TESTS` | `E2E_TESTS` | `ACCEPT` | [Plan](task_impl_plan_06_acceptance.md) | STAB-S05 | DRAFT |
 
 ## Normative tasks and acceptance oracles
@@ -97,7 +97,7 @@ Bind all decisions to exact repository, commit, branch and task at use time. Giv
 
 ### STAB-S05
 
-**Task:** Consolidate task execution boundaries and verification · **type:** `GEN_CODE` · **area:** `CODE` · **rtype:** `DEVELOP` · **Status:** DRAFT.
+**Task:** Consolidate task execution boundaries and verification · **type:** `GEN_CODE` · **area:** `CODE` · **rtype:** `DEVELOP` · **Status:** APPROVED.
 
 **Dependencies:** `STAB-S04`. · **Advisory plan:** [task_impl_plan_05_execution_boundaries.md](task_impl_plan_05_execution_boundaries.md).
 

@@ -9,6 +9,7 @@ from sddorchestrator.mo_handoff.api import (
     HandoffProducerProtocol,
     HandoffRequest,
     HandoffResult,
+    publish_review,
 )
 
 
@@ -38,12 +39,13 @@ class BatchCandidateHandoff:
         if not task.feature_branch.startswith("feature/"):
             raise HandoffError("BATCH_BRANCH_INVALID")
         changes = self._normalizer.normalize(context, request.candidate)
-        return self._producer.produce(
+        return publish_review(
+            self._producer,
             HandoffRequest(
                 context=context,
                 changes=changes,
                 destination=request.destination,
                 commit_message=task.commit_message,
                 feature_branch=task.feature_branch,
-            )
+            ),
         )

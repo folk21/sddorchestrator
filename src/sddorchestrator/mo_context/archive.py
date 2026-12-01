@@ -9,6 +9,7 @@ import json
 import re
 import zipfile
 from dataclasses import replace
+from importlib.util import resolve_name
 from pathlib import Path
 from typing import cast
 
@@ -123,10 +124,52 @@ def _module_names(source: PinnedSource, module_root: str) -> dict[str, str]:
     return modules
 
 
+def module_import_targets(
+    tree: ast.AST, package: str, relative_path: Path, modules: set[str]
+) -> frozenset[str]:
+    """Resolve static public dependency edges, including relative imports."""
+    owner = relative_path.parts[0]
+    current_package = ".".join((package, *relative_path.parts[:-1]))
+    prefix = package + "."
+    direct: set[str] = set()
+
+    def observe(name: str, symbols: tuple[str, ...] = ()) -> None:
+        if name == package:
+            if "*" in symbols or any(symbol in modules for symbol in symbols):
+                raise ContextError("MODULE_PRIVATE_IMPORT")
+            return
+        if not name.startswith(prefix):
+            return
+        parts = name[len(prefix) :].split(".")
+        target = parts[0]
+        if target == owner:
+            return
+        if target not in modules:
+            raise ContextError("MODULE_MAP_STALE")
+        if parts[1:] != ["api"] or any(
+            symbol.startswith("_") or symbol == "*" for symbol in symbols
+        ):
+            raise ContextError("MODULE_PRIVATE_IMPORT")
+        direct.add(target)
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom):
+            name = node.module or ""
+            if node.level:
+                try:
+                    name = resolve_name("." * node.level + name, current_package)
+                except ImportError as exc:
+                    raise ContextError("MODULE_PRIVATE_IMPORT") from exc
+            observe(name, tuple(item.name for item in node.names))
+        elif isinstance(node, ast.Import):
+            for item in node.names:
+                observe(item.name)
+    return frozenset(direct)
+
+
 def _import_edges(
     source: PinnedSource, modules: dict[str, str], package: str
 ) -> dict[str, frozenset[str]]:
-    imports = re.compile(rf"{re.escape(package)}\.([A-Za-z_][A-Za-z0-9_]*)(?:\.(.+))?\Z")
     observed: dict[str, frozenset[str]] = {}
     for name, directory in modules.items():
         direct: set[str] = set()
@@ -137,25 +180,13 @@ def _import_edges(
                 tree = ast.parse(source.read(path, 65536))
             except (SyntaxError, ValueError) as exc:
                 raise ContextError("MODULE_SOURCE_INVALID") from exc
-            for node in ast.walk(tree):
-                sources: tuple[str, ...] = ()
-                if isinstance(node, ast.ImportFrom) and node.module:
-                    sources = (node.module,)
-                elif isinstance(node, ast.Import):
-                    sources = tuple(item.name for item in node.names)
-                for source_name in sources:
-                    match = imports.fullmatch(source_name)
-                    if match and match.group(1) != name:
-                        if match.group(2) != "api":
-                            raise ContextError("MODULE_PRIVATE_IMPORT")
-                        direct.add(match.group(1))
-        if not direct <= modules.keys():
-            raise ContextError("MODULE_MAP_STALE")
+            relative = Path(name) / Path(path).relative_to(directory)
+            direct.update(module_import_targets(tree, package, relative, set(modules)))
         observed[name] = frozenset(direct)
     return observed
 
 
-def _map_edges(text: str, modules: dict[str, str]) -> dict[str, frozenset[str]]:
+def module_map_edges(text: str, modules: dict[str, str]) -> dict[str, frozenset[str]]:
     section = ("\n" + text).split("\n## CODE\n", 1)
     if len(section) != 2:
         raise ContextError("MODULE_MAP_INVALID")
@@ -181,10 +212,18 @@ def _map_edges(text: str, modules: dict[str, str]) -> dict[str, frozenset[str]]:
         edges[name] = frozenset(deps)
     if edges.keys() != modules.keys():
         raise ContextError("MODULE_MAP_STALE")
+    validate_dependency_graph(edges)
+    return edges
+
+
+def validate_dependency_graph(edges: dict[str, frozenset[str]]) -> None:
+    """Reject unknown targets and cycles in the actual or declared graph."""
     visiting: set[str] = set()
     visited: set[str] = set()
 
     def visit(name: str) -> None:
+        if name not in edges:
+            raise ContextError("MODULE_MAP_STALE")
         if name in visiting:
             raise ContextError("MODULE_MAP_CYCLE")
         if name in visited:
@@ -197,7 +236,6 @@ def _map_edges(text: str, modules: dict[str, str]) -> dict[str, frozenset[str]]:
 
     for name in sorted(edges):
         visit(name)
-    return edges
 
 
 def _workstream_rules(spec_text: str, task_id: str) -> str:
@@ -309,7 +347,7 @@ class BatchContextArchiveBuilder:
         if source.has(map_name):
             map_text = source.read(map_name, self._limits.max_file_bytes)
             map_sha = _digest(map_text.encode("utf-8"))
-            declared = _map_edges(map_text, modules)
+            declared = module_map_edges(map_text, modules)
             if declared != _import_edges(source, modules, package):
                 raise ContextError("MODULE_MAP_STALE")
             mode = "direct"

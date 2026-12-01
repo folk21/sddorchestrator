@@ -10,10 +10,14 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
+from sddorchestrator.mo_changes.api import CandidateKind, CandidatePayload, ChangeValidationError
+from sddorchestrator.mo_changes.normalize import BatchCandidateNormalizer
 from sddorchestrator.mo_changes.source import LocalGitIndexReader
 from sddorchestrator.mo_changes.validate import ChangeSetValidator
 from sddorchestrator.mo_context.builder import ContextBuilder
 from sddorchestrator.mo_context.exporter import ManualContextExporter
+from sddorchestrator.mo_handoff.api import BatchHandoffRequest
+from sddorchestrator.mo_handoff.batch import BatchCandidateHandoff
 from sddorchestrator.mo_handoff.zip_producer import ChangeSetZipProducer
 from sddorchestrator.mo_models.api import (
     ModelReply,
@@ -28,7 +32,7 @@ from sddorchestrator.mo_orchestration.api import (
     TaskRunRequest,
 )
 from sddorchestrator.mo_orchestration.runner import TaskContextService, TaskLoop
-from sddorchestrator.mo_sdd.api import TaskSelectionError
+from sddorchestrator.mo_sdd.api import BatchSelectedTask, TaskSelectionError
 from sddorchestrator.mo_sdd.selection import LocalGitRevisionReader, TaskSelector
 from sddorchestrator.mo_storage.api import UsageSource
 from sddorchestrator.mo_storage.sqlite_store import SqliteRunStore
@@ -143,6 +147,74 @@ class SingleTaskAcceptanceTests(TestCase):
             self.assertEqual(UsageSource.UNKNOWN, usage.source)
             self.assertIsNone(usage.input_tokens)
         self.assertEqual((CHANGE,), reopened.list_changes(report.run_id)[0].changed_paths)
+
+    def test_single_and_batch_review_the_same_candidate(self) -> None:
+        request = self.request()
+        task, bundle = self.service().select_and_build(self.root, self.scope())
+        candidate = self.model.execute(ModelRequest(bundle, request.model)).reply
+        assert candidate is not None
+        report = self.loop().run(request)
+        self.assertEqual(LoopStatus.REVIEW_REQUIRED, report.status)
+        batch_task = BatchSelectedTask(
+            task_id=task.task_id,
+            workstream_id=task.workstream_id,
+            source_commit=task.base_commit,
+            source_branch=task.branch,
+            feature_branch=task.branch,
+            commit_message=request.commit_message,
+            subspec_path=task.subspec_path,
+            plan_path=task.plan_path,
+            task_type=task.task_type,
+            area=task.area,
+            run_type=task.run_type,
+            dependencies=task.dependencies,
+            task_section=task.task_section,
+            plan_text=task.plan_text,
+            checkpoint_writes_authorized=False,
+        )
+        index = LocalGitIndexReader()
+        batch = BatchCandidateHandoff(
+            BatchCandidateNormalizer(self.git, index, ChangeSetValidator(self.git, index)),
+            ChangeSetZipProducer(self.git, index),
+        )
+        destination = self.private / "sddorchestrator-PATCH-batch-equivalent.zip"
+        result = batch.produce(
+            BatchHandoffRequest(
+                bundle,
+                batch_task,
+                CandidatePayload(
+                    CandidateKind.STRUCTURED, candidate.base_commit, candidate.payload
+                ),
+                destination,
+            )
+        )
+        self.assertEqual(report.changed_paths, result.files)
+        with zipfile.ZipFile(self.output) as single_zip, zipfile.ZipFile(destination) as batch_zip:
+            self.assertEqual(set(single_zip.namelist()), set(batch_zip.namelist()))
+            self.assertEqual(single_zip.read(f"repo/{CHANGE}"), batch_zip.read(f"repo/{CHANGE}"))
+            single_metadata = json.loads(single_zip.read("repo/.apatch/params.json"))
+            batch_metadata = json.loads(batch_zip.read("repo/.apatch/params.json"))
+            single_metadata.pop("patch_file")
+            batch_metadata.pop("patch_file")
+            self.assertEqual(single_metadata, batch_metadata)
+        self.model.change_path = "src/sample/mo_dep/private.py"
+        invalid = self.model.execute(ModelRequest(bundle, request.model)).reply
+        assert invalid is not None
+        denied = self.private / "sddorchestrator-PATCH-denied-equivalent.zip"
+        with self.assertRaises(ChangeValidationError) as failure:
+            batch.produce(
+                BatchHandoffRequest(
+                    bundle,
+                    batch_task,
+                    CandidatePayload(
+                        CandidateKind.STRUCTURED, invalid.base_commit, invalid.payload
+                    ),
+                    denied,
+                )
+            )
+        self.assertEqual("CHANGE_SCOPE_DENIED", failure.exception.code)
+        self.assertFalse(denied.exists())
+        self.assertTrue(self.git.inspect(self.root).clean)
 
     def test_only_selected_pair_and_allowlisted_files(self) -> None:
         bundle = self.service().prepare(self.root, self.scope())

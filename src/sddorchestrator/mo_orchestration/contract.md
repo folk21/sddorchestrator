@@ -14,11 +14,18 @@ feature IDs and change scope remain pinned across additional context requests.
 Models cannot approve tasks or widen write permission; stale responses or Git
 drift fail before handoff.
 
-Runs require an external private lock path, at most three model calls, two
+Runs acquire a nonblocking checkout-directory lock in addition to the external
+owner-private lock path. Cooperating local processes cannot bypass it by choosing
+another lock filename. Unsupported POSIX locking fails closed; it does not lock
+other Git worktrees, noncooperating tools or remote hosts. Runs allow at most
+three model calls, two
 allowlisted context rounds and one verified candidate ZIP. `NEEDS_CONTEXT`
 accepts exactly a JSON `paths` array of up to eight unique authorized paths;
 repeats and exhausted budgets block. Failed model/validation/handoff operations
-never yield a successful candidate. A valid ZIP yields `REVIEW_REQUIRED`, not
+never yield a successful candidate. All proposal entry points use the shared
+review-only publication boundary in `mo_handoff`; contradictory returned artifact
+identity is `UNKNOWN`, not a retryable validation failure. Single and batch
+usage evidence use the same reported/unknown accounting. A valid ZIP yields `REVIEW_REQUIRED`, not
 applied, checked, committed or accepted code.
 
 ## External and operator boundaries
@@ -76,7 +83,7 @@ execution authority. The worker must independently enforce isolation and its
 profile's resource limits; profile resolution and an offline fixture do not
 prove them.
 
-A session uses one exclusive, owner-private lock path per target, the same
+A session uses the same checkout-directory and owner-private lock boundary, the same
 SQLite journal for task attempts and operation intents, and unique external ZIP
 destinations. It selects one eligible CODE/DEVELOP task at a time through the
 batch selector and independently checks the current Git identity and operation

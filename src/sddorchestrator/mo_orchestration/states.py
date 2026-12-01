@@ -3,7 +3,9 @@
 import json
 from typing import cast
 
+from sddorchestrator.mo_models.api import TokenUsage
 from sddorchestrator.mo_orchestration.api import LoopError
+from sddorchestrator.mo_storage.api import UsageEvidence, UsageSource
 
 
 def requested_paths(payload: str, permitted: tuple[str, ...]) -> tuple[str, ...]:
@@ -30,3 +32,34 @@ def requested_paths(payload: str, permitted: tuple[str, ...]) -> tuple[str, ...]
     if not set(paths).issubset(set(permitted)):
         raise LoopError("CONTEXT_NOT_ALLOWLISTED")
     return tuple(sorted(paths))
+
+
+def usage_evidence(
+    run_id: str,
+    attempt: int,
+    provider: str,
+    model: str,
+    usages: tuple[TokenUsage, ...],
+) -> UsageEvidence:
+    """Normalize reported usage consistently without converting missing counts to zero."""
+
+    def total(values: tuple[int | None, ...]) -> int | None:
+        if not values or any(value is None for value in values):
+            return None
+        return sum(value for value in values if value is not None)
+
+    reported = bool(usages) and all(usage.source == "reported" for usage in usages)
+    inputs = total(tuple(usage.input_tokens for usage in usages)) if reported else None
+    outputs = total(tuple(usage.output_tokens for usage in usages)) if reported else None
+    cached = total(tuple(usage.cached_input_tokens for usage in usages)) if reported else None
+    measured = inputs is not None or outputs is not None
+    return UsageEvidence(
+        run_id=run_id,
+        attempt=attempt,
+        source=UsageSource.MEASURED if measured else UsageSource.UNKNOWN,
+        input_tokens=inputs,
+        output_tokens=outputs,
+        cached_input_tokens=cached if measured else None,
+        provider=provider or None,
+        model=model or None,
+    )

@@ -37,6 +37,15 @@ registry packaging.
 
 ## Result guarantee
 
+Single-task, pilot and batch proposal consumers use `publish_review` after
+candidate normalization/validation. It verifies the ChangeSet base, global
+write policy and explicit scope before invoking the producer, and checks the
+returned destination, branch, source revision, exact file/deletion partition,
+digest format and size. Contradictory or missing publication evidence is
+`HandoffObservationError` and must stop further operations as `UNKNOWN`.
+This is not a substitute for the producer's independent source and ZIP checks.
+
+
 The producer independently verifies member names/types, CRC, bytes, metadata
 and committed source identity before exclusively publishing to a new destination.
 Failures leave no final ZIP from that invocation. `HandoffResult` establishes

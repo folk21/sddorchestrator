@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 import sys
 from pathlib import Path
+from typing import NotRequired, TypedDict, cast
 
 import jsonschema
 import yaml
@@ -16,11 +17,36 @@ ROOT = Path(__file__).resolve().parents[2]
 SPEC = ROOT / "docs/specs"
 
 
+class _Workstream(TypedDict):
+    id: str
+    specPath: str
+    stageId: str
+    phase: str
+
+
+class _FeatureAcceptance(TypedDict):
+    featureId: str
+    evidenceFiles: list[str]
+    approvalReference: str
+
+
+class _Checkpoint(TypedDict):
+    selectedWorkstreamId: str
+    workstreams: list[_Workstream]
+    featureAcceptances: list[_FeatureAcceptance]
+    selectedTaskId: NotRequired[str]
+
+
 def main() -> int:
     try:
-        checkpoint = strict_json((SPEC / "STATE.json").read_text(encoding="utf-8"))
-        schema = strict_json((SPEC / "state.schema.json").read_text(encoding="utf-8"))
-        jsonschema.validate(checkpoint, schema)
+        raw_checkpoint = strict_json((SPEC / "STATE.json").read_text(encoding="utf-8"))
+        raw_schema = strict_json((SPEC / "state.schema.json").read_text(encoding="utf-8"))
+        if not isinstance(raw_schema, dict) or not isinstance(raw_checkpoint, dict):
+            raise ValueError("Invalid checkpoint or schema")
+        jsonschema.validate(
+            cast(dict[str, object], raw_checkpoint), cast(dict[str, object], raw_schema)
+        )
+        checkpoint = cast(_Checkpoint, raw_checkpoint)
         streams = checkpoint["workstreams"]
         ids = [entry["id"] for entry in streams]
         if len(ids) != len(set(ids)) or checkpoint["selectedWorkstreamId"] not in ids:
@@ -51,7 +77,8 @@ def main() -> int:
             raise ValueError("Selected task does not exist in the selected workstream")
         if selected_phase in {"READY_FOR_IMPLEMENTATION", "READY_FOR_REVIEW"}:
             if (
-                selected_tasks.get(task_id) != "APPROVED"
+                task_id is None
+                or selected_tasks.get(task_id) != "APPROVED"
                 or not re.search(r"(?m)^- \*\*Requirements approval:\*\* APPROVED\b", selected_body)
                 or not re.search(
                     r"(?m)^- \*\*Implementation authorization:\*\* GRANTED\b", selected_body
