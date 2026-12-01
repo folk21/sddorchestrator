@@ -108,7 +108,12 @@ class LivePilotAcceptanceTests(TestCase):
                 mode=ExecutionMode.ISOLATED_AGENT,
                 model_request=ModelRequest(context, "fixture-model"),
                 task=task,
-                authorization=self.approvals.assess(task.workstream_id, task.task_id),
+                authorization=self.approvals.assess(
+                    self.repository,
+                    self.git.inspect(self.repository),
+                    task.workstream_id,
+                    task.task_id,
+                ),
             ),
             workspace_sha256="c" * 64,
         )

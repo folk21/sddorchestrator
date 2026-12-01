@@ -27,15 +27,15 @@ package composition root. `None` means no direct `mo_*` imports.
 | --- | --- | --- |
 | `mo_apatch` | Guarded local `apatch` status, operations and recovery | `mo_handoff` |
 | `mo_artifacts` | Private, integrity-checked evidence artifacts | None |
-| `mo_changes` | Validate proposed file changes against source and task scope | `mo_context`, `mo_models`, `mo_sdd` |
+| `mo_changes` | Validate proposed file changes against source and task scope | `mo_context`, `mo_models`, `mo_project`, `mo_sdd` |
 | `mo_cli` | CLI parsing, diagnostics and guarded context export | `mo_context`, `mo_logging`, `mo_orchestration`, `mo_project`, `mo_sdd` |
-| `mo_context` | Assemble source-pinned, bounded task context | `mo_sdd` |
-| `mo_handoff` | Verify and package review-only `apatch` ZIPs | `mo_changes`, `mo_context`, `mo_sdd` |
+| `mo_context` | Assemble source-pinned, bounded task context | `mo_project`, `mo_sdd` |
+| `mo_handoff` | Verify and package review-only `apatch` ZIPs | `mo_changes`, `mo_context`, `mo_project`, `mo_sdd` |
 | `mo_logging` | Minimal structured operational events | None |
 | `mo_models` | Model requests, replies, capabilities and guarded adapters | `mo_context`, `mo_sdd` |
-| `mo_orchestration` | Authorized task lifecycle, model coordination and evidence | `mo_apatch`, `mo_changes`, `mo_context`, `mo_handoff`, `mo_models`, `mo_sdd`, `mo_storage` |
-| `mo_project` | Read-only project structure and environment inspection | None |
-| `mo_sdd` | SDD task discovery, authorization and Git identity | None |
+| `mo_orchestration` | Authorized task lifecycle, model coordination and evidence | `mo_apatch`, `mo_changes`, `mo_context`, `mo_handoff`, `mo_models`, `mo_project`, `mo_sdd`, `mo_storage` |
+| `mo_project` | Project structure, path classification and environment inspection | None |
+| `mo_sdd` | SDD task discovery, authorization and Git identity | `mo_project` |
 | `mo_storage` | Durable SQLite runs, attempts and operation evidence | `mo_artifacts` |
 
 `src/sddorchestrator/bootstrap.py` is the composition root, outside the

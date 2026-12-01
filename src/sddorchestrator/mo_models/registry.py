@@ -78,11 +78,7 @@ class TrustedExecutorRegistry:
         context = request.model_request.context
         if (
             auth is None
-            or auth.requirements_approved is not True
-            or auth.implementation_authorized is not True
-            or auth.workstream_id != task.workstream_id
-            or auth.task_id != task.task_id
-            or not set(task.dependencies).issubset(auth.verified_dependencies)
+            or not auth.authorizes(context.repository, task)
             or _SHA.fullmatch(task.base_commit) is None
             or not task.branch
             or not request.model_request.model.strip()

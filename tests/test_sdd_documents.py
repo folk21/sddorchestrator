@@ -17,7 +17,7 @@ from sddorchestrator.mo_sdd.api import (
     TaskSelectionError,
 )
 from sddorchestrator.mo_sdd.batch import BatchTaskSelector
-from sddorchestrator.mo_sdd.selection import TaskSelector
+from sddorchestrator.mo_sdd.selection import TaskSelector, read_sdd_file
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -136,15 +136,19 @@ class FixtureGit:
 
 
 class FixtureSingleApproval:
-    def __init__(self, workstream: str, task: str) -> None:
-        self.decision = TaskAuthorization(workstream, task, True, True, frozenset())
+    def __init__(self, root: Path, workstream: str, task: str) -> None:
+        self.decision = TaskAuthorization(
+            workstream, task, True, True, frozenset(), root.resolve(), "a" * 40, "main"
+        )
 
-    def assess(self, workstream_id: str, task_id: str) -> TaskAuthorization:
+    def assess(
+        self, repository: Path, snapshot: GitSnapshot, workstream_id: str, task_id: str
+    ) -> TaskAuthorization:
         return self.decision
 
 
 class FixtureBatchApproval:
-    def __init__(self, workstream: str, task: str, branch: str) -> None:
+    def __init__(self, root: Path, workstream: str, task: str, branch: str) -> None:
         self.decision = BatchTaskAuthorization(
             workstream_id=workstream,
             source_commit="a" * 40,
@@ -158,6 +162,7 @@ class FixtureBatchApproval:
             requirements_approved=True,
             implementation_authorized=True,
             per_task_checks_authorized=True,
+            repository=root.resolve(),
         )
 
     def assess(
@@ -196,11 +201,16 @@ class SddDocumentTests(TestCase):
                 write_fixture(
                     root, task, count=count, workstream=stream, stage=stage, feature_branch=branch
                 )
-                single = TaskSelector(FixtureSingleApproval(stream, task), FixtureGit()).select(
-                    root
-                )
+                single = TaskSelector(
+                    FixtureSingleApproval(root, stream, task),
+                    FixtureGit(),
+                    source_reader=read_sdd_file,
+                ).select(root)
                 batch = BatchTaskSelector(
-                    FixtureBatchApproval(stream, task, branch), FixtureProgress(), FixtureGit()
+                    FixtureBatchApproval(root, stream, task, branch),
+                    FixtureProgress(),
+                    FixtureGit(),
+                    source_reader=read_sdd_file,
                 ).select_next(root)
                 self.assertEqual(task, single.task_id)
                 self.assertEqual(single.task_id, batch.task_id)
@@ -219,9 +229,14 @@ class SddDocumentTests(TestCase):
             task, stream, branch = "ACME-Q01", "sample-workstream", "feature/fixture"
             spec, state = write_fixture(root, task, count=3, feature_branch=branch)
             original = spec.read_text(encoding="utf-8")
-            single = TaskSelector(FixtureSingleApproval(stream, task), FixtureGit())
+            single = TaskSelector(
+                FixtureSingleApproval(root, stream, task), FixtureGit(), source_reader=read_sdd_file
+            )
             batch = BatchTaskSelector(
-                FixtureBatchApproval(stream, task, branch), FixtureProgress(), FixtureGit()
+                FixtureBatchApproval(root, stream, task, branch),
+                FixtureProgress(),
+                FixtureGit(),
+                source_reader=read_sdd_file,
             )
 
             def reject(code: str) -> None:

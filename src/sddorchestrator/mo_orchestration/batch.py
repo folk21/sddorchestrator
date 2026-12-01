@@ -190,7 +190,8 @@ class BatchCoordinator:
         if any(type(value) is not int or not lo <= value <= hi for value, lo, hi in bounds):
             raise LoopError("BATCH_BUDGET_INVALID")
         if (
-            request.executor != "codex"
+            grant.repository != request.repository.resolve()
+            or request.executor != "codex"
             or not request.work_model
             or not request.retry_model
             or grant.policy_version != "batch-v1"

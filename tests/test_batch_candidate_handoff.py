@@ -68,6 +68,13 @@ class IndexFixture:
     def file_mode(self, repository: Path, path: str) -> str | None:
         return "100644" if path in self.tracked else None
 
+    def verify_source(
+        self, repository: Path, commit: str, path: str, content: bytes | None
+    ) -> None:
+        # Synthetic index fixture; committed blob behavior is exercised by real Git tests.
+        if (path in self.tracked) != (content is not None):
+            raise AssertionError("Fixture source membership mismatch")
+
 
 class BatchCandidateTests(TestCase):
     def setUp(self) -> None:

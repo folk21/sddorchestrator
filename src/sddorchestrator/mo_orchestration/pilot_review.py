@@ -28,12 +28,11 @@ from sddorchestrator.mo_orchestration.api import (
     PilotProposalReviewRequest,
     PilotProposalReviewResult,
 )
+from sddorchestrator.mo_project.api import ProjectPathError, validate_write_path
 from sddorchestrator.mo_sdd.api import GitRevisionReaderProtocol, GitSnapshot, TaskSourceProtocol
 
 _SHA40 = re.compile(r"[0-9a-f]{40}\Z")
 _SHA256 = re.compile(r"[0-9a-f]{64}\Z")
-_FORBIDDEN_FILES = frozenset({"docs/specs/STATE.json", ".git", ".apatch"})
-_FORBIDDEN_PREFIXES = (".git/", ".apatch/", ".sddorchestrator-runtime/")
 _ReviewRequest = PilotProposalReviewRequest | PilotNativeReviewRequest
 
 
@@ -61,11 +60,7 @@ def _matches_task(request: _ReviewRequest) -> bool:
         selection.plugin_id == "codex_cli"
         and selection.mode is mode
         and auth is not None
-        and auth.requirements_approved is True
-        and auth.implementation_authorized is True
-        and auth.workstream_id == task.workstream_id
-        and auth.task_id == task.task_id
-        and set(task.dependencies).issubset(auth.verified_dependencies)
+        and auth.authorizes(context.repository, task)
         and context.task_id == task.task_id
         and context.base_commit == task.base_commit
         and context.branch == task.branch
@@ -92,15 +87,13 @@ def _git_matches(git: GitSnapshot, request: _ReviewRequest) -> bool:
     )
 
 
-def _safe_path(path: str, allowed: frozenset[str]) -> bool:
+def _safe_path(path: str, allowed: frozenset[str], area: str) -> bool:
     """A buggy injected validator must not silently widen the edit scope."""
-    return (
-        path in allowed
-        and path not in _FORBIDDEN_FILES
-        and not path.startswith(_FORBIDDEN_PREFIXES)
-        and not path.startswith("/")
-        and all(part not in {"", ".", ".."} for part in path.split("/"))
-    )
+    try:
+        validate_write_path(path, area)
+    except ProjectPathError:
+        return False
+    return path in allowed
 
 
 class PilotProposalReviewer:
@@ -185,7 +178,7 @@ class PilotProposalReviewer:
             if not request.commit_message.strip():
                 return _blocked("PILOT_REVIEW_COMMIT_MESSAGE_MISSING")
             allowed = frozenset(request.approved_change_paths)
-            if any(not _safe_path(path, allowed) for path in allowed):
+            if any(not _safe_path(path, allowed, context.area) for path in allowed):
                 return _blocked("PILOT_REVIEW_CHANGES_OUT_OF_SCOPE")
             try:
                 if not self._native_task_matches(request):
@@ -273,7 +266,7 @@ class PilotProposalReviewer:
                 changes.base_commit != context.base_commit
                 or not paths
                 or len(paths) != len(set(paths))
-                or any(not _safe_path(path, allowed) for path in paths)
+                or any(not _safe_path(path, allowed, context.area) for path in paths)
             ):
                 return _failed("PILOT_REVIEW_CHANGES_OUT_OF_SCOPE")
             # Independent validation runs before ZIP creation, never after it.

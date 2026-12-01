@@ -12,7 +12,9 @@ authorized `SelectedTask` at one clean Git HEAD and branch; it does not select
 or authorize tasks. It includes exactly the selected normative task section,
 its plan, applicable `AGENTS.md`, scoped owning source, focused tests and only
 `api.py`/`contract.md` for dependency modules. CODE, DOCS and E2E_TESTS
-ownership boundaries are independently enforced.
+ownership boundaries and shared project read/write classification are independently
+enforced. Canonical operator metadata may be read within authorized scope, but
+never changed by candidates. Case/Unicode-equivalent aliases are refused.
 
 Feature-index ownership may supply known owners/tests. Explicit owners take
 precedence; ambiguous ownership requires explicit selection. Additional reads

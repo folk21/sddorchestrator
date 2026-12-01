@@ -14,9 +14,11 @@ from sddorchestrator.mo_sdd.api import (
 )
 from sddorchestrator.mo_sdd.selection import (
     LocalGitRevisionReader,
+    SourceReader,
     check_task_grant,
     commit_message,
     parse_task_table,
+    pinned_reader,
     read_plan,
     read_selected_workstream,
     workstream_branch,
@@ -33,8 +35,11 @@ class BatchTaskSelector:
         authorization: BatchAuthorizationSourceProtocol,
         progress: BatchProgressSourceProtocol,
         git: GitRevisionReaderProtocol | None = None,
+        *,
+        source_reader: SourceReader | None = None,
     ) -> None:
         self._authorization = authorization
+        self._source_reader = source_reader
         self._progress = progress
         self._git = git if git is not None else LocalGitRevisionReader()
 
@@ -47,7 +52,8 @@ class BatchTaskSelector:
         before = self._git.inspect(root)
         if not before.clean:
             raise TaskSelectionError("GIT_DIRTY")
-        state, workstream, spec_path, body = read_selected_workstream(root)
+        read = self._source_reader or pinned_reader(root, before.head)
+        state, workstream, spec_path, body = read_selected_workstream(root, read)
         workstream_id = cast(str, workstream["id"])
         branch = workstream_branch(body)
         tasks = parse_task_table(body)
@@ -55,6 +61,7 @@ class BatchTaskSelector:
         decision = self._authorization.assess(root, before, workstream_id)
         if (
             decision is None
+            or decision.repository != root
             or decision.workstream_id != workstream_id
             or decision.source_commit != before.head
             or decision.source_branch != before.branch
@@ -94,7 +101,7 @@ class BatchTaskSelector:
         if not set(task.dependencies) <= completed:
             raise TaskSelectionError("DEPENDENCY_INCOMPLETE")
         message = commit_message(task.section)
-        plan_path, plan_text = read_plan(root, spec_path, task)
+        plan_path, plan_text = read_plan(root, spec_path, task, read)
         after = self._git.inspect(root)
         if after != before or not after.clean:
             raise TaskSelectionError("GIT_DRIFT")

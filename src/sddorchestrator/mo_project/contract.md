@@ -1,10 +1,24 @@
 ---
 type: Module Contract
 title: Project Inspection Contract
-description: Public module behavior, stable API and integration boundaries for mo_project.
+description: Read-only project inspection, path classification and committed source integrity.
 ---
 # Project Inspection Contract
 
-**Public API:** `sddorchestrator.mo_project.api`.
+`ProjectInspectorProtocol.inspect(root)` returns an immutable `ProjectReport`
+of required scaffold files and optional environment capabilities. `ok` is false
+exactly when a required check is missing. Inspection reads filesystem metadata
+and the executable search path; it does not execute commands or claim readiness.
 
-`ProjectInspectorProtocol.inspect(root)` returns an immutable `ProjectReport` of required scaffold files and optional environment capabilities. `ProjectReport.ok` is false exactly when a required check is missing; optional tools and missing `.git` do not make it fail. The operation reads filesystem metadata and the process executable search path only. It does not execute commands, inspect repository contents, change files, or claim task readiness.
+`validate_read_path` and `validate_write_path` classify canonical repository-
+relative paths. Hidden, runtime, secret and ambiguous names are refused.
+Canonical operator metadata and `AGENTS.md` may be read within authorized read
+scope, never changed by candidates. Case/Unicode-equivalent aliases, conflicting
+parent spellings and hardlinked regular files are refused. Directory spelling
+checks fail closed above 16384 entries per directory. Classification grants no
+scope or execution authority.
+
+`PinnedSource` enumerates tracked paths at one Git revision and checks exact
+blob identities before returning source text or confirming candidate bytes.
+Untracked, nonregular, symlinked or mismatched source is refused. These checks
+are read-only, not a filesystem lock, confidentiality classifier or sandbox.

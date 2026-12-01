@@ -296,6 +296,7 @@ class BatchAcceptanceTests(TestCase):
             True,
             True,
             True,
+            self.root.resolve(),
         )
         self.authority = FixtureAuthority(grant)
         self.worker = FixtureWorker()

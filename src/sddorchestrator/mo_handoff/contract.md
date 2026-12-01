@@ -10,7 +10,8 @@ description: Verified, non-mutating-source ZIP packaging of bounded ChangeSet re
 `HandoffProducerProtocol` accepts a previously validated `ChangeSet`, pinned
 context, external destination and full operator-supplied commit message. It
 independently rechecks task/write scope, clean HEAD and branch, tracked file
-modes, original/final hashes, size budgets, path collisions, registry identity
+modes, committed blob or absence, original/final hashes, size budgets, shared
+write policy and parent path collisions, registry identity
 and destination safety. It does not modify source or invoke models, `apatch`,
 checks, Git mutations or publication.
 
@@ -37,7 +38,7 @@ registry packaging.
 ## Result guarantee
 
 The producer independently verifies member names/types, CRC, bytes, metadata
-and source identity before exclusively publishing to a new destination.
+and committed source identity before exclusively publishing to a new destination.
 Failures leave no final ZIP from that invocation. `HandoffResult` establishes
 only local artifact integrity, not installed-tool compatibility, applied
 changes, checks, Git publication or SDD acceptance.

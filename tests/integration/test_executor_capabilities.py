@@ -116,7 +116,9 @@ class ExecutorFoundationAcceptanceTests(TestCase):
             mode=ExecutionMode.CONTROLLED_PROPOSAL,
             model_request=ModelRequest(context, "gpt-5.6-sol"),
             task=task,
-            authorization=self.approvals.assess(task.workstream_id, task.task_id),
+            authorization=self.approvals.assess(
+                self.repository, self.git.inspect(self.repository), task.workstream_id, task.task_id
+            ),
         )
 
     def probe(self, *, observed_at: datetime = _NOW) -> ExecutorCapabilities:

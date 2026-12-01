@@ -128,3 +128,6 @@ The reply remains private and untrusted; invalid, ambiguous or stale messages
 produce no candidate. The sanitized observation carries no source or provider
 text. No candidate implies permission to apply changes. Usage limits based on
 reported tokens are post-capture checks, not guaranteed provider-side quotas.
+
+Trusted task authorization must match the canonical context repository, task,
+source commit and branch. This evidence does not enable live dispatch.

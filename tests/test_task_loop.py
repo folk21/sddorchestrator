@@ -396,10 +396,62 @@ class TaskLoopTests(TestCase):
                 self.loop(FakeModel([], blocked=True)).run(request)
         self.assertEqual("PROJECT_BUSY", failure.exception.code)
 
+    def test_approval_cannot_rebind_repository_commit_or_branch(self) -> None:
+        location = self.private / "approval-v2.json"
+        data: dict[str, object] = {
+            "schema_version": 2,
+            "repository": str(self.repository.resolve()),
+            "base_branch": "feature/example",
+            "workstream_id": "external-workstream",
+            "task_id": "ACME-Q01",
+            "base_commit": BASE,
+            "requirements_approved": True,
+            "implementation_authorized": True,
+            "verified_dependencies": [],
+        }
+        location.write_text(json.dumps(data), encoding="utf-8")
+        os.chmod(location, 0o600)
+
+        class MutableGit:
+            snapshot = GitSnapshot(BASE, "feature/example", True)
+
+            def inspect(self, repository: Path) -> GitSnapshot:
+                return self.snapshot
+
+        git = MutableGit()
+        approved = git.snapshot
+        decision = OperatorApprovalFile(self.repository, location, git)
+        self.assertIsNotNone(
+            decision.assess(self.repository, approved, "external-workstream", "ACME-Q01")
+        )
+        for snapshot in (
+            GitSnapshot("b" * 40, approved.branch, True),
+            GitSnapshot(BASE, "feature/other", True),
+            GitSnapshot(BASE, approved.branch, False),
+        ):
+            with self.subTest(snapshot=snapshot):
+                git.snapshot = snapshot
+                with self.assertRaises(TaskSelectionError) as stale:
+                    decision.assess(self.repository, approved, "external-workstream", "ACME-Q01")
+                self.assertEqual("AUTHORIZATION_STALE", stale.exception.code)
+        git.snapshot = approved
+        with self.assertRaises(TaskSelectionError) as wrong_repo:
+            decision.assess(self.private, approved, "external-workstream", "ACME-Q01")
+        self.assertEqual("AUTHORIZATION_STALE", wrong_repo.exception.code)
+        self.assertIsNone(
+            decision.assess(self.repository, approved, "external-workstream", "ACME-Q02")
+        )
+        data["schema_version"] = 1
+        location.write_text(json.dumps(data), encoding="utf-8")
+        with self.assertRaises(TaskSelectionError):
+            OperatorApprovalFile(self.repository, location, git)
+
     def test_approval_file_is_git_pinned_and_private(self) -> None:
         location = self.private / "approval.json"
         data: dict[str, object] = {
-            "schema_version": 1,
+            "schema_version": 2,
+            "repository": str(self.repository.resolve()),
+            "base_branch": "feature/example",
             "workstream_id": "mvp-01-task-loop",
             "task_id": "MVP01-T09",
             "base_commit": BASE,
@@ -410,7 +462,9 @@ class TaskLoopTests(TestCase):
         location.write_text(json.dumps(data), encoding="utf-8")
         os.chmod(location, 0o600)
         decision = OperatorApprovalFile(self.repository, location, StableGit())
-        authorization = decision.assess("mvp-01-task-loop", "MVP01-T09")
+        authorization = decision.assess(
+            self.repository, StableGit().inspect(self.repository), "mvp-01-task-loop", "MVP01-T09"
+        )
         self.assertIsNotNone(authorization)
         if authorization is not None:
             self.assertEqual("MVP01-T09", authorization.task_id)
@@ -492,6 +546,9 @@ class PilotProposalReviewTests(TestCase):
             True,
             True,
             frozenset(task.dependencies),
+            bundle.repository.resolve(),
+            task.base_commit,
+            task.branch,
         )
         security = PilotSecurityRequest(
             ExecutorSelectionRequest(

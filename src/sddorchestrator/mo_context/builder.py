@@ -25,6 +25,7 @@ from sddorchestrator.mo_context.policy import (
     safe_resolve,
     target_layout,
 )
+from sddorchestrator.mo_project.api import ProjectPathError, check_path_set, validate_write_path
 from sddorchestrator.mo_sdd.api import (
     GitRevisionReaderProtocol,
     GitSnapshot,
@@ -134,6 +135,12 @@ class ContextBuilder:
         self._git = git
 
     def build(self, repository: Path, request: ContextRequest) -> ContextBundle:
+        try:
+            return self._build(repository, request)
+        except ProjectPathError as exc:
+            raise ContextError(exc.code) from exc
+
+    def _build(self, repository: Path, request: ContextRequest) -> ContextBundle:
         if repository.is_symlink():
             raise ContextError("UNSAFE_PATH")
         root = repository.expanduser().resolve()
@@ -290,6 +297,12 @@ class ContextBuilder:
                 raise ContextError("EXTRA_CONTEXT_DENIED")
 
         change_paths = tuple(sorted(set(request.change_paths)))
+        try:
+            check_path_set(change_paths)
+            for name in change_paths:
+                validate_write_path(name, task.area)
+        except ProjectPathError as exc:
+            raise ContextError(exc.code) from exc
         for name in change_paths:
             path = relative_path(name)
             if task.area == "CODE":

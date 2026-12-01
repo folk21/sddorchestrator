@@ -64,6 +64,12 @@ class GitIndexReaderProtocol(Protocol):
 
     def file_mode(self, repository: Path, path: str) -> str | None: ...
 
+    def verify_source(
+        self, repository: Path, commit: str, path: str, content: bytes | None
+    ) -> None:
+        """Verify existing committed bytes, or committed absence for an addition."""
+        ...
+
 
 class ChangeSetValidatorProtocol(Protocol):
     """Validate a proposed PATCH against pinned context and explicit change scope."""

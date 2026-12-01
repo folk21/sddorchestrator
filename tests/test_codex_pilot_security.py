@@ -75,6 +75,9 @@ def proposal() -> PilotSecurityRequest:
             requirements_approved=True,
             implementation_authorized=True,
             verified_dependencies=frozenset(),
+            repository=context.repository.resolve(),
+            source_commit=task.base_commit,
+            source_branch=task.branch,
         ),
     )
     return PilotSecurityRequest(selection=selection, workspace_sha256=_WORKSPACE)

@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 
 from sddorchestrator.mo_sdd.api import GitSnapshot, TaskAuthorization, TaskSelectionError
-from sddorchestrator.mo_sdd.selection import LocalGitRevisionReader, TaskSelector
+from sddorchestrator.mo_sdd.selection import LocalGitRevisionReader, TaskSelector, read_sdd_file
 
 ROOT = Path(__file__).resolve().parents[1]
 HEAD = "a" * 40
@@ -38,13 +38,18 @@ class StubApprovals:
         self.authorized = authorized
         self.completed = completed
 
-    def assess(self, workstream_id: str, task_id: str) -> TaskAuthorization:
+    def assess(
+        self, repository: Path, snapshot: GitSnapshot, workstream_id: str, task_id: str
+    ) -> TaskAuthorization:
         return TaskAuthorization(
             workstream_id=workstream_id,
             task_id=task_id,
             requirements_approved=True,
             implementation_authorized=self.authorized,
             verified_dependencies=frozenset({"MVP01-T01"}) if self.completed else frozenset(),
+            repository=repository.resolve(),
+            source_commit=snapshot.head,
+            source_branch=snapshot.branch,
         )
 
 
@@ -121,7 +126,7 @@ class SddSelectionTests(TestCase):
             root = Path(temporary)
             make_fixture(root)
             git = StubGitReader()
-            task = TaskSelector(StubApprovals(), git).select(root)
+            task = TaskSelector(StubApprovals(), git, source_reader=read_sdd_file).select(root)
             self.assertEqual(TASK_ID, task.task_id)
             self.assertEqual(WORKSTREAM, task.workstream_id)
             self.assertEqual(HEAD, task.base_commit)
@@ -141,11 +146,15 @@ class SddSelectionTests(TestCase):
             spec = make_fixture(root)
             (spec.parent / PLAN_NAME).unlink()
             with self.assertRaises(TaskSelectionError) as missing:
-                TaskSelector(StubApprovals(), StubGitReader()).select(root)
+                TaskSelector(StubApprovals(), StubGitReader(), source_reader=read_sdd_file).select(
+                    root
+                )
             self.assertEqual("UNSAFE_PATH", missing.exception.code)
             (spec.parent / PLAN_NAME).write_text("invalid metadata\n", encoding="utf-8")
             with self.assertRaises(TaskSelectionError) as invalid:
-                TaskSelector(StubApprovals(), StubGitReader()).select(root)
+                TaskSelector(StubApprovals(), StubGitReader(), source_reader=read_sdd_file).select(
+                    root
+                )
             self.assertEqual("DOCUMENT_INVALID", invalid.exception.code)
 
     def test_plan_classification_mismatch_fails_closed(self) -> None:
@@ -165,7 +174,9 @@ class SddSelectionTests(TestCase):
                 with self.subTest(metadata=changed.split("\n---\n", 1)[0]):
                     plan.write_text(changed, encoding="utf-8")
                     with self.assertRaises(TaskSelectionError) as error:
-                        TaskSelector(StubApprovals(), StubGitReader()).select(root)
+                        TaskSelector(
+                            StubApprovals(), StubGitReader(), source_reader=read_sdd_file
+                        ).select(root)
                     self.assertEqual("PLAN_INVALID", error.exception.code)
 
     def test_plan_missing_execution_metadata_fails_closed(self) -> None:
@@ -178,7 +189,9 @@ class SddSelectionTests(TestCase):
                 encoding="utf-8",
             )
             with self.assertRaises(TaskSelectionError) as error:
-                TaskSelector(StubApprovals(), StubGitReader()).select(root)
+                TaskSelector(StubApprovals(), StubGitReader(), source_reader=read_sdd_file).select(
+                    root
+                )
             self.assertEqual("DOCUMENT_INVALID", error.exception.code)
 
     def test_cross_scope_and_traversal_are_rejected(self) -> None:
@@ -190,7 +203,9 @@ class SddSelectionTests(TestCase):
             state["workstreams"][0]["specPath"] = "docs/specs/active/../../archive/subspec.md"
             state_file.write_text(json.dumps(state), encoding="utf-8")
             with self.assertRaises(TaskSelectionError) as invalid:
-                TaskSelector(StubApprovals(), StubGitReader()).select(root)
+                TaskSelector(StubApprovals(), StubGitReader(), source_reader=read_sdd_file).select(
+                    root
+                )
             self.assertEqual("STATE_INVALID", invalid.exception.code)
 
     def test_symlinked_plan_is_rejected(self) -> None:
@@ -201,7 +216,9 @@ class SddSelectionTests(TestCase):
             plan.unlink()
             plan.symlink_to(root / "docs/specs/STATE.json")
             with self.assertRaises(TaskSelectionError) as invalid:
-                TaskSelector(StubApprovals(), StubGitReader()).select(root)
+                TaskSelector(StubApprovals(), StubGitReader(), source_reader=read_sdd_file).select(
+                    root
+                )
             self.assertEqual("UNSAFE_PATH", invalid.exception.code)
 
     def test_design_phase_and_unapproved_task_cannot_execute(self) -> None:
@@ -215,7 +232,9 @@ class SddSelectionTests(TestCase):
                 encoding="utf-8",
             )
             with self.assertRaises(TaskSelectionError) as invalid:
-                TaskSelector(StubApprovals(), StubGitReader()).select(root)
+                TaskSelector(StubApprovals(), StubGitReader(), source_reader=read_sdd_file).select(
+                    root
+                )
             self.assertEqual("TASK_UNAPPROVED", invalid.exception.code)
             make_fixture(root)
             state_file = root / "docs/specs/STATE.json"
@@ -223,7 +242,9 @@ class SddSelectionTests(TestCase):
             state["workstreams"][0]["phase"] = "DESIGN"
             state_file.write_text(json.dumps(state), encoding="utf-8")
             with self.assertRaises(TaskSelectionError) as invalid:
-                TaskSelector(StubApprovals(), StubGitReader()).select(root)
+                TaskSelector(StubApprovals(), StubGitReader(), source_reader=read_sdd_file).select(
+                    root
+                )
             self.assertEqual("TASK_NOT_READY", invalid.exception.code)
 
     def test_dependencies_must_have_verified_checkpoint(self) -> None:
@@ -231,7 +252,9 @@ class SddSelectionTests(TestCase):
             root = Path(temporary)
             make_fixture(root)
             with self.assertRaises(TaskSelectionError) as invalid:
-                TaskSelector(StubApprovals(completed=False), StubGitReader()).select(root)
+                TaskSelector(
+                    StubApprovals(completed=False), StubGitReader(), source_reader=read_sdd_file
+                ).select(root)
             self.assertEqual("DEPENDENCY_INCOMPLETE", invalid.exception.code)
 
     def test_explicit_authorization_is_required(self) -> None:
@@ -239,7 +262,9 @@ class SddSelectionTests(TestCase):
             root = Path(temporary)
             make_fixture(root)
             with self.assertRaises(TaskSelectionError) as invalid:
-                TaskSelector(StubApprovals(authorized=False), StubGitReader()).select(root)
+                TaskSelector(
+                    StubApprovals(authorized=False), StubGitReader(), source_reader=read_sdd_file
+                ).select(root)
             self.assertEqual("TASK_UNAUTHORIZED", invalid.exception.code)
 
     def test_duplicate_task_heading_is_ambiguous(self) -> None:
@@ -250,7 +275,9 @@ class SddSelectionTests(TestCase):
                 spec.read_text(encoding="utf-8") + "\n### MVP01-T02\n", encoding="utf-8"
             )
             with self.assertRaises(TaskSelectionError) as invalid:
-                TaskSelector(StubApprovals(), StubGitReader()).select(root)
+                TaskSelector(StubApprovals(), StubGitReader(), source_reader=read_sdd_file).select(
+                    root
+                )
             self.assertEqual("TASK_AMBIGUOUS", invalid.exception.code)
 
     def test_dirty_or_changed_git_revision_is_rejected(self) -> None:
@@ -258,10 +285,14 @@ class SddSelectionTests(TestCase):
             root = Path(temporary)
             make_fixture(root)
             with self.assertRaises(TaskSelectionError) as dirty:
-                TaskSelector(StubApprovals(), StubGitReader(dirty=True)).select(root)
+                TaskSelector(
+                    StubApprovals(), StubGitReader(dirty=True), source_reader=read_sdd_file
+                ).select(root)
             self.assertEqual("GIT_DIRTY", dirty.exception.code)
             with self.assertRaises(TaskSelectionError) as drift:
-                TaskSelector(StubApprovals(), StubGitReader(drift=True)).select(root)
+                TaskSelector(
+                    StubApprovals(), StubGitReader(drift=True), source_reader=read_sdd_file
+                ).select(root)
             self.assertEqual("GIT_DRIFT", drift.exception.code)
 
     def test_local_git_reader_accepts_aliased_parent_directory(self) -> None:

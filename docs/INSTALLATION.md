@@ -57,7 +57,9 @@ exactly the following JSON fields:
 
 ```json
 {
-  "schema_version": 1,
+  "schema_version": 2,
+  "repository": "/absolute/canonical/target",
+  "base_branch": "REPLACE_WITH_CURRENT_BRANCH",
   "workstream_id": "mvp-01-task-loop",
   "task_id": "MVP01-T01",
   "base_commit": "REPLACE_WITH_CURRENT_40_CHARACTER_GIT_SHA",
@@ -70,8 +72,12 @@ exactly the following JSON fields:
 The `base_commit` placeholder is intentionally **not** a valid SHA. Replace
 values with independently verified authorization and current clean Git HEAD;
 do not copy this sample as a claim of approval. The implementation checks the
-record, file permissions, exact HEAD and cleanliness, task status and
-prerequisites. **A valid-looking file cannot authorize a DRAFT task.** The example is historical syntax only; the current stabilization checkpoint does not authorize model execution or automated export.
+record, file permissions, canonical repository, exact HEAD and branch at use
+time, cleanliness, task status and prerequisites. Replace schema-v1 approval
+files with independently authorized schema-v2 records; there is no automatic
+upgrade. **A valid-looking file cannot authorize a DRAFT task.** The example
+is syntax only; the stabilization checkpoint does not authorize model execution
+or automated export.
 
 Exported snapshots must use an unused `.txt` or `.md` destination outside the
 checkout, in an existing writable directory. The command never overwrites a

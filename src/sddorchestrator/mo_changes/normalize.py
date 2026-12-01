@@ -23,6 +23,7 @@ from sddorchestrator.mo_changes.api import (
 from sddorchestrator.mo_changes.source import candidate_path, read_existing, validate_path
 from sddorchestrator.mo_context.api import ContextBundle
 from sddorchestrator.mo_models.api import ModelReply, ReplyKind
+from sddorchestrator.mo_project.api import path_identity
 from sddorchestrator.mo_sdd.api import GitRevisionReaderProtocol, TaskSelectionError
 
 _HUNK = re.compile(r"@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@(?: .*)?\Z")
@@ -125,9 +126,9 @@ class BatchCandidateNormalizer(CandidateNormalizerProtocol):
                     self._limits.max_file_bytes,
                 )
                 original = source.decode("utf-8").splitlines(keepends=True)
-            if path.casefold() in seen:
+            if path_identity(path) in seen:
                 raise ChangeValidationError("DUPLICATE_OR_COLLIDING_PATH")
-            seen.add(path.casefold())
+            seen.add(path_identity(path))
             if len(seen) > self._limits.max_operations:
                 raise ChangeValidationError("FILE_COUNT_EXCEEDED")
             position += 2
@@ -227,9 +228,9 @@ class BatchCandidateNormalizer(CandidateNormalizerProtocol):
                     ):
                         raise ChangeValidationError("ARCHIVE_UNSAFE_MEMBER")
                     path = validate_path(info.filename, context.area)
-                    if path.casefold() in names:
+                    if path_identity(path) in names:
                         raise ChangeValidationError("DUPLICATE_OR_COLLIDING_PATH")
-                    names.add(path.casefold())
+                    names.add(path_identity(path))
                     total += info.file_size
                     if total > self._limits.max_total_bytes:
                         raise ChangeValidationError("TOTAL_BUDGET_EXCEEDED")

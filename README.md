@@ -12,7 +12,7 @@ evidence. The long-term goal is lower-cost task implementation without delegatin
 project policy or Git authority to a model.
 
 **Current state:** the single-task library and offline batch foundation provide
-Git-identified SDD selection and bounded context (tracked-only provenance is pending), candidate validation, verified ZIP
+Git-pinned SDD selection, bounded tracked-only context, candidate validation and verified ZIP
 handoffs, local `apatch` planning, and durable SQLite evidence. Both `sddo` and
 `sddorchestrator` expose `doctor`, `--version`, guarded `context export`, and
 batch `impl-tasks` preview/status. The default batch run is **BLOCKED** with
@@ -50,7 +50,8 @@ and Git gates, builds a bounded, source-hashed context, and writes a private
 UTF-8 file **outside** the repository. It takes a separately supplied,
 Git-pinned operator approval file, not a self-approval flag. If the selected
 task is DRAFT, or the checkpoint/approval does not match, the command refuses
-to export. The current stabilization checkpoint is not dispatchable; the existing selector is still limited to the original task format.
+to export. The current stabilization checkpoint is not dispatchable. The
+selectors use data-driven task metadata and repository-pinned authorization.
 
 For syntax, scope selectors, approval-file requirements and limitations see
 [installation and manual export](docs/INSTALLATION.md) and the

@@ -12,113 +12,25 @@ from typing import Any
 
 from sddorchestrator.mo_changes.api import ChangeAction, FileChange
 from sddorchestrator.mo_handoff.api import HandoffError, HandoffLimits, HandoffRequest
+from sddorchestrator.mo_project.api import (
+    ProjectPathError,
+    check_path_set,
+    path_identity,
+    validate_write_path,
+)
 
 _BASENAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\.zip\Z")
 _REPOSITORY = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\Z")
 _BRANCH = re.compile(r"feature/[A-Za-z0-9][A-Za-z0-9._/-]*\Z")
 _SHA = re.compile(r"[0-9a-f]{40}\Z")
 _DIGEST = re.compile(r"[0-9a-f]{64}\Z")
-_DENIED = frozenset(
-    {
-        ".git",
-        ".apatch",
-        ".venv",
-        "__pycache__",
-        "node_modules",
-        "dist",
-        "build",
-        ".ruff_cache",
-        ".pytest_cache",
-        ".mypy_cache",
-        "logs",
-        "secrets",
-        "credentials",
-    }
-)
-_SUFFIXES = frozenset(
-    {
-        ".py",
-        ".pyi",
-        ".js",
-        ".jsx",
-        ".ts",
-        ".tsx",
-        ".go",
-        ".rs",
-        ".java",
-        ".kt",
-        ".swift",
-        ".css",
-        ".html",
-        ".sql",
-        ".sh",
-        ".md",
-        ".json",
-        ".yaml",
-        ".yml",
-        ".toml",
-        ".graphql",
-        ".proto",
-        ".vue",
-        ".svelte",
-    }
-)
-_SECRET_SUFFIXES = frozenset({".pem", ".p12", ".pfx", ".key", ".crt", ".der"})
-_SECRET_NAMES = frozenset(
-    {
-        "agents.md",
-        "id_rsa",
-        "id_ed25519",
-        "credentials.json",
-        "secrets.json",
-        "secrets.yaml",
-        "secrets.yml",
-        "token.json",
-        "token.txt",
-    }
-)
 
 
 def safe_change_path(name: str, area: str) -> None:
-    """Reject unsupported or protected paths even for forged ChangeSet objects."""
-    if type(name) is not str or not name or "\\" in name or "\x00" in name:
-        raise HandoffError("UNSAFE_PATH")
-    parts = name.split("/")
-    if name.startswith("/") or any(not part or part in {".", ".."} for part in parts):
-        raise HandoffError("UNSAFE_PATH")
-    if any(part.startswith(".") or part.lower() in _DENIED for part in parts):
-        raise HandoffError("PROTECTED_PATH")
-    filename = parts[-1]
-    suffix = Path(filename).suffix.lower()
-    if (
-        filename.lower() in _SECRET_NAMES
-        or filename.lower().startswith(".env")
-        or suffix in _SECRET_SUFFIXES
-        or name
-        in {
-            "docs/specs/STATE.json",
-            "docs/specs/state.schema.json",
-            "docs/specs/feature-cross-ref.schema.json",
-        }
-    ):
-        raise HandoffError("PROTECTED_PATH")
-    if suffix not in _SUFFIXES:
-        raise HandoffError("UNSUPPORTED_FILE_TYPE")
-    if area == "CODE":
-        valid = (parts[0] in {"src", "backend", "frontend"} and len(parts) >= 3) or (
-            parts[0] == "tests"
-            and len(parts) >= 2
-            and filename.startswith("test_")
-            and filename.endswith(".py")
-        )
-    elif area == "DOCS":
-        valid = name == "README.md" or (parts[0] == "docs" and len(parts) >= 2)
-    elif area == "E2E_TESTS":
-        valid = parts[0] == "tests" and len(parts) >= 2
-    else:
-        raise HandoffError("AREA_UNKNOWN")
-    if not valid:
-        raise HandoffError("AREA_SCOPE_DENIED")
+    try:
+        validate_write_path(name, area)
+    except ProjectPathError as exc:
+        raise HandoffError(exc.code) from exc
 
 
 def validate_request(request: HandoffRequest, limits: HandoffLimits) -> tuple[FileChange, ...]:
@@ -162,12 +74,16 @@ def validate_request(request: HandoffRequest, limits: HandoffLimits) -> tuple[Fi
         raise HandoffError("CHANGE_SCOPE_REQUIRED")
     for name in allowed:
         safe_change_path(name, context.area)
+    try:
+        check_path_set(allowed)
+    except ProjectPathError as exc:
+        raise HandoffError("CHANGE_SCOPE_DENIED") from exc
     permitted = set(allowed)
     seen: set[str] = set()
     total = 0
     for item in changes:
         safe_change_path(item.path, context.area)
-        folded = item.path.casefold()
+        folded = path_identity(item.path)
         if item.path not in permitted or folded in seen:
             raise HandoffError("CHANGE_SCOPE_DENIED")
         seen.add(folded)
@@ -236,6 +152,7 @@ def verify_archive(
     registry: bytes | None,
 ) -> None:
     """Independently verify bytes, member types, names, CRC and embedded metadata."""
+    validate_request(request, limits)
     root = request.context.repository.name
     expected = {
         f"{root}/{item.path}": item

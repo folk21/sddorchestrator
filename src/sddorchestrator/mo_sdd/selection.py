@@ -15,6 +15,12 @@ import jsonschema
 import yaml
 from yaml.nodes import MappingNode, ScalarNode
 
+from sddorchestrator.mo_project.api import (
+    PinnedSource,
+    ProjectPathError,
+    check_path_spelling,
+    validate_read_path,
+)
 from sddorchestrator.mo_sdd.api import (
     TASK_ID,
     GitRevisionReaderProtocol,
@@ -50,13 +56,11 @@ _ALLOWED_CLASSIFICATIONS = frozenset(
 
 def read_sdd_file(root: Path, name: str, limit: int) -> tuple[Path, str]:
     """Constrain reads to regular, non-symlink files inside a trusted checkout."""
-    relative = Path(name)
-    if (
-        relative.is_absolute()
-        or not relative.parts
-        or any(part in {".", ".."} for part in relative.parts)
-    ):
-        raise TaskSelectionError("UNSAFE_PATH")
+    try:
+        relative = Path(validate_read_path(name))
+        check_path_spelling(root, name)
+    except ProjectPathError as exc:
+        raise TaskSelectionError(exc.code) from exc
     path = root
     for part in relative.parts:
         path = path / part
@@ -70,6 +74,28 @@ def read_sdd_file(root: Path, name: str, limit: int) -> tuple[Path, str]:
         return path, path.read_text(encoding="utf-8")
     except (OSError, UnicodeError) as exc:
         raise TaskSelectionError("SOURCE_UNAVAILABLE") from exc
+
+
+SourceReader = Callable[[Path, str, int], tuple[Path, str]]
+
+
+def pinned_reader(root: Path, commit: str) -> SourceReader:
+    """Bind runtime metadata reads to the same committed tree as task context."""
+    try:
+        source = PinnedSource(root, commit)
+    except ProjectPathError as exc:
+        raise TaskSelectionError(exc.code) from exc
+
+    def read(repository: Path, name: str, limit: int) -> tuple[Path, str]:
+        if repository != root:
+            raise TaskSelectionError("GIT_SCOPE_MISMATCH")
+        try:
+            text = source.read(name, limit)
+        except ProjectPathError as exc:
+            raise TaskSelectionError(exc.code) from exc
+        return root / name, text
+
+    return read
 
 
 class _SchemaChecker(Protocol):
@@ -264,9 +290,11 @@ def parse_task_table(body: str) -> dict[str, TaskMetadata]:
     return tasks
 
 
-def read_plan(root: Path, spec_path: Path, task: TaskMetadata) -> tuple[Path, str]:
+def read_plan(
+    root: Path, spec_path: Path, task: TaskMetadata, read: SourceReader = read_sdd_file
+) -> tuple[Path, str]:
     name = (spec_path.parent.relative_to(root) / task.plan_name).as_posix()
-    path, text = read_sdd_file(root, name, PLAN_LIMIT)
+    path, text = read(root, name, PLAN_LIMIT)
     meta, body = parse_sdd_markdown(text, "task_plan")
     if (meta["type"], meta["area"], meta["runType"]) != task.classification or set(
         re.findall(r"\(subspec\.md#([^)]*)\)", body)
@@ -275,9 +303,11 @@ def read_plan(root: Path, spec_path: Path, task: TaskMetadata) -> tuple[Path, st
     return path, text
 
 
-def read_selected_workstream(root: Path) -> tuple[dict[str, object], dict[str, object], Path, str]:
-    _, state_raw = read_sdd_file(root, "docs/specs/STATE.json", STATE_LIMIT)
-    _, schema_raw = read_sdd_file(root, "docs/specs/state.schema.json", STATE_LIMIT)
+def read_selected_workstream(
+    root: Path, read: SourceReader = read_sdd_file
+) -> tuple[dict[str, object], dict[str, object], Path, str]:
+    _, state_raw = read(root, "docs/specs/STATE.json", STATE_LIMIT)
+    _, schema_raw = read(root, "docs/specs/state.schema.json", STATE_LIMIT)
     try:
         state_obj = strict_json(state_raw)
         schema_obj = strict_json(schema_raw)
@@ -321,7 +351,7 @@ def read_selected_workstream(root: Path) -> tuple[dict[str, object], dict[str, o
         r"docs/specs/active/[a-z][a-z0-9-]{2,63}/subspec\.md", name
     ):
         raise TaskSelectionError("WORKSTREAM_INVALID")
-    path, text = read_sdd_file(root, name, SPEC_LIMIT)
+    path, text = read(root, name, SPEC_LIMIT)
     _, body = parse_sdd_markdown(text, "Specification")
     if spec_identity(body) != (workstream.get("id"), workstream.get("stageId")):
         raise TaskSelectionError("WORKSTREAM_INVALID")
@@ -436,8 +466,11 @@ class TaskSelector:
         self,
         authorization: TaskAuthorizationSourceProtocol,
         git: GitRevisionReaderProtocol | None = None,
+        *,
+        source_reader: SourceReader | None = None,
     ) -> None:
         self._authorization = authorization
+        self._source_reader = source_reader
         self._git = git if git is not None else LocalGitRevisionReader()
 
     def select(self, repository: Path) -> SelectedTask:
@@ -449,7 +482,8 @@ class TaskSelector:
         before = self._git.inspect(root)
         if not before.clean:
             raise TaskSelectionError("GIT_DIRTY")
-        state, workstream, spec_path, body = read_selected_workstream(root)
+        read = self._source_reader or pinned_reader(root, before.head)
+        state, workstream, spec_path, body = read_selected_workstream(root, read)
         selected_id = state.get("selectedTaskId")
         if not isinstance(selected_id, str) or not re.fullmatch(TASK_ID, selected_id):
             raise TaskSelectionError("TASK_NOT_SELECTED")
@@ -459,10 +493,11 @@ class TaskSelector:
         if task is None:
             raise TaskSelectionError("TASK_AMBIGUOUS")
         check_task_grant(body, tasks, task)
-        plan_path, plan_text = read_plan(root, spec_path, task)
-        decision = self._authorization.assess(workstream_id, selected_id)
+        plan_path, plan_text = read_plan(root, spec_path, task, read)
+        decision = self._authorization.assess(root, before, workstream_id, selected_id)
         if (
             decision is None
+            or not decision.matches(root, before)
             or decision.workstream_id != workstream_id
             or decision.task_id != selected_id
             or not decision.requirements_approved

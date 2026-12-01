@@ -25,6 +25,7 @@ from sddorchestrator.mo_changes.source import (
 )
 from sddorchestrator.mo_context.api import ContextBundle
 from sddorchestrator.mo_models.api import ModelReply, ReplyKind
+from sddorchestrator.mo_project.api import ProjectPathError, check_path_set, path_identity
 from sddorchestrator.mo_sdd.api import GitRevisionReaderProtocol, TaskSelectionError
 
 _SHA = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})\Z")
@@ -136,6 +137,11 @@ class ChangeSetValidator:
         for name in allowed:
             validate_path(name, context.area)
 
+        try:
+            check_path_set(context.change_paths)
+        except ProjectPathError as exc:
+            raise ChangeValidationError("DUPLICATE_OR_COLLIDING_PATH") from exc
+
         claimed: set[str] = set()
         changes: list[FileChange] = []
         byte_count = 0
@@ -146,7 +152,7 @@ class ChangeSetValidator:
             path = validate_path(name, context.area)
             if path not in allowed:
                 raise ChangeValidationError("CHANGE_SCOPE_DENIED")
-            folded = path.casefold()
+            folded = path_identity(path)
             if folded in claimed:
                 raise ChangeValidationError("DUPLICATE_OR_COLLIDING_PATH")
             claimed.add(folded)
@@ -190,6 +196,7 @@ class ChangeSetValidator:
                 if mode is None:
                     raise ChangeValidationError("NOT_TRACKED")
                 source = read_existing(target, self._limits.max_file_bytes)
+                self._index.verify_source(root, context.base_commit, path, source)
                 old = _sha(operation["old_sha256"])
                 if hashlib.sha256(source).hexdigest() != old:
                     raise ChangeValidationError("STALE_SOURCE_HASH")
@@ -221,6 +228,7 @@ class ChangeSetValidator:
                 if new_mode is not None or target.exists():
                     raise ChangeValidationError("ADD_TARGET_EXISTS")
                 source = read_existing(source_path, self._limits.max_file_bytes)
+                self._index.verify_source(root, context.base_commit, old_path, source)
                 old = _sha(operation["old_sha256"])
                 if hashlib.sha256(source).hexdigest() != old:
                     raise ChangeValidationError("STALE_SOURCE_HASH")
@@ -242,11 +250,13 @@ class ChangeSetValidator:
         for path, old_digest in source_hashes.items():
             current = candidate_path(root, path)
             observed = read_existing(current, self._limits.max_file_bytes)
+            self._index.verify_source(root, context.base_commit, path, observed)
             if hashlib.sha256(observed).hexdigest() != old_digest:
                 raise ChangeValidationError("SOURCE_DRIFT")
         for path in added_paths:
             target = candidate_path(root, path)
             if target.exists() or self._index.file_mode(root, path) is not None:
                 raise ChangeValidationError("ADD_TARGET_EXISTS")
+            self._index.verify_source(root, context.base_commit, path, None)
         inspect()
         return ChangeSet(context.base_commit, tuple(sorted(changes, key=lambda c: c.path)))

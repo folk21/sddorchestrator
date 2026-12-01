@@ -4,6 +4,30 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
+from sddorchestrator.mo_project.paths import (
+    SOURCE_ROOTS as SOURCE_ROOTS,
+)
+from sddorchestrator.mo_project.paths import (
+    ProjectPathError as ProjectPathError,
+)
+from sddorchestrator.mo_project.paths import (
+    check_path_set as check_path_set,
+)
+from sddorchestrator.mo_project.paths import (
+    check_path_spelling as check_path_spelling,
+)
+from sddorchestrator.mo_project.paths import (
+    path_identity as path_identity,
+)
+from sddorchestrator.mo_project.paths import (
+    validate_read_path as validate_read_path,
+)
+from sddorchestrator.mo_project.paths import (
+    validate_write_path as validate_write_path,
+)
+from sddorchestrator.mo_project.source import PinnedSource as PinnedSource
+from sddorchestrator.mo_project.source import safe_resolve as safe_resolve
+
 
 @dataclass(frozen=True)
 class ProjectCheck:

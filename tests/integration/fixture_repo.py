@@ -15,7 +15,7 @@ from sddorchestrator.mo_models.api import (
     ReplyKind,
     RunStatus,
 )
-from sddorchestrator.mo_sdd.api import TaskAuthorization
+from sddorchestrator.mo_sdd.api import GitSnapshot, TaskAuthorization
 
 _SOURCE = Path(__file__).resolve().parents[2]
 _SPEC = "docs/specs/active/example/subspec.md"
@@ -30,7 +30,9 @@ class FixtureApproval:
     def __init__(self, approved: bool = True) -> None:
         self.approved = approved
 
-    def assess(self, workstream_id: str, task_id: str) -> TaskAuthorization | None:
+    def assess(
+        self, repository: Path, snapshot: GitSnapshot, workstream_id: str, task_id: str
+    ) -> TaskAuthorization | None:
         if (workstream_id, task_id) != ("mvp-01-task-loop", "MVP01-T02"):
             return None
         return TaskAuthorization(
@@ -39,6 +41,9 @@ class FixtureApproval:
             requirements_approved=True,
             implementation_authorized=self.approved,
             verified_dependencies=frozenset({"MVP01-T01"}),
+            repository=repository.resolve(),
+            source_commit=snapshot.head,
+            source_branch=snapshot.branch,
         )
 
 

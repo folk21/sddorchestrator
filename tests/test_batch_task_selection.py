@@ -16,6 +16,7 @@ from sddorchestrator.mo_sdd.api import (
     TaskSelectionError,
 )
 from sddorchestrator.mo_sdd.batch import BatchTaskSelector
+from sddorchestrator.mo_sdd.selection import read_sdd_file
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "docs/specs/planned/batch-task-implementation"
@@ -39,7 +40,7 @@ class StubGitReader:
 
 
 class StubAuthorization:
-    def __init__(self) -> None:
+    def __init__(self, root: Path) -> None:
         self.decision = BatchTaskAuthorization(
             workstream_id=WORKSTREAM,
             source_commit=HEAD,
@@ -53,6 +54,7 @@ class StubAuthorization:
             requirements_approved=True,
             implementation_authorized=True,
             per_task_checks_authorized=True,
+            repository=root.resolve(),
         )
 
     def assess(
@@ -105,9 +107,11 @@ class BatchTaskSelectionTests(TestCase):
         self.root = Path(self.temp.name)
         fixture(self.root)
         self.git = StubGitReader()
-        self.authorization = StubAuthorization()
+        self.authorization = StubAuthorization(self.root)
         self.progress = StubProgress()
-        self.selector = BatchTaskSelector(self.authorization, self.progress, self.git)
+        self.selector = BatchTaskSelector(
+            self.authorization, self.progress, self.git, source_reader=read_sdd_file
+        )
 
     def reject(self, code: str) -> None:
         with self.assertRaises(TaskSelectionError) as error:
@@ -198,6 +202,12 @@ class BatchTaskSelectionTests(TestCase):
         self.reject("BATCH_INTERRUPTED")
         self.progress.result = BatchTaskProgress(frozenset({"MVP02-BT-T02"}))
         self.reject("BATCH_PROGRESS_INVALID")
+
+    def test_batch_authorization_cannot_rebind_to_another_repository(self) -> None:
+        self.authorization.decision = replace(
+            self.authorization.decision, repository=self.root.parent.resolve()
+        )
+        self.reject("BATCH_UNAUTHORIZED")
 
     def test_batch_authorization_and_sdd_checkpoint_are_independent(self) -> None:
         state_path = self.root / "docs/specs/STATE.json"

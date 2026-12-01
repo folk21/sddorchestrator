@@ -1,5 +1,7 @@
 """Typed public contract for selecting one approved SDD task."""
 
+from __future__ import annotations
+
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
@@ -33,6 +35,28 @@ class TaskAuthorization:
     requirements_approved: bool
     implementation_authorized: bool
     verified_dependencies: frozenset[str]
+    repository: Path
+    source_commit: str
+    source_branch: str
+
+    def matches(self, repository: Path, snapshot: GitSnapshot) -> bool:
+        return (
+            snapshot.clean is True
+            and self.repository == repository.resolve()
+            and self.source_commit == snapshot.head
+            and self.source_branch == snapshot.branch
+        )
+
+    def authorizes(self, repository: Path, task: SelectedTask) -> bool:
+        """Check the independent grant against the exact task and source identity."""
+        return (
+            self.matches(repository, GitSnapshot(task.base_commit, task.branch, True))
+            and self.workstream_id == task.workstream_id
+            and self.task_id == task.task_id
+            and self.requirements_approved is True
+            and self.implementation_authorized is True
+            and set(task.dependencies).issubset(self.verified_dependencies)
+        )
 
 
 @dataclass(frozen=True)
@@ -64,7 +88,9 @@ class GitRevisionReaderProtocol(Protocol):
 class TaskAuthorizationSourceProtocol(Protocol):
     """Supply independently verified developer approval and task completion evidence."""
 
-    def assess(self, workstream_id: str, task_id: str) -> TaskAuthorization | None: ...
+    def assess(
+        self, repository: Path, snapshot: GitSnapshot, workstream_id: str, task_id: str
+    ) -> TaskAuthorization | None: ...
 
 
 class TaskSourceProtocol(Protocol):
@@ -89,6 +115,7 @@ class BatchTaskAuthorization:
     requirements_approved: bool
     implementation_authorized: bool
     per_task_checks_authorized: bool
+    repository: Path
     checkpoint_writes_authorized: bool = False
 
 

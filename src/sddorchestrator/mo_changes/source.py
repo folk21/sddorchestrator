@@ -9,121 +9,30 @@ import subprocess
 from pathlib import Path
 
 from sddorchestrator.mo_changes.api import ChangeValidationError
+from sddorchestrator.mo_project.api import (
+    PinnedSource,
+    ProjectPathError,
+    check_path_spelling,
+    validate_write_path,
+)
 
 _SHA = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})\Z")
 TRACKED_MODES = frozenset({"100644", "100755"})
-_DENIED_EXACT_PATHS = frozenset(
-    {
-        "docs/specs/STATE.json",
-        "docs/specs/state.schema.json",
-        "docs/specs/feature-cross-ref.schema.json",
-    }
-)
-_ALLOWED_SUFFIXES = frozenset(
-    {
-        ".py",
-        ".pyi",
-        ".js",
-        ".jsx",
-        ".ts",
-        ".tsx",
-        ".go",
-        ".rs",
-        ".java",
-        ".kt",
-        ".swift",
-        ".css",
-        ".html",
-        ".sql",
-        ".sh",
-        ".md",
-        ".json",
-        ".yaml",
-        ".yml",
-        ".toml",
-        ".graphql",
-        ".proto",
-        ".vue",
-        ".svelte",
-    }
-)
-_DENIED_PARTS = frozenset(
-    {
-        ".git",
-        ".apatch",
-        ".venv",
-        ".sddorchestrator",
-        "__pycache__",
-        ".ruff_cache",
-        ".pytest_cache",
-        ".mypy_cache",
-        "node_modules",
-        "dist",
-        "build",
-        "logs",
-        "secrets",
-        "credentials",
-        ".env",
-    }
-)
-_DENIED_NAMES = frozenset(
-    {
-        "agents.md",
-        "id_rsa",
-        "id_ed25519",
-        "credentials.json",
-        "secrets.json",
-        "secrets.yaml",
-        "secrets.yml",
-        "token.json",
-        "token.txt",
-        ".env",
-        ".env.local",
-    }
-)
-_DENIED_SUFFIXES = frozenset({".pem", ".p12", ".pfx", ".key", ".crt", ".der"})
 
 
 def validate_path(value: object, area: str) -> str:
-    """Validate a canonical relative file path and its task-owned area."""
-    if type(value) is not str or not value or "\\" in value or "\x00" in value:
-        raise ChangeValidationError("UNSAFE_PATH")
-    segments = value.split("/")
-    if value.startswith("/") or any(not segment or segment in {".", ".."} for segment in segments):
-        raise ChangeValidationError("UNSAFE_PATH")
-    if any(segment.startswith(".") or segment.lower() in _DENIED_PARTS for segment in segments):
-        raise ChangeValidationError("PROTECTED_PATH")
-    name = segments[-1]
-    if value in _DENIED_EXACT_PATHS:
-        raise ChangeValidationError("PROTECTED_PATH")
-    if (
-        name.lower() in _DENIED_NAMES
-        or name.lower().startswith(".env")
-        or Path(name).suffix.lower() in _DENIED_SUFFIXES
-    ):
-        raise ChangeValidationError("PROTECTED_PATH")
-    if Path(name).suffix.lower() not in _ALLOWED_SUFFIXES:
-        raise ChangeValidationError("UNSUPPORTED_FILE_TYPE")
-    if area == "CODE":
-        accepted = (segments[0] in {"src", "backend", "frontend"} and len(segments) >= 3) or (
-            segments[0] == "tests"
-            and len(segments) >= 2
-            and name.startswith("test_")
-            and name.endswith(".py")
-        )
-    elif area == "DOCS":
-        accepted = value == "README.md" or (segments[0] == "docs" and len(segments) >= 2)
-    elif area == "E2E_TESTS":
-        accepted = segments[0] == "tests" and len(segments) >= 2
-    else:
-        raise ChangeValidationError("AREA_UNKNOWN")
-    if not accepted:
-        raise ChangeValidationError("AREA_SCOPE_DENIED")
-    return value
+    try:
+        return validate_write_path(value, area)
+    except ProjectPathError as exc:
+        raise ChangeValidationError(exc.code) from exc
 
 
 def candidate_path(root: Path, name: str) -> Path:
     """Reject symlinked ancestors, symlink leaves and special file types."""
+    try:
+        check_path_spelling(root, name)
+    except ProjectPathError as exc:
+        raise ChangeValidationError(exc.code) from exc
     current = root
     for part in name.split("/"):
         current = current / part
@@ -150,6 +59,8 @@ def read_existing(path: Path, limit: int) -> bytes:
             before = os.fstat(stream.fileno())
             if not stat.S_ISREG(before.st_mode):
                 raise ChangeValidationError("NOT_REGULAR_FILE")
+            if before.st_nlink != 1:
+                raise ChangeValidationError("PATH_ALIAS_DENIED")
             if before.st_size > limit:
                 raise ChangeValidationError("SOURCE_TOO_LARGE")
             data = stream.read(limit + 1)
@@ -182,7 +93,16 @@ class LocalGitIndexReader:
                 capture_output=True,
                 timeout=10,
                 check=False,
-                env={**os.environ, "GIT_OPTIONAL_LOCKS": "0", "GIT_TERMINAL_PROMPT": "0"},
+                env={
+                    **{
+                        key: value
+                        for key, value in os.environ.items()
+                        if not key.startswith("GIT_")
+                    },
+                    "GIT_OPTIONAL_LOCKS": "0",
+                    "GIT_TERMINAL_PROMPT": "0",
+                    "GIT_NO_REPLACE_OBJECTS": "1",
+                },
             )
         except (OSError, subprocess.TimeoutExpired) as exc:
             raise ChangeValidationError("GIT_UNAVAILABLE") from exc
@@ -205,3 +125,16 @@ class LocalGitIndexReader:
         except (UnicodeError, ValueError) as exc:
             raise ChangeValidationError("INDEX_AMBIGUOUS") from exc
         return mode
+
+    def verify_source(
+        self, repository: Path, commit: str, path: str, content: bytes | None
+    ) -> None:
+        try:
+            source = PinnedSource(repository, commit, (path,))
+            if content is None:
+                if source.has(path) or source.paths_under(path):
+                    raise ChangeValidationError("ADD_TARGET_EXISTS")
+            else:
+                source.verify(path, content)
+        except ProjectPathError as exc:
+            raise ChangeValidationError(exc.code) from exc

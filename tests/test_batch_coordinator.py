@@ -334,6 +334,7 @@ class BatchCoordinatorTests(TestCase):
             True,
             True,
             True,
+            self.root.resolve(),
         )
         self.authorization = FixtureAuthorization(grant)
         profiles = tuple(

@@ -30,6 +30,7 @@ from sddorchestrator.mo_context.policy import (
     safe_resolve,
     target_layout,
 )
+from sddorchestrator.mo_project.api import ProjectPathError
 from sddorchestrator.mo_sdd.api import (
     TASK_ID,
     GitRevisionReaderProtocol,
@@ -244,6 +245,12 @@ class BatchContextArchiveBuilder:
         self._builder = ContextBuilder(git, limits)
 
     def build(self, repository: Path, request: BatchContextArchiveRequest) -> BatchContextArchive:
+        try:
+            return self._build(repository, request)
+        except ProjectPathError as exc:
+            raise ContextError(exc.code) from exc
+
+    def _build(self, repository: Path, request: BatchContextArchiveRequest) -> BatchContextArchive:
         if repository.is_symlink():
             raise ContextError("UNSAFE_PATH")
         root = repository.expanduser().resolve()

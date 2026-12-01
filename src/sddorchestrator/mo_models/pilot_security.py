@@ -65,11 +65,7 @@ class PilotSecurityPreflight:
         context = selection.model_request.context
         if (
             auth is None
-            or auth.requirements_approved is not True
-            or auth.implementation_authorized is not True
-            or auth.workstream_id != task.workstream_id
-            or auth.task_id != task.task_id
-            or not set(task.dependencies).issubset(auth.verified_dependencies)
+            or not auth.authorizes(context.repository, task)
             or not _matches(_SHA40, task.base_commit)
             or not task.branch
             or not selection.model_request.model.strip()

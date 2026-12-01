@@ -31,8 +31,9 @@ Initial `BRN`, canonical `CHK`, remote publication and model-driven repairs are
 not exposed by this loop.
 
 `OperatorApprovalFile` reads an external owner-only JSON decision pinned to the
-clean Git HEAD; independent SDD selection still rejects unapproved or DRAFT
-tasks. `ContextPreparationProtocol` exports the same bounded source snapshot
+canonical repository, clean Git HEAD and branch in schema v2. It rechecks
+the identity at assessment; independent SDD selection still rejects unapproved
+or DRAFT tasks. `ContextPreparationProtocol` exports the same bounded source snapshot
 to a new private file outside the checkout, without model, `apatch`, test or
 Git side effects. There is no public live `task run` CLI.
 
