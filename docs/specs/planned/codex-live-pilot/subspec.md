@@ -12,10 +12,10 @@ description: Candidate bounded native Codex invocation with explicit trust, file
 - **Implementation authorization:** NOT GRANTED.
 - **Acceptance:** PENDING.
 - **Roadmap:** [Umbrella delivery stages](../../umbrella_spec_sddorchestrator.md#20-delivery-stages).
-- **Predecessor:** [Executor Foundation draft](../executor-foundation/subspec.md), including its independent acceptance and authorization decisions.
+- **Predecessor:** [Executor Foundation](../../active/executor-foundation/subspec.md), including its independent acceptance and authorization decisions.
 - **Feature candidates:** `EXECUTION.AGENT`, `EXECUTION.PLUGINS`, `EXECUTION.TASK_LOOP`, `CHANGES.VALIDATION`, `CHANGES.ZIP_HANDOFF`, `OBS.USAGE`.
 
-Execution planning is on hold during [architecture stabilization](../../active/architecture-stabilization/subspec.md). Existing approval history is retained; no task is selected and no live execution is authorized.
+Execution planning remains on hold after [architecture stabilization](../../archive/workstreams/architecture-stabilization/subspec.md) while the selected Executor Foundation is reviewed. Existing approval history is retained; no task is selected here and no live execution is authorized.
 
 ## Purpose and entry conditions
 
@@ -26,7 +26,7 @@ pilot uses an expendable fixture project. A real SDD task is eligible only
 after independently verified task authorization, source identity and
 verified native protection policy; the fixture run does not constitute acceptance of a real task.
 
-The former `MVP01-T01` checkpoint is suspended; MVP-01 approval boundaries and the separate Executor Foundation draft remain unaccepted. Reported passing tests for
+The former `MVP01-T01` checkpoint is suspended; MVP-01 approval boundaries and the separate Executor Foundation remain unaccepted. Reported passing tests for
 Executor Foundation do not prove an accepted workstream, a merged branch, or
 an authorized live run. Entry into implementation requires explicit developer
 requirements approval, a selected and valid SDD task/plan, evidence for the
@@ -268,7 +268,7 @@ separately approved disposable canary; perform the full checks and final
 clean-HEAD `apatch CHK` before a distinct developer acceptance decision.
 Missing required protection or authorization is a blocking result, not a waiver.
 
-This suspended sequence does not alter the selected stabilization checkpoint, feature
+This suspended sequence does not alter the selected Executor Foundation checkpoint, feature
 traceability status, the existing Codex refusal gates or the `DEVELOP` test
 deferral. Stage-aware selection and activation are separate developer-approved
 changes; this draft is not executable through task selection.

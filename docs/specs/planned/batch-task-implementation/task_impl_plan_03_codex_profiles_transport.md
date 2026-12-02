@@ -11,7 +11,7 @@ runType: DEVELOP
 
 ## Source and ownership
 
-**Read:** `mo_models/{api.py,contract.md,codex_cli.py,codex_probe.py,registry.py,pilot_security.py,pilot_transport.py}`, `mo_context/{api.py,contract.md}`, `mo_orchestration/{api.py,contract.md}`, `tests/{test_codex_probe.py,test_executor_plugins.py,test_executor_selection.py}` and [Executor Foundation](../executor-foundation/subspec.md) / [Live Pilot](../codex-live-pilot/subspec.md). **Candidate CODE changes:** `mo_models` public DTOs/contracts, trusted profile resolver and an optional authorized transport; focused fake-process tests. No direct model API or implicit agent escalation.
+**Read:** `mo_models/{api.py,contract.md,codex_cli.py,codex_probe.py,registry.py,pilot_security.py,pilot_transport.py}`, `mo_context/{api.py,contract.md}`, `mo_orchestration/{api.py,contract.md}`, `tests/{test_codex_probe.py,test_executor_plugins.py,test_executor_selection.py}` and [Executor Foundation](../../active/executor-foundation/subspec.md) / [Live Pilot](../codex-live-pilot/subspec.md). **Candidate CODE changes:** `mo_models` public DTOs/contracts, trusted profile resolver and an optional authorized transport; focused fake-process tests. No direct model API or implicit agent escalation.
 
 ## Candidate design
 

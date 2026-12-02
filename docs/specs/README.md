@@ -7,14 +7,13 @@ description: Current workstream, suspended references and developer-controlled c
 
 ## Current work
 
-[Architecture and SDD Stabilization](active/architecture-stabilization/subspec.md) is the selected workstream. [STATE.json](STATE.json) is the processing pointer. The selected stabilization task is a manual implementation candidate awaiting review. No feature is accepted. The six tasks address governance, generic selection, source context, authorization/path policy, shared execution and final acceptance.
+[Executor Foundation](active/executor-foundation/subspec.md) has approved requirements and offline authorization for T01–T05. [STATE.json](STATE.json) selects the final acceptance-test task for review. Canonical clean-HEAD verification and developer acceptance remain pending. No task is dispatchable and no product feature is accepted. [Architecture and SDD Stabilization](archive/workstreams/architecture-stabilization/subspec.md) is archived after the developer accepted its bounded offline scope; remaining limits are recorded in [engineering history](archive/engineering-history.md).
 
 ## Suspended workstreams
 
 | Workstream | Retained scope |
 | --- | --- |
 | [Single Task Execution Loop](active/task-execution-loop/subspec.md) | Previously approved requirements; only historical T01 authorization, now on hold. |
-| [Executor Foundation](planned/executor-foundation/subspec.md) | Unaccepted offline discovery and selection candidates. |
 | [Live Codex Pilot](planned/codex-live-pilot/subspec.md) | Unaccepted native protection, transport and review candidates. |
 | [Batch Task Implementation](planned/batch-task-implementation/subspec.md) | Previously approved offline preparation, not selected or accepted. |
 

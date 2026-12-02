@@ -5,10 +5,10 @@ description: Long-term architecture, operating constraints and staged capabiliti
 ---
 # SDD Orchestrator — Umbrella Specification (Draft)
 
-- **Status:** DRAFT broader roadmap; architecture stabilization is the current approved workstream.
+- **Status:** DRAFT broader roadmap; workstream selection and approval are governed by the checkpoint and sub-specifications.
 - **Date:** 2026-11-18.
 - **Scope:** Product goals, invariants and staged delivery; detailed approvals belong to sub-specifications.
-- **Requirements approval:** See the [selected stabilization sub-spec](active/architecture-stabilization/subspec.md); prior workstreams are suspended.
+- **Requirements approval:** See the [specification index](README.md); the selected Executor Foundation requirements are approved for the bounded offline scope.
 - **Acceptance:** PENDING; no features accepted.
 
 ## 1. Existing development process
@@ -77,7 +77,7 @@ scope; advisory implementation plans select modules and API shapes.
 - **SDD-05–07:** Support separately authorized execution modes without privilege escalation, prohibit unilateral requirement changes, and advance progress only on verified developer-controlled decisions.
 
 The [specification engineering rules](AGENTS.md) define document ownership.
-The [selected sub-specification](active/architecture-stabilization/subspec.md)
+The [selected sub-specification](active/executor-foundation/subspec.md)
 owns its actual task IDs, classifications, prerequisites, approval gates and
 acceptance criteria. Individual task plans describe the implementation approach;
 the umbrella does not repeat their file layout, parser schema or checkpoint rules.
