@@ -293,3 +293,22 @@ or protection of all host paths under the actual authenticated exec command.
 The production gate remains refusal-only; exact effective configuration,
 model entitlement, risk acceptance, live authorization and authenticated
 fresh evidence remain open. See [T01](../active/codex-live-pilot/subspec.md#mvp02-lp-t01).
+
+## 2026-12-02 — Approve bounded synthetic native canary preparation
+
+The developer reported the candidate metadata diagnostic successful after
+PATCH 16 and explicitly approved the proposed `NATIVE_PROPOSAL_AGENT` policy,
+accepted the stated residual host-read, credential, process and network risks,
+and approved preparation of one synthetic canary. The exact diagnostic
+transcript and local final HEAD were not supplied. The accepted preparation
+limits are Codex 0.171.0, a dedicated operator-owned CODEX_HOME, read-only
+sandbox, no approval escalation, one model call, 120 seconds, 65536 output
+bytes, no retry, no real source disclosure and no Git or apatch mutation.
+
+The [Live Pilot decision](../active/codex-live-pilot/subspec.md#approved-synthetic-canary-preparation-2026-12-02)
+retains T01's blocked checkpoint. The reusable native fixture diagnostic
+checks fresh metadata and harmless denied writes together; its result is not
+proof of the exact authenticated exec configuration. T02's prepared synthetic
+experiment is not authorized for launch until the outstanding policy, model,
+usage and invocation gates are resolved. No production live execution or
+feature acceptance is granted.

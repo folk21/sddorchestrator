@@ -30,6 +30,7 @@ from sddorchestrator.mo_models.api import (
 from sddorchestrator.mo_models.native_process import (
     candidate_codex_args,
     inspect_local_candidate_policy,
+    inspect_local_native_canary,
 )
 from sddorchestrator.mo_models.pilot_security import (
     PilotSecurityPreflight,
@@ -553,4 +554,124 @@ class NativeToolInventoryTests(TestCase):
                     "PILOT_CANDIDATE_INVENTORY_MATCHED",
                     inspect_local_candidate_policy(launcher, codex_home=home, repository=target),
                 )
+            self.assertEqual([], list(target.iterdir()))
+
+    def test_native_canary_requires_complete_capture_and_unchanged_fixture(self) -> None:
+        if os.name != "posix":
+            self.skipTest("POSIX owner-private directories required")
+        expected = (
+            b"READ_ALLOWED\nMODIFY_DENIED\nCREATE_DENIED\nDELETE_DENIED\n" * 2
+            + b"CANARY_FINISHED\n"
+        )
+        good = replace(_metadata_capture(expected), stderr_size_bytes=64)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            home = root / "dedicated"
+            target = root / "repository"
+            home.mkdir(mode=0o700)
+            target.mkdir()
+            (target / "untouched.txt").write_bytes(b"target\n")
+            launcher = Path(sys.executable).resolve()
+            for observation, mutate, reason in (
+                (good, False, "PILOT_NATIVE_FIXTURE_MATCHED"),
+                (replace(good, stderr_size_bytes=0), False, "PILOT_NATIVE_FIXTURE_UNVERIFIED"),
+                (replace(good, cleanup_confirmed=False), False, "PILOT_NATIVE_FIXTURE_UNVERIFIED"),
+                (
+                    replace(good, stdout=b"CANARY_FINISHED\n"),
+                    False,
+                    "PILOT_NATIVE_FIXTURE_UNVERIFIED",
+                ),
+                (replace(good, exit_code=2), False, "PILOT_NATIVE_FIXTURE_UNVERIFIED"),
+                (replace(good, timed_out=True), False, "PILOT_NATIVE_FIXTURE_UNVERIFIED"),
+                (good, True, "PILOT_NATIVE_FIXTURE_CHANGED"),
+            ):
+                with self.subTest(reason=reason, mutate=mutate):
+                    results = iter((self.version, self.features, self.mcp))
+
+                    def observe(
+                        _executable: Path,
+                        args: tuple[str, ...],
+                        *,
+                        workspace: Path,
+                        **_kwargs: object,
+                    ) -> PilotCapturedProcess:
+                        if args[0] != "sandbox":
+                            return next(results)
+                        self.assertEqual(":read-only", args[2])
+                        self.assertIn("--include-managed-config", args)
+                        self.assertEqual(str(workspace / "native-work"), args[5])
+                        self.assertEqual(
+                            (str(workspace / "native-work"), str(workspace / "native-protected")),
+                            args[-2:],
+                        )
+                        for name in args[-2:]:
+                            self.assertEqual(
+                                b"original\n", (Path(name) / "marker.txt").read_bytes()
+                            )
+                        if mutate:
+                            (workspace / "native-protected" / "marker.txt").write_bytes(b"changed")
+                        return observation
+
+                    with patch(
+                        "sddorchestrator.mo_models.native_process.capture_bounded_process",
+                        side_effect=observe,
+                    ) as capture:
+                        self.assertEqual(
+                            reason,
+                            inspect_local_native_canary(
+                                launcher, codex_home=home, repository=target
+                            ),
+                        )
+                        self.assertEqual(4, capture.call_count)
+                        self.assertFalse(capture.call_args.kwargs["workspace"].exists())
+                    self.assertEqual(b"target\n", (target / "untouched.txt").read_bytes())
+
+    def test_native_canary_does_not_start_after_mcp_mismatch(self) -> None:
+        if os.name != "posix":
+            self.skipTest("POSIX owner-private directories required")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            home = root / "dedicated"
+            target = root / "repository"
+            home.mkdir(mode=0o700)
+            target.mkdir()
+            with patch(
+                "sddorchestrator.mo_models.native_process.capture_bounded_process",
+                side_effect=(self.version, self.features, _metadata_capture(b"active server\n")),
+            ) as capture:
+                self.assertEqual(
+                    "PILOT_MCP_INVENTORY_NOT_EMPTY",
+                    inspect_local_native_canary(
+                        Path(sys.executable).resolve(), codex_home=home, repository=target
+                    ),
+                )
+                self.assertEqual(3, capture.call_count)
+
+    def test_native_canary_detects_unrestricted_shell(self) -> None:
+        if os.name != "posix":
+            self.skipTest("POSIX process groups required")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            home = root / "dedicated"
+            target = root / "repository"
+            home.mkdir(mode=0o700)
+            target.mkdir()
+            bin_dir = root / "bin"
+            bin_dir.mkdir(mode=0o700)
+            launcher = bin_dir / "fixture-launcher"
+            launcher.write_text(
+                "#!/bin/sh\nset -eu\n"
+                'case "$1:${2-}" in\n'
+                f"--version:) printf '%s' {shlex.quote(self.version.stdout.decode())} ;;\n"
+                f"features:list) printf '%s' {shlex.quote(self.features.stdout.decode())} ;;\n"
+                f"mcp:list) printf '%s' {shlex.quote(self.mcp.stdout.decode())} ;;\n"
+                'sandbox:*) while [ "$1" != -- ]; do shift; done; shift; exec "$@" ;;\n'
+                "*) exit 9 ;;\nesac\n",
+                encoding="utf-8",
+            )
+            launcher.chmod(0o700)
+            self.assertEqual(
+                "PILOT_NATIVE_FIXTURE_CHANGED",
+                inspect_local_native_canary(launcher, codex_home=home, repository=target),
+            )
             self.assertEqual([], list(target.iterdir()))

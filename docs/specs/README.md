@@ -7,7 +7,7 @@ description: Current workstream, suspended references and developer-controlled c
 
 ## Current work
 
-[Live Codex Pilot](active/codex-live-pilot/subspec.md) has approved requirements and T01–T05 authorization in dependency order. [STATE.json](STATE.json) selects T01 in `BLOCKED` pending local CLI and native protection evidence. Manual feasibility work is allowed; no live model invocation or exact native risk policy is approved. No task is dispatchable.
+[Live Codex Pilot](active/codex-live-pilot/subspec.md) has approved requirements and T01–T05 authorization in dependency order. [STATE.json](STATE.json) selects T01 in `BLOCKED` pending local CLI and native protection evidence. Manual feasibility work and preparation of one bounded synthetic canary are approved, including the stated native residual risks; effective exec evidence and separate launch permission remain pending. No task is dispatchable.
 
 [Executor Foundation](archive/workstreams/executor-foundation/subspec.md) and [Architecture and SDD Stabilization](archive/workstreams/architecture-stabilization/subspec.md) are archived after developer acceptance of their bounded offline scopes. No product-wide feature is accepted. See [engineering history](archive/engineering-history.md) for decisions and residual limits.
 

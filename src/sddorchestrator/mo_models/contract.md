@@ -122,8 +122,15 @@ helper is not a host containment boundary or a credential-access verifier.
 exec argument builder uses the same proposed explicit feature/config overrides;
 the diagnostic does not prove their effective exec semantics, full tool denial,
 model entitlement, or risk acceptance. No metadata result is converted into a
-positive `PilotSecurityResult` or authorizes live execution. The default probe,
-registry, security inspector and transports retain their refusal boundaries.
+positive `PilotSecurityResult` or authorizes live execution. The explicit
+`inspect_local_native_canary()` helper additionally runs a fixed native sandbox
+command after the metadata match. It exercises read and denied write operations
+on two private synthetic fixtures, checks fixture identity and actual file
+contents independently of output, and requires complete bounded process and
+cleanup observations. It returns only a reason code; a fixture match does not
+establish effective authenticated exec policy, credential isolation or model
+entitlement. The default probe, registry, security inspector and transports
+retain their refusal boundaries.
 
 ## Native transport development boundary
 

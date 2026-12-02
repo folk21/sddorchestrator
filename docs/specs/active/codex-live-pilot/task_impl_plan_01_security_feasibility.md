@@ -74,11 +74,26 @@ The separate diagnostic commands cannot demonstrate the effective `exec`
 configuration, exact auth behavior with the scratch HOME, managed settings,
 all tool entrypoints, or native process/credential/network isolation.
 
-Do not set `tool_policy_verified` from a metadata match or from a model's
-assertion. Preserve the refusal-only production preflight and blocked checkpoint
-until required controls, exact policy and residual-risk approval are established.
-A separately authorized synthetic live canary belongs to subsequent transport
-verification, not this metadata diagnostic.
+Use `inspect_local_native_canary()` to repeat the metadata checks and the
+native write-denial experiment within the same bounded scratch environment and
+dedicated CODEX_HOME. It invokes the fixed `:read-only` sandbox profile with
+managed configuration included, tests only synthetic sibling directories,
+requires positive host-side write controls and successful sandboxed reads,
+then independently checks the original marker bytes and directory contents.
+A nonzero exit, missing markers, unexpected output, changed fixture, identity
+drift or uncertain process cleanup cannot match. The script uses fixed commands
+and paths created by the host, never task text. A matching result is fresh
+fixture evidence for this diagnostic, not the effective authenticated `exec`
+configuration. No credential contents or raw stderr are exposed.
+
+The developer accepted the stated residual risks and approved preparation of
+one synthetic canary; see the normative "Approved synthetic canary preparation"
+section of the owning sub-spec.
+Do not set `tool_policy_verified` from a metadata match, native fixture match,
+or a model assertion. Preserve the refusal-only production preflight and blocked
+checkpoint until required effective controls and installation-bound policy are
+established. A separately authorized synthetic live canary belongs to subsequent
+transport verification, not these diagnostics.
 
 ### Boundary and regression inventory
 

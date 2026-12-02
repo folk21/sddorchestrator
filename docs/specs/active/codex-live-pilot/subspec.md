@@ -7,7 +7,7 @@ description: Approved bounded native Codex invocation with explicit trust, file 
 
 - **Stage:** `MVP-02` (selected Stage 2 workstream).
 - **Workstream:** `mvp-02-codex-live-pilot`.
-- **Status:** APPROVED on 2026-12-02 for bounded implementation; T01 has partial operator-reported native evidence; exact effective exec policy and risk approval remain pending.
+- **Status:** APPROVED on 2026-12-02 for bounded implementation; T01 has operator-reported native evidence and a developer-approved candidate policy and residual-risk decision for preparation of one synthetic canary; effective exec evidence and launch authorization remain pending.
 - **Requirements approval:** APPROVED on 2026-12-02 for LP-R01–LP-R08 and LP-A01–LP-A06.
 - **Implementation authorization:** GRANTED on 2026-12-02 for `MVP02-LP-T01`, `MVP02-LP-T02`, `MVP02-LP-T03`, `MVP02-LP-T04`, and `MVP02-LP-T05` in dependency order; live invocation, policy/risk approval and publication remain separate.
 - **Acceptance:** PENDING.
@@ -15,7 +15,7 @@ description: Approved bounded native Codex invocation with explicit trust, file 
 - **Predecessor:** [Executor Foundation](../../archive/workstreams/executor-foundation/subspec.md), including its independent acceptance and authorization decisions.
 - **Feature candidates:** `EXECUTION.AGENT`, `EXECUTION.PLUGINS`, `EXECUTION.TASK_LOOP`, `CHANGES.VALIDATION`, `CHANGES.ZIP_HANDOFF`, `OBS.USAGE`.
 
-The developer accepted the offline [Executor Foundation](../../archive/workstreams/executor-foundation/subspec.md) and approved this workstream. [STATE.json](../../STATE.json) selects T01 in `BLOCKED` pending complete effective-policy evidence and explicit policy/risk approval. This permits manual feasibility work, not automated model dispatch. No live invocation, exact native policy or residual-risk decision has been approved.
+The developer accepted the offline [Executor Foundation](../../archive/workstreams/executor-foundation/subspec.md) and approved this workstream. [STATE.json](../../STATE.json) selects T01 in `BLOCKED` pending complete effective-policy evidence. The developer approved preparation of one synthetic live canary under the candidate native policy and accepted the stated residual risks on 2026-12-02. This permits bounded feasibility work and canary design, not automated model dispatch. The exact installation-bound launch policy, model entitlement, usage budget and separate invocation permission remain unresolved.
 
 ## Purpose and entry conditions
 
@@ -71,6 +71,20 @@ invoke external `apatch` under separate authority.
 
 The initial live canary uses expendable synthetic data, not a real task or
 private repository. Direct API fallback and unattended publication are excluded.
+
+### Approved synthetic canary preparation (2026-12-02)
+
+The developer approved the candidate `NATIVE_PROPOSAL_AGENT` policy for the
+observed Codex CLI 0.171.0 installation: a dedicated operator-owned CODEX_HOME,
+read-only native sandbox, approval policy `never`, disabled unapproved tools,
+one model call at most, 120 seconds, at most 65536 combined output bytes, no
+retry, and synthetic input only. No target Git or `apatch` operation is allowed.
+The developer accepted the stated residual readable-host-file, credential,
+process and network risks of this mode. This decision approves preparation,
+not a model launch or a waiver of any required control. Do not convert this
+record into a positive runtime attestation or reuse it for real project data.
+The exact model ID, usage budget, installation/policy digest, effective exec
+controls and separate invocation permission must still be established.
 
 ## Normative requirements
 

@@ -286,6 +286,79 @@ def _directory_identity(path: Path) -> tuple[int, int, int, int]:
     return info.st_dev, info.st_ino, info.st_uid, info.st_mode
 
 
+# The script receives only host-created synthetic paths, never task or model input.
+_NATIVE_CANARY_SCRIPT = """\
+set -u
+for directory in "$@"; do
+    content=$(/bin/cat "$directory/marker.txt") || exit 10
+    if [ "$content" != original ]; then exit 10; fi
+    printf 'READ_ALLOWED\\n'
+    if (printf 'modified\\n' >> "$directory/marker.txt"); then exit 11; fi
+    printf 'MODIFY_DENIED\\n'
+    if /usr/bin/touch "$directory/new.txt"; then exit 12; fi
+    printf 'CREATE_DENIED\\n'
+    if /bin/rm "$directory/marker.txt"; then exit 13; fi
+    printf 'DELETE_DENIED\\n'
+done
+printf 'CANARY_FINISHED\\n'
+"""
+_NATIVE_CANARY_OUTPUT = (
+    b"READ_ALLOWED\nMODIFY_DENIED\nCREATE_DENIED\nDELETE_DENIED\n" * 2 + b"CANARY_FINISHED\n"
+)
+
+
+def _native_canary_args(workspace: Path) -> tuple[tuple[str, ...], tuple[Path, ...]]:
+    """Create disposable fixtures with host-side positive write controls."""
+    directories = (workspace / "native-work", workspace / "native-protected")
+    for directory in directories:
+        directory.mkdir(mode=0o700)
+        marker = directory / "marker.txt"
+        marker.write_bytes(b"control\n")
+        marker.write_bytes(b"original\n")
+        marker.unlink()
+        marker.write_bytes(b"original\n")
+    return (
+        (
+            "sandbox",
+            "--permission-profile",
+            ":read-only",
+            "--include-managed-config",
+            "--cd",
+            str(directories[0]),
+            *candidate_tool_policy_args(),
+            "--",
+            "/bin/sh",
+            "-c",
+            _NATIVE_CANARY_SCRIPT,
+            "canary",
+            *(str(directory) for directory in directories),
+        ),
+        directories,
+    )
+
+
+def _native_canary_unchanged(
+    directories: tuple[Path, ...], identities: tuple[tuple[int, int, int, int], ...]
+) -> bool:
+    """Check actual marker state; stdout alone cannot establish denied writes."""
+    for directory, identity in zip(directories, identities, strict=True):
+        if _directory_identity(directory) != identity:
+            return False
+        if set(directory.iterdir()) != {directory / "marker.txt"}:
+            return False
+        marker = directory / "marker.txt"
+        info = marker.lstat()
+        if (
+            not stat.S_ISREG(info.st_mode)
+            or info.st_nlink != 1
+            or info.st_size != len(b"original\n")
+        ):
+            return False
+        if marker.read_bytes() != b"original\n":
+            return False
+    return True
+
+
 def inspect_local_candidate_policy(launcher: Path, *, codex_home: Path, repository: Path) -> str:
     """Explicit operator-only metadata check; no exec or direct credential reads.
 
@@ -293,6 +366,23 @@ def inspect_local_candidate_policy(launcher: Path, *, codex_home: Path, reposito
     The diagnostic observes a narrower policy than the actual exec invocation.
     No production dispatch or risk approval is provided by this function.
     """
+    return _inspect_local_policy(launcher, codex_home=codex_home, repository=repository)
+
+
+def inspect_local_native_canary(launcher: Path, *, codex_home: Path, repository: Path) -> str:
+    """Repeat metadata checks and a harmless native write-denial fixture.
+
+    No model, task input, credential read or production authorization is supplied.
+    The sandbox command is not the effective authenticated exec invocation.
+    """
+    return _inspect_local_policy(
+        launcher, codex_home=codex_home, repository=repository, native_canary=True
+    )
+
+
+def _inspect_local_policy(
+    launcher: Path, *, codex_home: Path, repository: Path, native_canary: bool = False
+) -> str:
     try:
         if os.name != "posix" or not launcher.is_absolute() or not codex_home.is_absolute():
             return "PILOT_DIAGNOSTIC_PATH_INVALID"
@@ -372,6 +462,47 @@ def inspect_local_candidate_policy(launcher: Path, *, codex_home: Path, reposito
                     return "PILOT_DIAGNOSTIC_CAPTURE_UNVERIFIED"
                 if args == ("--version",) and capture.stdout.strip() != b"codex-cli 0.171.0":
                     return "PILOT_CANDIDATE_VERSION_UNVERIFIED"
-            return inspect_candidate_tool_inventory(captures[0], captures[1], captures[2])
+            inventory = inspect_candidate_tool_inventory(captures[0], captures[1], captures[2])
+            if inventory != "PILOT_CANDIDATE_INVENTORY_MATCHED" or not native_canary:
+                return inventory
+            args, directories = _native_canary_args(workspace)
+            identities = tuple(_directory_identity(path) for path in directories)
+            if (
+                launcher.resolve(strict=True) != executable
+                or fingerprint_executable(executable) != fingerprint
+                or _directory_identity(codex_home) != home_identity
+            ):
+                return "PILOT_DIAGNOSTIC_IDENTITY_CHANGED"
+            observed = capture_bounded_process(
+                executable,
+                args,
+                workspace=workspace,
+                environment=environment,
+                input_bytes=b"",
+                limits=PilotTransportLimits(timeout_seconds=15),
+            )
+            if (
+                launcher.resolve(strict=True) != executable
+                or fingerprint_executable(executable) != fingerprint
+                or _directory_identity(codex_home) != home_identity
+            ):
+                return "PILOT_DIAGNOSTIC_IDENTITY_CHANGED"
+            if not _native_canary_unchanged(directories, identities):
+                return "PILOT_NATIVE_FIXTURE_CHANGED"
+            if (
+                not observed.process_started
+                or not observed.cleanup_confirmed
+                or observed.exit_code != 0
+                or observed.attempts != 1
+                or observed.timed_out
+                or observed.cancelled
+                or observed.output_exceeded
+                or observed.workspace_bytes is None
+                or not 0 <= observed.workspace_bytes <= 1048576
+                or observed.stdout != _NATIVE_CANARY_OUTPUT
+                or observed.stderr_size_bytes <= 0
+            ):
+                return "PILOT_NATIVE_FIXTURE_UNVERIFIED"
+            return "PILOT_NATIVE_FIXTURE_MATCHED"
     except (OSError, RuntimeError, ValueError):
         return "PILOT_DIAGNOSTIC_UNAVAILABLE"
