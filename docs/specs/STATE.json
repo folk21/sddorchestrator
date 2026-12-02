@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "mode": "SINGLE",
-  "selectedWorkstreamId": "mvp-02-executor-foundation",
+  "selectedWorkstreamId": "mvp-02-codex-live-pilot",
   "workstreams": [
     {
       "id": "mvp-01-task-loop",
@@ -10,12 +10,12 @@
       "phase": "ON_HOLD"
     },
     {
-      "id": "mvp-02-executor-foundation",
-      "specPath": "docs/specs/active/executor-foundation/subspec.md",
+      "id": "mvp-02-codex-live-pilot",
+      "specPath": "docs/specs/active/codex-live-pilot/subspec.md",
       "stageId": "MVP-02",
-      "phase": "READY_FOR_REVIEW"
+      "phase": "BLOCKED"
     }
   ],
   "featureAcceptances": [],
-  "selectedTaskId": "MVP02-EF-T05"
+  "selectedTaskId": "MVP02-LP-T01"
 }

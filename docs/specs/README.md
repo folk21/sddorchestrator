@@ -7,14 +7,15 @@ description: Current workstream, suspended references and developer-controlled c
 
 ## Current work
 
-[Executor Foundation](active/executor-foundation/subspec.md) has approved requirements and offline authorization for T01–T05. [STATE.json](STATE.json) selects the final acceptance-test task for review. Canonical clean-HEAD verification and developer acceptance remain pending. No task is dispatchable and no product feature is accepted. [Architecture and SDD Stabilization](archive/workstreams/architecture-stabilization/subspec.md) is archived after the developer accepted its bounded offline scope; remaining limits are recorded in [engineering history](archive/engineering-history.md).
+[Live Codex Pilot](active/codex-live-pilot/subspec.md) has approved requirements and T01–T05 authorization in dependency order. [STATE.json](STATE.json) selects T01 in `BLOCKED` pending local CLI and native protection evidence. Manual feasibility work is allowed; no live model invocation or exact native risk policy is approved. No task is dispatchable.
+
+[Executor Foundation](archive/workstreams/executor-foundation/subspec.md) and [Architecture and SDD Stabilization](archive/workstreams/architecture-stabilization/subspec.md) are archived after developer acceptance of their bounded offline scopes. No product-wide feature is accepted. See [engineering history](archive/engineering-history.md) for decisions and residual limits.
 
 ## Suspended workstreams
 
 | Workstream | Retained scope |
 | --- | --- |
 | [Single Task Execution Loop](active/task-execution-loop/subspec.md) | Previously approved requirements; only historical T01 authorization, now on hold. |
-| [Live Codex Pilot](planned/codex-live-pilot/subspec.md) | Unaccepted native protection, transport and review candidates. |
 | [Batch Task Implementation](planned/batch-task-implementation/subspec.md) | Previously approved offline preparation, not selected or accepted. |
 
 These references retain distinct requirements and linked plans; no superseded plan is removed without verifying its retained obligations. They are not routine worker context. No live Codex run or automated publication is approved by this transition.

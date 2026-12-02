@@ -191,7 +191,7 @@ required to preserve a future check result.
   after the release-documentation update, review the scoped result and use only
   the separately authorized `apatch` publication lifecycle. The active MVP-01
   checkpoint and `featureAcceptances` stay unchanged.
-- **Normative source:** [Live Pilot draft](../planned/codex-live-pilot/subspec.md#scoped-offline-foundation-release-decision-2026-11-24).
+- **Normative source:** [Live Pilot draft](../active/codex-live-pilot/subspec.md#scoped-offline-foundation-release-decision-2026-11-24).
 
 ## 2026-11-30 — Native Codex proposal-agent direction
 
@@ -208,7 +208,7 @@ required to preserve a future check result.
   authentication/tool policy, residual-risk acceptance, model entitlement and
   live event evidence remain open. Existing refusal-only adapters, checkpoint,
   task authorizations, acceptance and publication gates are unchanged.
-- **Normative source:** [Live Pilot draft](../planned/codex-live-pilot/subspec.md#candidate-operating-mode).
+- **Normative source:** [Live Pilot draft](../active/codex-live-pilot/subspec.md#candidate-operating-mode).
 
 ## 2026-11-30 — Stabilization before live execution
 
@@ -235,7 +235,7 @@ No live Codex, actual external-target local lifecycle, or product feature
 acceptance is implied. The developer accepted these residual limitations.
 See the [archived normative specification](workstreams/architecture-stabilization/subspec.md).
 
-The [Executor Foundation](../active/executor-foundation/subspec.md) is selected
+The [Executor Foundation](workstreams/executor-foundation/subspec.md) is selected
 in DESIGN; its existing implementation will be reviewed rather than rebuilt.
 Requirements approval, task authorization and acceptance remain separate.
 The transition is a manual governance change on the existing unfinished
@@ -250,4 +250,22 @@ metadata-only probe, refusal-only registry, guides and integration tests
 are reused rather than rebuilt. Final clean-HEAD canonical verification
 and developer acceptance remain separate. No live model invocation,
 agent-mode fallback, external `apatch` operation or publication is granted.
-See the [normative specification](../active/executor-foundation/subspec.md).
+See the [normative specification](workstreams/executor-foundation/subspec.md).
+
+## 2026-12-02 — Accept Executor Foundation and authorize Live Codex Pilot
+
+The developer reported passing tests and completion of commit, push and merge
+for the offline Foundation. The supplied clean `main` snapshot identifies
+`edeeff62f964f15640fada7246999ae5294db14c` (2026-12-02 09:29:29 UTC).
+The exact final-HEAD canonical CHK transcript was not supplied; verification
+is operator-reported, not independently observed. The developer explicitly
+accepted the bounded offline Foundation and approved LP-R01–LP-R08,
+LP-A01–LP-A06 and T01–T05 in dependency order.
+
+The [accepted Foundation](workstreams/executor-foundation/subspec.md) is archived;
+[Live Codex Pilot](../active/codex-live-pilot/subspec.md) is selected with T01
+blocked pending installed-CLI and native protection evidence. The existing
+refusal-only preflight, transport and registry remain in effect. Exact native
+policy, residual risks, authentication, model entitlement and live invocation
+are separate decisions. No individual product feature is promoted to verified,
+and no new publication or automatic `apatch` authority is granted.

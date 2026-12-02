@@ -1,21 +1,21 @@
 ---
 type: Specification
-title: MVP-02 — Live Codex Pilot (Draft)
-description: Candidate bounded native Codex invocation with explicit trust, file protection and independent proposal review.
+title: MVP-02 — Live Codex Pilot
+description: Approved bounded native Codex invocation with explicit trust, file protection and independent proposal review.
 ---
-# MVP-02 — Live Codex Pilot (Draft)
+# MVP-02 — Live Codex Pilot
 
-- **Stage:** `MVP-02` (candidate Stage 2 workstream; not selected).
-- **Workstream:** `mvp-02-codex-live-pilot` (proposed).
-- **Status:** DRAFT; requirements approval is pending.
-- **Requirements approval:** NOT GRANTED.
-- **Implementation authorization:** NOT GRANTED.
+- **Stage:** `MVP-02` (selected Stage 2 workstream).
+- **Workstream:** `mvp-02-codex-live-pilot`.
+- **Status:** APPROVED on 2026-12-02 for bounded implementation; T01 awaits installed-CLI and native protection evidence.
+- **Requirements approval:** APPROVED on 2026-12-02 for LP-R01–LP-R08 and LP-A01–LP-A06.
+- **Implementation authorization:** GRANTED on 2026-12-02 for `MVP02-LP-T01`, `MVP02-LP-T02`, `MVP02-LP-T03`, `MVP02-LP-T04`, and `MVP02-LP-T05` in dependency order; live invocation, policy/risk approval and publication remain separate.
 - **Acceptance:** PENDING.
 - **Roadmap:** [Umbrella delivery stages](../../umbrella_spec_sddorchestrator.md#20-delivery-stages).
-- **Predecessor:** [Executor Foundation](../../active/executor-foundation/subspec.md), including its independent acceptance and authorization decisions.
+- **Predecessor:** [Executor Foundation](../../archive/workstreams/executor-foundation/subspec.md), including its independent acceptance and authorization decisions.
 - **Feature candidates:** `EXECUTION.AGENT`, `EXECUTION.PLUGINS`, `EXECUTION.TASK_LOOP`, `CHANGES.VALIDATION`, `CHANGES.ZIP_HANDOFF`, `OBS.USAGE`.
 
-Execution planning remains on hold after [architecture stabilization](../../archive/workstreams/architecture-stabilization/subspec.md) while the selected Executor Foundation is reviewed. Existing approval history is retained; no task is selected here and no live execution is authorized.
+The developer accepted the offline [Executor Foundation](../../archive/workstreams/executor-foundation/subspec.md) and approved this workstream. [STATE.json](../../STATE.json) selects T01 in `BLOCKED` pending installed-tool evidence. This permits manual feasibility work, not automated model dispatch. No live invocation, exact native policy or residual-risk decision has been approved.
 
 ## Purpose and entry conditions
 
@@ -26,12 +26,7 @@ pilot uses an expendable fixture project. A real SDD task is eligible only
 after independently verified task authorization, source identity and
 verified native protection policy; the fixture run does not constitute acceptance of a real task.
 
-The former `MVP01-T01` checkpoint is suspended; MVP-01 approval boundaries and the separate Executor Foundation remain unaccepted. Reported passing tests for
-Executor Foundation do not prove an accepted workstream, a merged branch, or
-an authorized live run. Entry into implementation requires explicit developer
-requirements approval, a selected and valid SDD task/plan, evidence for the
-exact installed CLI, and a reviewed native protection and residual-risk policy. A new task cannot be
-selected by this draft alone.
+The former `MVP01-T01` checkpoint remains suspended and its approval boundaries remain unchanged. The Executor Foundation predecessor is accepted in its offline scope only. Implementation proceeds in the authorized dependency order; evidence for the exact installed CLI and a reviewed native protection and residual-risk policy remain prerequisites for a live attempt.
 
 The existing `CodexCliExecutor` and `TrustedExecutorRegistry` deliberately
 block live execution. The pilot must never bypass or remove those blocks merely
@@ -52,23 +47,14 @@ positive decisions are not production containment evidence. Operator-reported
 post-commit checks for this offline subset are recorded in the
 [engineering history](../../archive/engineering-history.md#2026-11-24--offline-codex-foundation-scoped-release-decision).
 
-**Still open:** native file-protection and process-policy evidence (`LP-A02`), authorized real CLI transport/canary evidence
-(`LP-A03`), the predecessor's acceptance, and complete `LP-A06` workstream
-acceptance. A release of the offline subset cannot waive the applicable approval and evidence requirements. The native policy below supersedes the earlier mandatory independent isolation design for this candidate only.
-The original five candidate tasks remain `DRAFT`; `STATE.json` and feature
-acceptance are unchanged. Final publication of the scoped subset requires a
-new successful canonical `apatch CHK` on the exact clean HEAD **after** this
-release-documentation change, followed by developer review and the separate
-`apatch` push/PR/merge/sync lifecycle. Any later live work requires its own
-SDD approvals, verified native protections and a fresh source baseline.
+**Historical release boundary:** the November 24 release did not authorize the five pilot tasks or advance feature acceptance. The December 2 approval supersedes that task-authorization decision only. Native file-protection and process-policy evidence (`LP-A02`), authorized real CLI transport/canary evidence (`LP-A03`) and complete `LP-A06` acceptance remain open. The scoped release is not proof of any live capability.
 
 ## Candidate operating mode
 
 The developer decision of 2026-11-30 removes mandatory containers and virtual
-machines from the MVP. Propose a distinct `NATIVE_PROPOSAL_AGENT` mode using
+machines from the MVP. Use a distinct `NATIVE_PROPOSAL_AGENT` mode using
 local Codex CLI and its existing ChatGPT authentication. This is a trusted-tool
-proposal mode, not `CONTROLLED_PROPOSAL` or `ISOLATED_AGENT`. The name is a
-candidate API value, not an implemented capability. Strict tool-free mode
+proposal mode, not `CONTROLLED_PROPOSAL` or `ISOLATED_AGENT`. The mode is represented in the API but has no production live eligibility path. Strict tool-free mode
 retains its existing refusal; independently isolated agents remain optional
 future work. No fallback between modes is permitted.
 
@@ -86,7 +72,7 @@ invoke external `apatch` under separate authority.
 The initial live canary uses expendable synthetic data, not a real task or
 private repository. Direct API fallback and unattended publication are excluded.
 
-## Candidate requirements (not operative)
+## Normative requirements
 
 - **LP-R01 — Independent authorization:** A live attempt requires an explicit
   developer-approved mode/policy, operator-provided task authorization, the
@@ -138,7 +124,7 @@ private repository. Direct API fallback and unattended publication are excluded.
   canonical checks on a clean HEAD and a separate developer decision. No
   automatic GitHub publication or full-agent fallback is permitted.
 
-## Candidate acceptance oracles (not yet approved)
+## Acceptance oracles
 
 - **LP-A01 — Preflight refusal:** Missing operator approval, unselected task,
   stale source, changed executable, unknown model entitlement or unverified
@@ -169,24 +155,21 @@ private repository. Direct API fallback and unattended publication are excluded.
   records the clean-HEAD canonical `apatch CHK` outcome before a separate
   developer acceptance decision.
 
-## Proposed task sequence (not selected or authorized)
+## Authorized task sequence
 
-The following task definitions and plans are **DRAFT**. They do not select an SDD
-checkpoint, authorize live Codex execution, approve a native execution policy or
-accept the Executor Foundation predecessor. Each candidate must receive a
-separate developer authorization before implementation.
+The developer approved these five tasks in dependency order. APPROVED denotes implementation authorization, not acceptance or permission to invoke a live model. T01 is selected for manual feasibility work; subsequent tasks remain dependent on verified predecessor results.
 
 | Task | Type | Area | Run type | Advisory plan | Dependencies | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| [MVP02-LP-T01](#mvp02-lp-t01) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_01_security_feasibility.md) | None | DRAFT |
-| [MVP02-LP-T02](#mvp02-lp-t02) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_02_bounded_transport.md) | MVP02-LP-T01 | DRAFT |
-| [MVP02-LP-T03](#mvp02-lp-t03) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_03_guarded_integration.md) | MVP02-LP-T01, MVP02-LP-T02 | DRAFT |
-| [MVP02-LP-T04](#mvp02-lp-t04) | `UPD_DOCS` | `DOCS` | `DEVELOP` | [Plan](task_impl_plan_04_documentation_sync.md) | MVP02-LP-T01, MVP02-LP-T02, MVP02-LP-T03 | DRAFT |
-| [MVP02-LP-T05](#mvp02-lp-t05) | `GEN_TESTS` | `E2E_TESTS` | `ACCEPT` | [Plan](task_impl_plan_05_acceptance_tests.md) | MVP02-LP-T01, MVP02-LP-T02, MVP02-LP-T03, MVP02-LP-T04 | DRAFT |
+| [MVP02-LP-T01](#mvp02-lp-t01) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_01_security_feasibility.md) | None | APPROVED |
+| [MVP02-LP-T02](#mvp02-lp-t02) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_02_bounded_transport.md) | MVP02-LP-T01 | APPROVED |
+| [MVP02-LP-T03](#mvp02-lp-t03) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_03_guarded_integration.md) | MVP02-LP-T01, MVP02-LP-T02 | APPROVED |
+| [MVP02-LP-T04](#mvp02-lp-t04) | `UPD_DOCS` | `DOCS` | `DEVELOP` | [Plan](task_impl_plan_04_documentation_sync.md) | MVP02-LP-T01, MVP02-LP-T02, MVP02-LP-T03 | APPROVED |
+| [MVP02-LP-T05](#mvp02-lp-t05) | `GEN_TESTS` | `E2E_TESTS` | `ACCEPT` | [Plan](task_impl_plan_05_acceptance_tests.md) | MVP02-LP-T01, MVP02-LP-T02, MVP02-LP-T03, MVP02-LP-T04 | APPROVED |
 
 ### MVP02-LP-T01
 
-**Task:** Native Codex CLI feasibility and security policy · **type:** `GEN_CODE` · **area:** `CODE` · **rtype:** `DEVELOP` · **Status:** DRAFT.
+**Task:** Native Codex CLI feasibility and security policy · **type:** `GEN_CODE` · **area:** `CODE` · **rtype:** `DEVELOP` · **Status:** APPROVED.
 
 **Dependencies:** None. · **Requirements:** `LP-R01`, `LP-R02`, `LP-R03`, `LP-R04`. · **Advisory plan:** [task_impl_plan_01_security_feasibility.md](task_impl_plan_01_security_feasibility.md).
 
@@ -204,7 +187,7 @@ protections on harmless fixtures; no live model process is authorized by this ta
 
 ### MVP02-LP-T02
 
-**Task:** Bounded native Codex subprocess transport · **type:** `GEN_CODE` · **area:** `CODE` · **rtype:** `DEVELOP` · **Status:** DRAFT.
+**Task:** Bounded native Codex subprocess transport · **type:** `GEN_CODE` · **area:** `CODE` · **rtype:** `DEVELOP` · **Status:** APPROVED.
 
 **Dependencies:** `MVP02-LP-T01`. · **Requirements:** `LP-R02`, `LP-R03`, `LP-R04`, `LP-R07`. · **Advisory plan:** [task_impl_plan_02_bounded_transport.md](task_impl_plan_02_bounded_transport.md).
 
@@ -221,7 +204,7 @@ Represent malformed, partial and indeterminate CLI outcomes without fallback.
 
 ### MVP02-LP-T03
 
-**Task:** Guarded single-task proposal integration · **type:** `GEN_CODE` · **area:** `CODE` · **rtype:** `DEVELOP` · **Status:** DRAFT.
+**Task:** Guarded single-task proposal integration · **type:** `GEN_CODE` · **area:** `CODE` · **rtype:** `DEVELOP` · **Status:** APPROVED.
 
 **Dependencies:** `MVP02-LP-T01`, `MVP02-LP-T02`. · **Requirements:** `LP-R01`, `LP-R05`, `LP-R06`, `LP-R07`. · **Advisory plan:** [task_impl_plan_03_guarded_integration.md](task_impl_plan_03_guarded_integration.md).
 
@@ -237,7 +220,7 @@ messages cannot write the target checkout, invoke `apatch` or accept a task.
 
 ### MVP02-LP-T04
 
-**Task:** Pilot operator documentation sync · **type:** `UPD_DOCS` · **area:** `DOCS` · **rtype:** `DEVELOP` · **Status:** DRAFT.
+**Task:** Pilot operator documentation sync · **type:** `UPD_DOCS` · **area:** `DOCS` · **rtype:** `DEVELOP` · **Status:** APPROVED.
 
 **Dependencies:** `MVP02-LP-T01`, `MVP02-LP-T02`, `MVP02-LP-T03`. · **Requirements:** `LP-R01`, `LP-R02`, `LP-R07`, `LP-R08`. · **Advisory plan:** [task_impl_plan_04_documentation_sync.md](task_impl_plan_04_documentation_sync.md).
 
@@ -253,7 +236,7 @@ steps. Do not describe an unapproved live runner as available.
 
 ### MVP02-LP-T05
 
-**Task:** Native protection and integration acceptance · **type:** `GEN_TESTS` · **area:** `E2E_TESTS` · **rtype:** `ACCEPT` · **Status:** DRAFT.
+**Task:** Native protection and integration acceptance · **type:** `GEN_TESTS` · **area:** `E2E_TESTS` · **rtype:** `ACCEPT` · **Status:** APPROVED.
 
 **Dependencies:** `MVP02-LP-T01`, `MVP02-LP-T02`, `MVP02-LP-T03`, `MVP02-LP-T04`. · **Requirements:** `LP-R01`, `LP-R02`, `LP-R03`, `LP-R04`, `LP-R05`, `LP-R06`, `LP-R07`, `LP-R08`. · **Advisory plan:** [task_impl_plan_05_acceptance_tests.md](task_impl_plan_05_acceptance_tests.md).
 
@@ -268,10 +251,7 @@ separately approved disposable canary; perform the full checks and final
 clean-HEAD `apatch CHK` before a distinct developer acceptance decision.
 Missing required protection or authorization is a blocking result, not a waiver.
 
-This suspended sequence does not alter the selected Executor Foundation checkpoint, feature
-traceability status, the existing Codex refusal gates or the `DEVELOP` test
-deferral. Stage-aware selection and activation are separate developer-approved
-changes; this draft is not executable through task selection.
+The existing Codex refusal gates remain operative. The selected T01 checkpoint is blocked for automated dispatch while local feasibility evidence is outstanding. Only a separate developer decision can change native policy or grant a bounded live canary; neither approved task metadata nor a positive fixture is sufficient.
 
 ## Explicit non-goals
 
@@ -282,15 +262,14 @@ changes; this draft is not executable through task selection.
 - No scheduler, multi-task agent, dynamic plugin loading, direct API transport,
   remote worker provisioning or general agent workspace product.
 
-## Decisions required before activation
+## Remaining live activation decisions
 
-1. Confirm completion and developer acceptance of the Executor Foundation
-   workstream independently from its passing checks or pending Git lifecycle.
-2. Approve the exact native sandbox and file-protection policy, auth use and
-   residual read/tool/network risks after harmless local tests; otherwise keep
-   the pilot blocked. Mandatory containerization is not a prerequisite.
-3. Approve the bounded live invocation, fixture data, model/usage budget and
-   authorized execution mode, independently from SDD task authorization.
-4. Confirm the current SDD checkpoint and branch transition, then approve the
-   task-level implementation plan and validation updates. This draft does not
-   modify `STATE.json`, `AGENTS.md` or feature cross-reference status.
+1. Verify the installed CLI identity and effective native sandbox, file-protection,
+   authentication and tool/config policy; record remaining exposure and obtain
+   explicit operator acceptance of the exact policy and residual risks. Mandatory
+   containerization is not a prerequisite.
+2. Separately approve the bounded live invocation, synthetic fixture, exact model,
+   usage budget and authorized mode after the required protections are established.
+3. Verify source identity and task eligibility at the point of execution; no
+   automated progression, product feature acceptance or remote publication is
+   granted by this workstream's approval.

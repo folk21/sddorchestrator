@@ -37,9 +37,9 @@ def proposal() -> PilotSecurityRequest:
         workstream_id="mvp-02-codex-live-pilot",
         base_commit="b" * 40,
         branch="feature/mvp02-codex-live-pilot-spec",
-        subspec_path=Path("docs/specs/planned/codex-live-pilot/subspec.md"),
+        subspec_path=Path("docs/specs/active/codex-live-pilot/subspec.md"),
         plan_path=Path(
-            "docs/specs/planned/codex-live-pilot/task_impl_plan_01_security_feasibility.md"
+            "docs/specs/active/codex-live-pilot/task_impl_plan_01_security_feasibility.md"
         ),
         task_type="GEN_CODE",
         area="CODE",

@@ -43,10 +43,8 @@ def _request() -> PilotTransportRequest:
         workstream_id="mvp-02-codex-live-pilot",
         base_commit="a" * 40,
         branch="feature/mvp02-codex-live-pilot-spec",
-        subspec_path=Path("docs/specs/planned/codex-live-pilot/subspec.md"),
-        plan_path=Path(
-            "docs/specs/planned/codex-live-pilot/task_impl_plan_02_bounded_transport.md"
-        ),
+        subspec_path=Path("docs/specs/active/codex-live-pilot/subspec.md"),
+        plan_path=Path("docs/specs/active/codex-live-pilot/task_impl_plan_02_bounded_transport.md"),
         task_type="GEN_CODE",
         area="CODE",
         run_type="DEVELOP",
