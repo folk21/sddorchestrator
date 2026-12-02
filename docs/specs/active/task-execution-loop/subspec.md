@@ -9,12 +9,12 @@ description: Approved MVP-01 requirements and authoritative task acceptance orac
 - **Workstream:** `mvp-01-task-loop`.
 - **Status:** APPROVED on 2026-11-19 for bounded implementation; ON_HOLD since 2026-11-30.
 - **Requirements approval:** APPROVED.
-- **Implementation authorization:** GRANTED historically for `MVP01-T01` only; suspended during stabilization. No task in this workstream is currently selected.
+- **Implementation authorization:** GRANTED historically for `MVP01-T01` only; suspended since stabilization. No task in this workstream is currently selected.
 - **Acceptance:** PENDING; no feature or task accepted.
 - **Umbrella:** [Product specification](../../umbrella_spec_sddorchestrator.md).
 - **Task index:** [Task boundaries](#task-boundaries).
 
-The [stabilization workstream](../architecture-stabilization/subspec.md) supersedes the execution order while this workstream is on hold. Historical stage-specific test rules below are not operative during stabilization.
+The [stabilization workstream](../../archive/workstreams/architecture-stabilization/subspec.md) superseded the execution order. This workstream remains on hold; historical stage-specific test rules below are not operative while it is suspended.
 
 ## Outcome and constraints
 

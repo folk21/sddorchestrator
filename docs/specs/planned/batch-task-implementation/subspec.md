@@ -12,9 +12,9 @@ description: Candidate bounded multi-task implementation, model routing, apatch 
 - **Acceptance:** PENDING.
 - **Feature branch:** `feature/batch-sdd-task-implementation` (trusted ZIP target metadata, not permission to create it).
 - **Umbrella:** [Product architecture](../../umbrella_spec_sddorchestrator.md).
-- **Predecessors:** The [MVP-01 task loop](../../active/task-execution-loop/subspec.md), [Executor Foundation](../executor-foundation/subspec.md), and, for any live agent path, [Live Codex Pilot](../codex-live-pilot/subspec.md). Their draft/acceptance gates remain independent.
+- **Predecessors:** The [MVP-01 task loop](../../active/task-execution-loop/subspec.md), [Executor Foundation](../../active/executor-foundation/subspec.md), and, for any live agent path, [Live Codex Pilot](../codex-live-pilot/subspec.md). Their draft/acceptance gates remain independent.
 
-Execution planning is on hold during [architecture stabilization](../../active/architecture-stabilization/subspec.md). Existing approval history is retained; no task is selected and no live execution is authorized.
+Execution planning remains on hold after [architecture stabilization](../../archive/workstreams/architecture-stabilization/subspec.md) while the selected Executor Foundation is reviewed. Existing approval history is retained; no task is selected here and no live execution is authorized.
 
 ## Desired outcome
 

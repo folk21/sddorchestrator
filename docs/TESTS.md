@@ -75,7 +75,7 @@ remains deterministic and must not start Ollama implicitly.
 ## Stabilization acceptance coverage
 
 The following test locations support the normative oracles in the
-[stabilization specification](specs/active/architecture-stabilization/subspec.md).
+[stabilization specification](specs/archive/workstreams/architecture-stabilization/subspec.md).
 They are navigation, not recorded execution or acceptance evidence.
 
 | Oracle | Evidence locations |

@@ -72,9 +72,9 @@ def selected_task() -> SelectedTask:
         workstream_id="mvp-02-executor-foundation",
         base_commit="a" * 40,
         branch="feature/mvp02-executor-foundation-plans",
-        subspec_path=Path("docs/specs/planned/executor-foundation/subspec.md"),
+        subspec_path=Path("docs/specs/active/executor-foundation/subspec.md"),
         plan_path=Path(
-            "docs/specs/planned/executor-foundation/task_impl_plan_03_fail_closed_selection.md"
+            "docs/specs/active/executor-foundation/task_impl_plan_03_fail_closed_selection.md"
         ),
         task_type="GEN_CODE",
         area="CODE",

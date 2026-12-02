@@ -21,9 +21,10 @@ Luna/Sol profile resolution and bounded repair coordination exist as library
 interfaces, not verified live model execution. Context caching and adaptive
 verification remain proposals.
 
-The selected [stabilization workstream](docs/specs/active/architecture-stabilization/subspec.md)
-addresses architecture and source-integrity defects before live execution. Prior
-workstreams are suspended, not accepted. The [checkpoint](docs/specs/STATE.json)
+The developer accepted the bounded offline [stabilization workstream](docs/specs/archive/workstreams/architecture-stabilization/subspec.md).
+[Executor Foundation](docs/specs/active/executor-foundation/subspec.md) is selected
+for design review of its existing offline implementation. Other execution
+workstreams remain suspended, not accepted. The [checkpoint](docs/specs/STATE.json)
 and [specification index](docs/specs/README.md) own current selection; neither
 passing checks nor committed code grants live execution or feature acceptance.
 
@@ -50,7 +51,7 @@ and Git gates, builds a bounded, source-hashed context, and writes a private
 UTF-8 file **outside** the repository. It takes a separately supplied,
 Git-pinned operator approval file, not a self-approval flag. If the selected
 task is DRAFT, or the checkpoint/approval does not match, the command refuses
-to export. The current stabilization checkpoint is not dispatchable. The
+to export. The current DESIGN checkpoint is not dispatchable. The
 selectors use data-driven task metadata and repository-pinned authorization.
 
 For syntax, scope selectors, approval-file requirements and limitations see

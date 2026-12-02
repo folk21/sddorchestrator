@@ -76,7 +76,7 @@ record, file permissions, canonical repository, exact HEAD and branch at use
 time, cleanliness, task status and prerequisites. Replace schema-v1 approval
 files with independently authorized schema-v2 records; there is no automatic
 upgrade. **A valid-looking file cannot authorize a DRAFT task.** The example
-is syntax only; the stabilization checkpoint does not authorize model execution
+is syntax only; the selected Executor Foundation DESIGN checkpoint does not authorize model execution
 or automated export.
 
 Exported snapshots must use an unused `.txt` or `.md` destination outside the
@@ -157,7 +157,7 @@ request; it cannot be rebound by changing arguments. The target needs an
 activated batch checkpoint, eligible individual tasks, explicit read/write
 scopes, approved dependencies, current Git identity and permitted operations.
 The default launcher has no such live composition or approval source. The
-repository's current `STATE.json` selects stabilization, not batch execution.
+repository's current `STATE.json` selects Executor Foundation in DESIGN, not batch execution.
 
 The context builder produces a reproducible ZIP with `manifest.json` and
 numbered `files/*.txt` entries. Model dispatch independently validates actual

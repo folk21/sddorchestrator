@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "mode": "SINGLE",
-  "selectedWorkstreamId": "architecture-stabilization",
+  "selectedWorkstreamId": "mvp-02-executor-foundation",
   "workstreams": [
     {
       "id": "mvp-01-task-loop",
@@ -10,12 +10,11 @@
       "phase": "ON_HOLD"
     },
     {
-      "id": "architecture-stabilization",
-      "specPath": "docs/specs/active/architecture-stabilization/subspec.md",
-      "stageId": "MVP-01",
-      "phase": "READY_FOR_REVIEW"
+      "id": "mvp-02-executor-foundation",
+      "specPath": "docs/specs/active/executor-foundation/subspec.md",
+      "stageId": "MVP-02",
+      "phase": "DESIGN"
     }
   ],
-  "featureAcceptances": [],
-  "selectedTaskId": "STAB-S05"
+  "featureAcceptances": []
 }

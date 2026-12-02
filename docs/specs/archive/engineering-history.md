@@ -212,4 +212,32 @@ required to preserve a future check result.
 
 ## 2026-11-30 — Stabilization before live execution
 
-At baseline `b9b2de153cbf5581aeca205089a733a461d4e884`, independent review identified repository-specific selectors, source-provenance and authorization gaps, duplicated execution paths and checkpoint-bound checks. The developer approved bounded stabilization and early focused verification, suspending the existing workstreams without accepting their features. The next product objective remains one separately authorized native proposal, followed by the local lifecycle and only then batch automation. No live execution or publication was granted. The normative scope is the [stabilization sub-specification](../active/architecture-stabilization/subspec.md).
+At baseline `b9b2de153cbf5581aeca205089a733a461d4e884`, independent review identified repository-specific selectors, source-provenance and authorization gaps, duplicated execution paths and checkpoint-bound checks. The developer approved bounded stabilization and early focused verification, suspending the existing workstreams without accepting their features. The next product objective remains one separately authorized native proposal, followed by the local lifecycle and only then batch automation. No live execution or publication was granted. The normative scope is the [stabilization sub-specification](workstreams/architecture-stabilization/subspec.md).
+
+
+## 2026-12-01 — Bounded stabilization acceptance and successor selection
+
+The developer explicitly accepted the stabilization workstream, including
+STAB-S05 and STAB-S06, and selected Executor Foundation for review. The
+operator reported successful checks after the acceptance-preparation ZIP
+was committed. The supplied STS identified branch
+`feature/native-codex-policy-20261130`, abbreviated commit `39b1c4213fb3`,
+and a recorded successful check and committed phase; push, merge and sync
+were pending. STS did not recheck current bytes, and the full commit SHA and
+fresh clean-worktree output were not supplied. Prior virtual-source testing
+reported 363 tests and 257 subtests passing; Ruff, Pyright and installed
+`apatch` were not available in that verification environment.
+
+The accepted scope covers the offline stabilization corrections and external
+Kotlin fixture. Shared dispatch, continuation admission and candidate review
+boundaries exist, but retry, session and evidence loops remain partly separate.
+No live Codex, actual external-target local lifecycle, or product feature
+acceptance is implied. The developer accepted these residual limitations.
+See the [archived normative specification](workstreams/architecture-stabilization/subspec.md).
+
+The [Executor Foundation](../active/executor-foundation/subspec.md) is selected
+in DESIGN; its existing implementation will be reviewed rather than rebuilt.
+Requirements approval, task authorization and acceptance remain separate.
+The transition is a manual governance change on the existing unfinished
+feature branch, not authorization to dispatch a new implementation task or
+publish remotely.

@@ -6,15 +6,15 @@ description: Candidate executor plugin, capability evidence, and fail-closed sel
 # MVP-02 — Executor Foundation (Draft)
 
 - **Stage:** `MVP-02` (proposed Stage 2 workstream).
-- **Workstream:** `mvp-02-executor-foundation` (proposed; not selected).
-- **Status:** DRAFT; requirements approval is pending.
+- **Workstream:** `mvp-02-executor-foundation` (selected for design and review).
+- **Status:** DRAFT; selected on 2026-12-01 for review of the existing offline implementation; requirements approval is pending.
 - **Requirements approval:** NOT GRANTED for this workstream.
 - **Implementation authorization:** NOT GRANTED for any task below.
 - **Acceptance:** PENDING; no new capability or task is accepted.
 - **Roadmap:** [Umbrella specification](../../umbrella_spec_sddorchestrator.md#20-delivery-stages).
 - **Related candidate policy:** [MVP-01 v2 draft](../../active/task-execution-loop/subspec.md#proposed-v2-amendment-cost-aware-execution-draft-not-operative), especially `MVP01-V2-R01`, `MVP01-V2-R02` and `MVP01-V2-A01`.
 
-Execution planning is on hold during [architecture stabilization](../../active/architecture-stabilization/subspec.md). Existing approval history is retained; no task is selected and no live execution is authorized.
+[Architecture stabilization](../../archive/workstreams/architecture-stabilization/subspec.md) is accepted for its bounded offline scope. The developer selected this successor for review, not dispatch. Existing offline implementation is a candidate for acceptance; no task is selected and no live execution is authorized.
 
 ## Purpose and boundaries
 
@@ -25,7 +25,7 @@ approve or replace the existing MVP-01 requirements, task sequence, or acceptanc
 oracles. Its requirements and task decomposition are review candidates until a
 developer decision explicitly activates them.
 
-The previously selected `mvp-01-task-loop` is now on hold. The safe no-execution Codex boundary remains operative. Activation of any successor requires a separate developer decision and verified predecessor evidence.
+The previously selected `mvp-01-task-loop` remains on hold. Its v2 amendment remains non-operative; this narrower workstream does not activate or amend it. The safe no-execution Codex boundary remains operative. Requirements approval, task authorization and acceptance remain separate developer decisions.
 
 ## Candidate requirements (not operative)
 
@@ -176,27 +176,24 @@ Describe observed capabilities and limitations without promoting the draft to ap
 
 Reconcile planned unit and integration assertions, run final configured checks, record evidence and leave acceptance to the developer.
 
-The source and task selection gates stay unchanged while this specification
-is under `planned/`. No task may be executed merely because its plan exists.
+The source and task selection gates stay unchanged while this selected specification
+is in DESIGN. No task may be executed merely because its plan exists.
 
 ## Out of scope and activation gates
 
 - No live Codex invocation, agent workspace, automatic tool enablement,
   `task run` CLI exposure, provider/model routing, Luna/Sol profile resolution,
   bounded repair, adaptive checks, multi-task scheduling or context sessions.
-- No modification of the suspended MVP-01 sub-spec, its existing task IDs,
+- Implementation tasks do not modify the suspended MVP-01 sub-spec, its task IDs,
   `docs/specs/STATE.json`, either `AGENTS.md`, or accepted-feature records.
+  Developer-directed checkpoint changes remain manual governance.
 - The developer must separately approve these requirements, explicitly
   authorize the selected implementation tasks, and eventually accept results.
-- Before activation, reconcile the existing MVP-01 v2 draft with this narrower
-  Stage 2 workstream without silently changing its current authority. Update
-  the task/plan validators, stage-aware selection, state schema and architecture
-  tests as necessary for a new active workstream. These updates require their
-  own authorized scope; the current validators target MVP-01.
-- Existing `feature-cross-ref.yaml` continues to point to the current v2
-  proposal while this file remains under `planned/`: the current schema only
-  permits `active/` or `archive/workstreams/` spec paths. Do not misrepresent
-  this draft as active by adding an invalid traceability entry.
+- The generic task and checkpoint validators established during stabilization
+  support the selected Stage 2 workstream. Any remaining implementation defect
+  discovered during review must return to its owning authorized CODE task.
+- The feature index links this selected specification for navigation only;
+  traceability does not approve requirements, grant context access or accept features.
 - Preserve the current `DEVELOP` test deferral and final clean-HEAD canonical
   check rules. Any change to protected `AGENTS.md` policies needs a distinct
   explicit developer request.
