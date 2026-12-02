@@ -13,8 +13,9 @@
       "id": "mvp-02-executor-foundation",
       "specPath": "docs/specs/active/executor-foundation/subspec.md",
       "stageId": "MVP-02",
-      "phase": "DESIGN"
+      "phase": "READY_FOR_REVIEW"
     }
   ],
-  "featureAcceptances": []
+  "featureAcceptances": [],
+  "selectedTaskId": "MVP02-EF-T05"
 }

@@ -7,7 +7,7 @@ description: Current workstream, suspended references and developer-controlled c
 
 ## Current work
 
-[Executor Foundation](active/executor-foundation/subspec.md) is selected in DESIGN for review of its existing offline implementation. [STATE.json](STATE.json) is the processing pointer. Requirements, task authorization and acceptance remain pending. No task is dispatchable and no product feature is accepted. [Architecture and SDD Stabilization](archive/workstreams/architecture-stabilization/subspec.md) is archived after the developer accepted its bounded offline scope; remaining limits are recorded in [engineering history](archive/engineering-history.md).
+[Executor Foundation](active/executor-foundation/subspec.md) has approved requirements and offline authorization for T01–T05. [STATE.json](STATE.json) selects the final acceptance-test task for review. Canonical clean-HEAD verification and developer acceptance remain pending. No task is dispatchable and no product feature is accepted. [Architecture and SDD Stabilization](archive/workstreams/architecture-stabilization/subspec.md) is archived after the developer accepted its bounded offline scope; remaining limits are recorded in [engineering history](archive/engineering-history.md).
 
 ## Suspended workstreams
 

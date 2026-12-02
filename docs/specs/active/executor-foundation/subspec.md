@@ -1,33 +1,33 @@
 ---
 type: Specification
-title: MVP-02 — Executor Foundation (Draft)
-description: Candidate executor plugin, capability evidence, and fail-closed selection requirements.
+title: MVP-02 — Executor Foundation
+description: Approved offline executor plugin, capability evidence, and fail-closed selection requirements.
 ---
-# MVP-02 — Executor Foundation (Draft)
+# MVP-02 — Executor Foundation
 
-- **Stage:** `MVP-02` (proposed Stage 2 workstream).
-- **Workstream:** `mvp-02-executor-foundation` (selected for design and review).
-- **Status:** DRAFT; selected on 2026-12-01 for review of the existing offline implementation; requirements approval is pending.
-- **Requirements approval:** NOT GRANTED for this workstream.
-- **Implementation authorization:** NOT GRANTED for any task below.
+- **Stage:** `MVP-02` (bounded Stage 2 workstream).
+- **Workstream:** `mvp-02-executor-foundation` (selected for offline verification).
+- **Status:** APPROVED on 2026-12-02 for bounded offline implementation and verification; acceptance remains pending.
+- **Requirements approval:** APPROVED for EF-R01–EF-R08 and EF-A01–EF-A05 on 2026-12-02.
+- **Implementation authorization:** GRANTED on 2026-12-02 for `MVP02-EF-T01`, `MVP02-EF-T02`, `MVP02-EF-T03`, `MVP02-EF-T04`, and `MVP02-EF-T05` in the existing offline scope only; no live execution or publication.
 - **Acceptance:** PENDING; no new capability or task is accepted.
 - **Roadmap:** [Umbrella specification](../../umbrella_spec_sddorchestrator.md#20-delivery-stages).
 - **Related candidate policy:** [MVP-01 v2 draft](../../active/task-execution-loop/subspec.md#proposed-v2-amendment-cost-aware-execution-draft-not-operative), especially `MVP01-V2-R01`, `MVP01-V2-R02` and `MVP01-V2-A01`.
 
-[Architecture stabilization](../../archive/workstreams/architecture-stabilization/subspec.md) is accepted for its bounded offline scope. The developer selected this successor for review, not dispatch. Existing offline implementation is a candidate for acceptance; no task is selected and no live execution is authorized.
+[Architecture stabilization](../../archive/workstreams/architecture-stabilization/subspec.md) is accepted for its bounded offline scope. The developer approved the requirements and authorized all five offline tasks. Reuse the existing implementation; final review and acceptance remain separate. No live execution is authorized.
 
 ## Purpose and boundaries
 
 Define a trusted, provider-neutral plugin interface, observable executor capabilities,
-and fail-closed local selection for an initial Codex CLI plugin. This proposed
+and fail-closed local selection for an initial Codex CLI plugin. This
 workstream narrows the executor foundation portion of Stage 2; it does **not**
 approve or replace the existing MVP-01 requirements, task sequence, or acceptance
-oracles. Its requirements and task decomposition are review candidates until a
-developer decision explicitly activates them.
+oracles. Its requirements and task decomposition are approved only within the
+bounded offline scope.
 
 The previously selected `mvp-01-task-loop` remains on hold. Its v2 amendment remains non-operative; this narrower workstream does not activate or amend it. The safe no-execution Codex boundary remains operative. Requirements approval, task authorization and acceptance remain separate developer decisions.
 
-## Candidate requirements (not operative)
+## Normative requirements
 
 - **EF-R01 — Trusted plugin contract:** An executor plugin exposes typed
   `probe` and `execute` operations with normalized results. It cannot choose a
@@ -71,7 +71,7 @@ The previously selected `mvp-01-task-loop` remains on hold. Its v2 amendment rem
   `docs/specs/STATE.json`, run tests, mutate Git, publish remotely or mark an
   operation accepted.
 
-## Candidate acceptance oracles (not yet approved)
+## Acceptance oracles
 
 - **EF-A01 — Contract compatibility:** An injectable fake plugin and existing
   model request/result adapters preserve task and context identity, declared
@@ -92,23 +92,22 @@ The previously selected `mvp-01-task-loop` remains on hold. Its v2 amendment rem
   acceptance stage records exact suite and canonical `apatch CHK` evidence for
   the intended clean HEAD; none of these checks grants developer acceptance.
 
-## Proposed task sequence (not selected or authorized)
+## Authorized task sequence
 
-These are complete **draft task definitions** for planning and validation, not
-selected tasks or authorization. Task requirements and acceptance references
-below remain candidates until a separate developer decision.
+The developer authorized these tasks in dependency order for offline verification
+and completion. APPROVED denotes authorization, not acceptance.
 
 | Task | Type | Area | Run type | Advisory plan | Dependencies | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| [MVP02-EF-T01](#mvp02-ef-t01) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_01_executor_contract.md) | None | DRAFT |
-| [MVP02-EF-T02](#mvp02-ef-t02) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_02_codex_probe.md) | MVP02-EF-T01 | DRAFT |
-| [MVP02-EF-T03](#mvp02-ef-t03) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_03_fail_closed_selection.md) | MVP02-EF-T01, MVP02-EF-T02 | DRAFT |
-| [MVP02-EF-T04](#mvp02-ef-t04) | `UPD_DOCS` | `DOCS` | `DEVELOP` | [Plan](task_impl_plan_04_documentation_sync.md) | MVP02-EF-T01, MVP02-EF-T02, MVP02-EF-T03 | DRAFT |
-| [MVP02-EF-T05](#mvp02-ef-t05) | `GEN_TESTS` | `E2E_TESTS` | `ACCEPT` | [Plan](task_impl_plan_05_acceptance_tests.md) | MVP02-EF-T01, MVP02-EF-T02, MVP02-EF-T03, MVP02-EF-T04 | DRAFT |
+| [MVP02-EF-T01](#mvp02-ef-t01) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_01_executor_contract.md) | None | APPROVED |
+| [MVP02-EF-T02](#mvp02-ef-t02) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_02_codex_probe.md) | MVP02-EF-T01 | APPROVED |
+| [MVP02-EF-T03](#mvp02-ef-t03) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_03_fail_closed_selection.md) | MVP02-EF-T01, MVP02-EF-T02 | APPROVED |
+| [MVP02-EF-T04](#mvp02-ef-t04) | `UPD_DOCS` | `DOCS` | `DEVELOP` | [Plan](task_impl_plan_04_documentation_sync.md) | MVP02-EF-T01, MVP02-EF-T02, MVP02-EF-T03 | APPROVED |
+| [MVP02-EF-T05](#mvp02-ef-t05) | `GEN_TESTS` | `E2E_TESTS` | `ACCEPT` | [Plan](task_impl_plan_05_acceptance_tests.md) | MVP02-EF-T01, MVP02-EF-T02, MVP02-EF-T03, MVP02-EF-T04 | APPROVED |
 
 ### MVP02-EF-T01
 
-**Task:** Public plugin protocol and typed capabilities · **type:** `GEN_CODE` · **area:** `CODE` · **rtype:** `DEVELOP` · **Status:** DRAFT.
+**Task:** Public plugin protocol and typed capabilities · **type:** `GEN_CODE` · **area:** `CODE` · **rtype:** `DEVELOP` · **Status:** APPROVED.
 
 **Dependencies:** None. · **Requirements:** `EF-R01`, `EF-R03`, `EF-R07`. · **Advisory plan:** [task_impl_plan_01_executor_contract.md](task_impl_plan_01_executor_contract.md).
 
@@ -122,7 +121,7 @@ Specify a trusted, injectable plugin protocol with typed probe evidence; preserv
 
 ### MVP02-EF-T02
 
-**Task:** Safe local Codex installation discovery · **type:** `GEN_CODE` · **area:** `CODE` · **rtype:** `DEVELOP` · **Status:** DRAFT.
+**Task:** Safe local Codex installation discovery · **type:** `GEN_CODE` · **area:** `CODE` · **rtype:** `DEVELOP` · **Status:** APPROVED.
 
 **Dependencies:** `MVP02-EF-T01`. · **Requirements:** `EF-R02`, `EF-R03`, `EF-R04`, `EF-R06`, `EF-R07`. · **Advisory plan:** [task_impl_plan_02_codex_probe.md](task_impl_plan_02_codex_probe.md).
 
@@ -136,7 +135,7 @@ Record bounded, installation-specific identity and UNKNOWN capabilities without 
 
 ### MVP02-EF-T03
 
-**Task:** Trusted registry and pre-execution selection · **type:** `GEN_CODE` · **area:** `CODE` · **rtype:** `DEVELOP` · **Status:** DRAFT.
+**Task:** Trusted registry and pre-execution selection · **type:** `GEN_CODE` · **area:** `CODE` · **rtype:** `DEVELOP` · **Status:** APPROVED.
 
 **Dependencies:** `MVP02-EF-T01`, `MVP02-EF-T02`. · **Requirements:** `EF-R03`, `EF-R05`, `EF-R06`, `EF-R08`. · **Advisory plan:** [task_impl_plan_03_fail_closed_selection.md](task_impl_plan_03_fail_closed_selection.md).
 
@@ -150,7 +149,7 @@ Select only explicitly trusted executors when live capability evidence and separ
 
 ### MVP02-EF-T04
 
-**Task:** Operator-facing documentation sync · **type:** `UPD_DOCS` · **area:** `DOCS` · **rtype:** `DEVELOP` · **Status:** DRAFT.
+**Task:** Operator-facing documentation sync · **type:** `UPD_DOCS` · **area:** `DOCS` · **rtype:** `DEVELOP` · **Status:** APPROVED.
 
 **Dependencies:** `MVP02-EF-T01`, `MVP02-EF-T02`, `MVP02-EF-T03`. · **Requirements:** `EF-R07`, `EF-R08`. · **Advisory plan:** [task_impl_plan_04_documentation_sync.md](task_impl_plan_04_documentation_sync.md).
 
@@ -160,11 +159,11 @@ Select only explicitly trusted executors when live capability evidence and separ
 
 #### Required outcome
 
-Describe observed capabilities and limitations without promoting the draft to approved or implying live task execution.
+Describe observed capabilities and limitations without implying live task execution or acceptance.
 
 ### MVP02-EF-T05
 
-**Task:** Regression reconciliation and acceptance checks · **type:** `GEN_TESTS` · **area:** `E2E_TESTS` · **rtype:** `ACCEPT` · **Status:** DRAFT.
+**Task:** Regression reconciliation and acceptance checks · **type:** `GEN_TESTS` · **area:** `E2E_TESTS` · **rtype:** `ACCEPT` · **Status:** APPROVED.
 
 **Dependencies:** `MVP02-EF-T01`, `MVP02-EF-T02`, `MVP02-EF-T03`, `MVP02-EF-T04`. · **Requirements:** `EF-R01`, `EF-R02`, `EF-R03`, `EF-R04`, `EF-R05`, `EF-R06`, `EF-R07`, `EF-R08`. · **Advisory plan:** [task_impl_plan_05_acceptance_tests.md](task_impl_plan_05_acceptance_tests.md).
 
@@ -176,8 +175,8 @@ Describe observed capabilities and limitations without promoting the draft to ap
 
 Reconcile planned unit and integration assertions, run final configured checks, record evidence and leave acceptance to the developer.
 
-The source and task selection gates stay unchanged while this selected specification
-is in DESIGN. No task may be executed merely because its plan exists.
+The source and task selection gates stay unchanged. The final review checkpoint
+is not dispatchable; an approved plan alone never grants model privileges.
 
 ## Out of scope and activation gates
 
@@ -187,8 +186,8 @@ is in DESIGN. No task may be executed merely because its plan exists.
 - Implementation tasks do not modify the suspended MVP-01 sub-spec, its task IDs,
   `docs/specs/STATE.json`, either `AGENTS.md`, or accepted-feature records.
   Developer-directed checkpoint changes remain manual governance.
-- The developer must separately approve these requirements, explicitly
-  authorize the selected implementation tasks, and eventually accept results.
+- Requirements approval and offline task authorization are recorded above.
+  Final clean-HEAD verification and separate developer acceptance remain required.
 - The generic task and checkpoint validators established during stabilization
   support the selected Stage 2 workstream. Any remaining implementation defect
   discovered during review must return to its owning authorized CODE task.

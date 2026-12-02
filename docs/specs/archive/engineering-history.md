@@ -241,3 +241,13 @@ Requirements approval, task authorization and acceptance remain separate.
 The transition is a manual governance change on the existing unfinished
 feature branch, not authorization to dispatch a new implementation task or
 publish remotely.
+
+## 2026-12-02 — Executor Foundation offline authorization
+
+The developer approved EF-R01–EF-R08 and authorized MVP02-EF-T01–T05
+for completion within the existing offline scope. The existing plugin,
+metadata-only probe, refusal-only registry, guides and integration tests
+are reused rather than rebuilt. Final clean-HEAD canonical verification
+and developer acceptance remain separate. No live model invocation,
+agent-mode fallback, external `apatch` operation or publication is granted.
+See the [normative specification](../active/executor-foundation/subspec.md).

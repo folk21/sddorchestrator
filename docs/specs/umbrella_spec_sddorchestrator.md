@@ -8,7 +8,7 @@ description: Long-term architecture, operating constraints and staged capabiliti
 - **Status:** DRAFT broader roadmap; workstream selection and approval are governed by the checkpoint and sub-specifications.
 - **Date:** 2026-11-18.
 - **Scope:** Product goals, invariants and staged delivery; detailed approvals belong to sub-specifications.
-- **Requirements approval:** See the [specification index](README.md); the selected Executor Foundation requirements remain pending.
+- **Requirements approval:** See the [specification index](README.md); the selected Executor Foundation requirements are approved for the bounded offline scope.
 - **Acceptance:** PENDING; no features accepted.
 
 ## 1. Existing development process

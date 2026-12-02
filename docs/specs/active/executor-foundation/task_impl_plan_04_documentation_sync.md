@@ -22,4 +22,4 @@ Describe the supported discovery interface, report that Codex installation is op
 | `README.md` CLI feature statement | Public commands match implemented commands |
 | `docs/INSTALLATION.md` tool prerequisites | No mandatory Codex installation for offline validation |
 | `docs/TESTS.md` safety notes | Development-test deferral and final checks remain accurate |
-| `docs/specs/README.md` workstream navigation | Pending approval and selection remain explicit |
+| `docs/specs/README.md` workstream navigation | Current approval, selection and pending acceptance remain explicit |

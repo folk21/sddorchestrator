@@ -23,7 +23,7 @@ verification remain proposals.
 
 The developer accepted the bounded offline [stabilization workstream](docs/specs/archive/workstreams/architecture-stabilization/subspec.md).
 [Executor Foundation](docs/specs/active/executor-foundation/subspec.md) is selected
-for design review of its existing offline implementation. Other execution
+for final review of its approved offline implementation. Other execution
 workstreams remain suspended, not accepted. The [checkpoint](docs/specs/STATE.json)
 and [specification index](docs/specs/README.md) own current selection; neither
 passing checks nor committed code grants live execution or feature acceptance.

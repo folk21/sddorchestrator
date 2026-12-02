@@ -12,7 +12,7 @@ description: Candidate bounded native Codex invocation with explicit trust, file
 - **Implementation authorization:** NOT GRANTED.
 - **Acceptance:** PENDING.
 - **Roadmap:** [Umbrella delivery stages](../../umbrella_spec_sddorchestrator.md#20-delivery-stages).
-- **Predecessor:** [Executor Foundation draft](../../active/executor-foundation/subspec.md), including its independent acceptance and authorization decisions.
+- **Predecessor:** [Executor Foundation](../../active/executor-foundation/subspec.md), including its independent acceptance and authorization decisions.
 - **Feature candidates:** `EXECUTION.AGENT`, `EXECUTION.PLUGINS`, `EXECUTION.TASK_LOOP`, `CHANGES.VALIDATION`, `CHANGES.ZIP_HANDOFF`, `OBS.USAGE`.
 
 Execution planning remains on hold after [architecture stabilization](../../archive/workstreams/architecture-stabilization/subspec.md) while the selected Executor Foundation is reviewed. Existing approval history is retained; no task is selected here and no live execution is authorized.
@@ -26,7 +26,7 @@ pilot uses an expendable fixture project. A real SDD task is eligible only
 after independently verified task authorization, source identity and
 verified native protection policy; the fixture run does not constitute acceptance of a real task.
 
-The former `MVP01-T01` checkpoint is suspended; MVP-01 approval boundaries and the separate Executor Foundation draft remain unaccepted. Reported passing tests for
+The former `MVP01-T01` checkpoint is suspended; MVP-01 approval boundaries and the separate Executor Foundation remain unaccepted. Reported passing tests for
 Executor Foundation do not prove an accepted workstream, a merged branch, or
 an authorized live run. Entry into implementation requires explicit developer
 requirements approval, a selected and valid SDD task/plan, evidence for the
