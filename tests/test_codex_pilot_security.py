@@ -444,7 +444,14 @@ class NativeToolInventoryTests(TestCase):
         self.assertIn('web_search="disabled"', policy)
         self.assertIn('shell_environment_policy.inherit="none"', policy)
         self.assertIn('approval_policy="never"', policy)
+        self.assertIn('approvals_reviewer="user"', policy)
+        self.assertIn('model_provider="openai"', policy)
+        self.assertIn('forced_login_method="chatgpt"', policy)
         self.assertNotIn("mcp_servers={}", policy)
+        # Each pinned setting has exactly one source in the shared overrides.
+        keys = [value.split("=", 1)[0] for value in policy[1::2]]
+        self.assertEqual(len(keys), len(set(keys)))
+        self.assertEqual(("-c",) * len(keys), policy[::2])
 
     def test_local_diagnostics_use_only_bounded_metadata_and_private_home(self) -> None:
         if os.name != "posix":

@@ -312,3 +312,21 @@ proof of the exact authenticated exec configuration. T02's prepared synthetic
 experiment is not authorized for launch until the outstanding policy, model,
 usage and invocation gates are resolved. No production live execution or
 feature acceptance is granted.
+
+
+## 2026-12-03 — Review version-specific native configuration defaults
+
+The operator reported that the automated native fixture check after PATCH 17
+was normal; the exact reason-code transcript and current Git HEAD were not
+provided. The verified virtual source remains the December 2 main snapshot
+with the subsequent pilot overlays.
+
+Inspection of the upstream [Codex 0.171.0 exec implementation](https://raw.githubusercontent.com/openai/codex/rust-v0.171.0/codex-rs/exec/src/lib.rs)
+identified a configuration rebuild when the effective reviewer is AutoReview.
+The candidate shared overrides now explicitly select the user reviewer,
+OpenAI provider and ChatGPT authentication method, in addition to the existing
+approval and tool restrictions. These are requested controls, not observations
+of the installed effective exec configuration. Managed requirements still
+need independent review; no model entitlement, live invocation permission,
+or production eligibility follows from this source review. The current T01
+checkpoint remains blocked. See the [T01 plan](../active/codex-live-pilot/task_impl_plan_01_security_feasibility.md).

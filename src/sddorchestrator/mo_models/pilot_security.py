@@ -41,6 +41,10 @@ _CANDIDATE_DISABLED_FEATURES = (
 )
 _CANDIDATE_CONFIG = (
     'approval_policy="never"',
+    # Codex 0.171.0 can rebuild headless config when AutoReview is selected.
+    'approvals_reviewer="user"',
+    'model_provider="openai"',
+    'forced_login_method="chatgpt"',
     'web_search="disabled"',
     'shell_environment_policy.inherit="none"',
 )

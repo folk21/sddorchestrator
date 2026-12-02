@@ -119,8 +119,13 @@ The installed metadata commands may use their own dedicated local state; this
 helper is not a host containment boundary or a credential-access verifier.
 
 `PILOT_CANDIDATE_INVENTORY_MATCHED` is metadata-only evidence. The candidate
-exec argument builder uses the same proposed explicit feature/config overrides;
-the diagnostic does not prove their effective exec semantics, full tool denial,
+exec argument builder uses the same proposed explicit feature/config overrides.
+The candidate pins the user approval reviewer, OpenAI provider and ChatGPT
+login method in addition to the existing never-approve policy. This prevents
+relying on the default headless approval policy when the upstream configuration
+selects automatic review. These requested overrides do not prove that managed
+configuration accepts or preserves them. The diagnostic does not prove their
+effective exec semantics, full tool denial,
 model entitlement, or risk acceptance. No metadata result is converted into a
 positive `PilotSecurityResult` or authorizes live execution. The explicit
 `inspect_local_native_canary()` helper additionally runs a fixed native sandbox

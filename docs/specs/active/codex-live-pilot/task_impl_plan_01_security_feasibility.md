@@ -74,6 +74,28 @@ The separate diagnostic commands cannot demonstrate the effective `exec`
 configuration, exact auth behavior with the scratch HOME, managed settings,
 all tool entrypoints, or native process/credential/network isolation.
 
+The upstream `rust-v0.171.0` exec implementation loads a layered configuration
+and can rebuild it without the default headless approval override when the
+resolved reviewer is AutoReview. Keep the candidate overrides explicit:
+`approval_policy="never"`, `approvals_reviewer="user"`,
+`model_provider="openai"` and `forced_login_method="chatgpt"`, together with
+the existing integration restrictions. Check them against the installed CLI;
+configuration conflicts must block, not be worked around. See the upstream
+[exec configuration implementation](https://raw.githubusercontent.com/openai/codex/rust-v0.171.0/codex-rs/exec/src/lib.rs)
+and [configuration reference](https://developers.openai.com/codex/config-reference).
+Source inspection establishes intended behavior, not installed effective policy.
+
+For the remaining operator review, use the dedicated CODEX_HOME, private
+scratch working directory, minimal environment and the exact candidate
+configuration overrides with `codex doctor --summary --no-color`. Inspect
+only the restricted filesystem/network, approval, authentication and MCP
+summary; do not expose raw configuration or credential contents. This is
+corroborating configuration evidence, not an exec attestation. Use the
+installed `codex debug models` catalog only to choose a candidate exact model
+ID; cached or bundled catalog entries and login status are not entitlement
+proof. Record the model and explicit retrospective token limits before seeking
+separate approval of the synthetic launch.
+
 Use `inspect_local_native_canary()` to repeat the metadata checks and the
 native write-denial experiment within the same bounded scratch environment and
 dedicated CODEX_HOME. It invokes the fixed `:read-only` sandbox profile with
