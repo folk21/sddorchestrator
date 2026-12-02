@@ -11,11 +11,11 @@ runType: DEVELOP
 
 ## Implementation design and file scope
 
-**Inspect:** `src/sddorchestrator/mo_models/{api.py,contract.md,codex_probe.py,registry.py,codex_cli.py}`, `src/sddorchestrator/mo_orchestration/{api.py,approval.py}`, and the current SDD task/approval contracts. **Candidate changes after authorization:** CODE-owned typed preflight/evidence definitions in `mo_models/api.py` and `mo_models/contract.md`, with focused fake-evidence tests in `tests/test_codex_pilot_security.py`. Avoid touching the blocked executor during feasibility research.
+**Inspect:** `src/sddorchestrator/mo_models/{api.py,contract.md,codex_probe.py,registry.py,codex_cli.py}`, `src/sddorchestrator/mo_orchestration/{api.py,approval.py}`, and the current SDD task/approval contracts. **Candidate changes after authorization:** CODE-owned policy and diagnostic inspection in `mo_models/{pilot_security.py,native_process.py,contract.md}`, reusing the existing capture DTO and bounded process mechanism, with focused tests in `tests/test_codex_pilot_security.py`. Avoid touching the blocked executor during feasibility research.
 
 ### Feasibility procedure
 
-Treat the previously reported Codex 0.171.0 as historical, not the current installation. Inspect the actual installed version/help and version-specific event contract without invoking a model. Use the native macOS executable; Docker/VM setup is not required. Observe login status without accessing token material. Investigate a private scratch directory, read-only Codex sandbox and native OS protections for target writes using synthetic markers and harmless commands. Verify actual denied writes and effective configuration; test permitted reads as a positive control. Record residual read, credential and network risks rather than claiming isolation. Reuse `PilotNativeProtectionEvidence`, `PilotNativeRiskApproval`, `PilotSecurityPreflight` and the metadata-only `CodexCliProbe`. Typed claims and matching digests alone are not proof of native protection or model entitlement. Keep existing refusal-only and strict-mode behavior unchanged until separately authorized implementation. No real model process in T01.
+Use the operator-observed Codex 0.171.0 as the initial candidate version; revalidate the current installation before each diagnostic or future launch. Inspect the actual installed version/help and version-specific event contract without invoking a model. Use the native macOS executable; Docker/VM setup is not required. Observe login status without accessing token material. Investigate a private scratch directory, read-only Codex sandbox and native OS protections for target writes using synthetic markers and harmless commands. Verify actual denied writes and effective configuration; test permitted reads as a positive control. Record residual read, credential and network risks rather than claiming isolation. Reuse `PilotNativeProtectionEvidence`, `PilotNativeRiskApproval`, `PilotSecurityPreflight` and the metadata-only `CodexCliProbe`. Typed claims and matching digests alone are not proof of native protection or model entitlement. Keep existing refusal-only and strict-mode behavior unchanged until separately authorized implementation. No real model process in T01.
 
 ### Local evidence collection
 
@@ -48,10 +48,37 @@ observed. A generic OS sandbox canary alone does not prove the full Codex exec
 configuration; untested controls remain UNKNOWN. No coding-model request, real
 checkout write attempt, `apatch` operation or credential export belongs here.
 
-Local installation and protection evidence are currently outstanding. Do not
-advance T01 or enable a live transport on the strength of the existing synthetic
-fixtures or metadata-only help. Prepare the exact reviewed policy and its residual
-risk decision once local evidence is available.
+The operator reported Codex 0.171.0 on Darwin x86_64, a completed native
+`:read-only` sandbox canary with successful reads and denied create, modify and
+delete operations on both synthetic directories, and unchanged markers. Login
+and provider connectivity were observed separately. The ordinary configuration
+retained MCP servers after `mcp_servers={}`; the operator prepared an independent
+owner-private `CODEX_HOME` with ChatGPT login and no listed MCP servers. See the
+[engineering decision record](../../archive/engineering-history.md#2026-12-02--native-codex-diagnostic-policy).
+These are version-scoped operator observations, not authenticated fresh launch
+attestations.
+
+Reuse `candidate_tool_policy_args()` and `inspect_local_candidate_policy()` in
+`mo_models` to check the proposed feature overrides and empty MCP inventory
+without starting a model. The explicit operator-only diagnostic uses the
+existing bounded process mechanism with a private scratch HOME, independently
+chosen dedicated CODEX_HOME, minimal environment, and executable/home identity
+checks. It does not use the real checkout as a working directory. It returns a
+sanitized reason code only. `PILOT_CANDIDATE_INVENTORY_MATCHED` means the
+selected version and named metadata checks matched, not effective exec policy
+or live eligibility. Unrecognized output, version drift, warnings, missing
+controls or nonempty MCP inventory are not successful checks. The candidate
+exec argv uses the same explicit configuration overrides plus the previously
+observed read-only, strict-config, ignore-user-config and ignore-rules flags.
+The separate diagnostic commands cannot demonstrate the effective `exec`
+configuration, exact auth behavior with the scratch HOME, managed settings,
+all tool entrypoints, or native process/credential/network isolation.
+
+Do not set `tool_policy_verified` from a metadata match or from a model's
+assertion. Preserve the refusal-only production preflight and blocked checkpoint
+until required controls, exact policy and residual-risk approval are established.
+A separately authorized synthetic live canary belongs to subsequent transport
+verification, not this metadata diagnostic.
 
 ### Boundary and regression inventory
 

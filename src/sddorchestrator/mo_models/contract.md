@@ -103,6 +103,28 @@ returns `TOOL_FREE_ISOLATION_UNVERIFIED` without launching Codex or touching a
 workspace. Trusted fake transports are test seams, not production isolation
 proof; usage remains unknown unless a real transport reports it.
 
+## Native candidate policy diagnostics
+
+The explicit operator-only `inspect_local_candidate_policy()` library helper
+runs bounded metadata commands (`--version`, `features list`, `mcp list`) in a
+private scratch directory with no task input and no inherited API credentials.
+It requires an independently trusted launcher and a canonical owner-private
+CODEX_HOME disjoint from the default Codex home, scratch and target repository. It
+checks launcher stat identity and dedicated directory identity around each
+command. The candidate policy is scoped to the observed Codex 0.171.0 output
+contract. Named disabled features and an empty MCP inventory must match;
+failed, incomplete, contradictory, warning-bearing or unrecognized captures
+are not successful. It reports only a reason code, never raw config or output.
+The installed metadata commands may use their own dedicated local state; this
+helper is not a host containment boundary or a credential-access verifier.
+
+`PILOT_CANDIDATE_INVENTORY_MATCHED` is metadata-only evidence. The candidate
+exec argument builder uses the same proposed explicit feature/config overrides;
+the diagnostic does not prove their effective exec semantics, full tool denial,
+model entitlement, or risk acceptance. No metadata result is converted into a
+positive `PilotSecurityResult` or authorizes live execution. The default probe,
+registry, security inspector and transports retain their refusal boundaries.
+
 ## Native transport development boundary
 
 `NativePilotFixtureTransport` coordinates explicitly injected synthetic-fixture

@@ -8,6 +8,7 @@ from datetime import datetime, timedelta, timezone
 
 from sddorchestrator.mo_models.api import (
     ExecutionMode,
+    PilotCapturedProcess,
     PilotContainmentAttestation,
     PilotNativeProtectionEvidence,
     PilotNativeRiskApproval,
@@ -20,6 +21,101 @@ _SHA40 = re.compile(r"[0-9a-f]{40}\Z")
 _SHA256 = re.compile(r"[0-9a-f]{64}\Z")
 _ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}\Z")
 _MAX_EVIDENCE_AGE = timedelta(seconds=60)
+
+# Candidate controls for the operator-observed CLI version, not a compatibility range.
+_CANDIDATE_DISABLED_FEATURES = (
+    "apps",
+    "browser_use",
+    "browser_use_external",
+    "browser_use_full_cdp_access",
+    "computer_use",
+    "hooks",
+    "image_generation",
+    "in_app_browser",
+    "multi_agent",
+    "multi_agent_v2",
+    "plugins",
+    "remote_plugin",
+    "skill_mcp_dependency_install",
+    "skill_search",
+)
+_CANDIDATE_CONFIG = (
+    'approval_policy="never"',
+    'web_search="disabled"',
+    'shell_environment_policy.inherit="none"',
+)
+_INVENTORY_MAX_BYTES = 65536
+_FEATURE_ROW = re.compile(
+    r"([a-z0-9_.]+)\s+(?:stable|deprecated|removed|experimental|under development)"
+    r"\s+(true|false)\Z"
+)
+
+
+def candidate_tool_policy_args() -> tuple[str, ...]:
+    """Use the same explicit candidate overrides in diagnostics and exec argv."""
+    return tuple(
+        argument
+        for value in (
+            *_CANDIDATE_CONFIG,
+            *(f"features.{name}=false" for name in _CANDIDATE_DISABLED_FEATURES),
+        )
+        for argument in ("-c", value)
+    )
+
+
+def _inventory_text(capture: PilotCapturedProcess) -> str | None:
+    """Accept only bounded, complete, warning-free diagnostic observations."""
+    if (
+        capture.process_started is not True
+        or capture.cleanup_confirmed is not True
+        or capture.attempts != 1
+        or capture.exit_code != 0
+        or capture.timed_out is not False
+        or capture.cancelled is not False
+        or capture.output_exceeded is not False
+        or capture.stderr_size_bytes != 0
+        or capture.workspace_bytes is None
+        or not 0 <= capture.workspace_bytes <= 1048576
+        or not 0 < len(capture.stdout) <= _INVENTORY_MAX_BYTES
+    ):
+        return None
+    try:
+        return capture.stdout.decode("utf-8", errors="strict").strip()
+    except UnicodeDecodeError:
+        return None
+
+
+def inspect_candidate_tool_inventory(
+    version: PilotCapturedProcess,
+    features: PilotCapturedProcess,
+    mcp: PilotCapturedProcess,
+) -> str:
+    """Classify observed metadata only; never establish effective exec protection.
+
+    The caller must independently pin the executable, exact argv, environment
+    and observation freshness. No raw diagnostic data is returned or logged.
+    """
+    if _inventory_text(version) != "codex-cli 0.171.0":
+        return "PILOT_CANDIDATE_VERSION_UNVERIFIED"
+    text = _inventory_text(features)
+    if text is None:
+        return "PILOT_FEATURE_INVENTORY_UNVERIFIED"
+    observed: dict[str, str] = {}
+    for row in text.splitlines():
+        match = _FEATURE_ROW.fullmatch(row)
+        if match is None or match[1] in observed:
+            return "PILOT_FEATURE_INVENTORY_UNVERIFIED"
+        observed[match[1]] = match[2]
+    if any(name not in observed for name in _CANDIDATE_DISABLED_FEATURES):
+        return "PILOT_FEATURE_INVENTORY_UNVERIFIED"
+    if any(observed[name] != "false" for name in _CANDIDATE_DISABLED_FEATURES):
+        return "PILOT_FEATURE_POLICY_MISMATCH"
+    mcp_text = _inventory_text(mcp)
+    if mcp_text is None:
+        return "PILOT_MCP_INVENTORY_UNVERIFIED"
+    if mcp_text != "No MCP servers configured yet. Try `codex mcp add my-tool -- my-command`.":
+        return "PILOT_MCP_INVENTORY_NOT_EMPTY"
+    return "PILOT_CANDIDATE_INVENTORY_MATCHED"
 
 
 def _has_runtime_type(value: object, expected: type[object]) -> bool:

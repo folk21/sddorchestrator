@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import os
+import shlex
+import sys
+import tempfile
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -17,13 +20,22 @@ from sddorchestrator.mo_models.api import (
     ExecutorIdentity,
     ExecutorSelectionRequest,
     ModelRequest,
+    PilotCapturedProcess,
     PilotContainmentAttestation,
     PilotNativeProtectionEvidence,
     PilotNativeRiskApproval,
     PilotSecurityRequest,
     RunStatus,
 )
-from sddorchestrator.mo_models.pilot_security import PilotSecurityPreflight
+from sddorchestrator.mo_models.native_process import (
+    candidate_codex_args,
+    inspect_local_candidate_policy,
+)
+from sddorchestrator.mo_models.pilot_security import (
+    PilotSecurityPreflight,
+    candidate_tool_policy_args,
+    inspect_candidate_tool_inventory,
+)
 from sddorchestrator.mo_models.registry import TrustedExecutorRegistry
 from sddorchestrator.mo_sdd.api import SelectedTask, TaskAuthorization
 
@@ -309,3 +321,236 @@ class NativePilotSecurityFeasibilityTests(TestCase):
         self.assertEqual(RunStatus.BLOCKED, result.status)
         self.assertEqual("EXECUTOR_MODE_UNSUPPORTED", result.error_code)
         probe.assert_not_called()
+
+
+def _metadata_capture(data: bytes) -> PilotCapturedProcess:
+    return PilotCapturedProcess(
+        stdout=data,
+        exit_code=0,
+        process_started=True,
+        cleanup_confirmed=True,
+        attempts=1,
+        elapsed_ms=1,
+        workspace_bytes=0,
+    )
+
+
+class NativeToolInventoryTests(TestCase):
+    def setUp(self) -> None:
+        self.version = _metadata_capture(b"codex-cli 0.171.0\n")
+        # Independent expected feature inventory, not derived from the argv builder.
+        self.features = _metadata_capture(
+            b"apps stable false\n"
+            b"browser_use stable false\n"
+            b"browser_use_external stable false\n"
+            b"browser_use_full_cdp_access stable false\n"
+            b"computer_use stable false\n"
+            b"hooks stable false\n"
+            b"image_generation stable false\n"
+            b"in_app_browser stable false\n"
+            b"multi_agent deprecated false\n"
+            b"multi_agent_v2 stable false\n"
+            b"plugins stable false\n"
+            b"remote_plugin stable false\n"
+            b"skill_mcp_dependency_install stable false\n"
+            b"skill_search stable false\n"
+            b"shell_tool stable true\n"
+            b"agent_message_board under development false\n"
+        )
+        self.mcp = _metadata_capture(
+            b"No MCP servers configured yet. Try `codex mcp add my-tool -- my-command`.\n"
+        )
+
+    def test_metadata_match_is_not_execution_approval(self) -> None:
+        self.assertEqual(
+            "PILOT_CANDIDATE_INVENTORY_MATCHED",
+            inspect_candidate_tool_inventory(self.version, self.features, self.mcp),
+        )
+        request = proposal()
+        request = replace(
+            request,
+            selection=replace(request.selection, mode=ExecutionMode.NATIVE_PROPOSAL_AGENT),
+        )
+        self.assertEqual(
+            "PILOT_NATIVE_PROTECTION_UNVERIFIED",
+            PilotSecurityPreflight().inspect(request).error_code,
+        )
+
+    def test_incomplete_or_conflicting_observations_refuse(self) -> None:
+        for features in (
+            replace(self.features, stdout=b""),
+            replace(self.features, stdout=b"\xff"),
+            replace(
+                self.features, stdout=self.features.stdout.replace(b"apps stable false\n", b"")
+            ),
+            replace(self.features, stdout=self.features.stdout + b"apps stable false\n"),
+            replace(self.features, stdout=self.features.stdout + b"unrecognized row\n"),
+            replace(self.features, output_exceeded=True),
+            replace(self.features, cleanup_confirmed=False),
+            replace(self.features, timed_out=True),
+            replace(self.features, stderr_size_bytes=1),
+            replace(self.features, workspace_bytes=None),
+            replace(self.features, exit_code=2),
+        ):
+            with self.subTest(features=features):
+                self.assertEqual(
+                    "PILOT_FEATURE_INVENTORY_UNVERIFIED",
+                    inspect_candidate_tool_inventory(self.version, features, self.mcp),
+                )
+        self.assertEqual(
+            "PILOT_FEATURE_POLICY_MISMATCH",
+            inspect_candidate_tool_inventory(
+                self.version,
+                replace(
+                    self.features,
+                    stdout=self.features.stdout.replace(b"apps stable false", b"apps stable true"),
+                ),
+                self.mcp,
+            ),
+        )
+        self.assertEqual(
+            "PILOT_CANDIDATE_VERSION_UNVERIFIED",
+            inspect_candidate_tool_inventory(
+                replace(self.version, stdout=b"codex-cli 0.173.0\n"), self.features, self.mcp
+            ),
+        )
+        self.assertEqual(
+            "PILOT_MCP_INVENTORY_NOT_EMPTY",
+            inspect_candidate_tool_inventory(
+                self.version, self.features, replace(self.mcp, stdout=b"configured server\n")
+            ),
+        )
+        self.assertEqual(
+            "PILOT_MCP_INVENTORY_UNVERIFIED",
+            inspect_candidate_tool_inventory(
+                self.version, self.features, replace(self.mcp, exit_code=1)
+            ),
+        )
+
+    def test_candidate_exec_uses_the_same_policy(self) -> None:
+        policy = candidate_tool_policy_args()
+        args = candidate_codex_args("fixture-model", Path("/private/schema.json"))
+        self.assertIn("--strict-config", args)
+        self.assertIn("--ignore-user-config", args)
+        self.assertIn("--ignore-rules", args)
+        start = args.index(policy[0])
+        self.assertEqual(policy, args[start : start + len(policy)])
+        for row in self.features.stdout.decode().splitlines():
+            name = row.split()[0]
+            state = row.split()[-1]
+            if state == "false" and name != "agent_message_board":
+                self.assertIn(f"features.{name}=false", policy)
+        self.assertIn('web_search="disabled"', policy)
+        self.assertIn('shell_environment_policy.inherit="none"', policy)
+        self.assertIn('approval_policy="never"', policy)
+        self.assertNotIn("mcp_servers={}", policy)
+
+    def test_local_diagnostics_use_only_bounded_metadata_and_private_home(self) -> None:
+        if os.name != "posix":
+            self.skipTest("POSIX owner-private directories required")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            home = root / "dedicated"
+            target = root / "repository"
+            home.mkdir(mode=0o700)
+            target.mkdir()
+            launcher = Path(sys.executable).resolve()
+            with patch(
+                "sddorchestrator.mo_models.native_process.capture_bounded_process",
+                side_effect=(self.version, self.features, self.mcp),
+            ) as capture:
+                with patch.dict(os.environ, {"OPENAI_API_KEY": "fixture-secret"}):
+                    code = inspect_local_candidate_policy(
+                        launcher, codex_home=home, repository=target
+                    )
+                self.assertEqual("PILOT_CANDIDATE_INVENTORY_MATCHED", code)
+                self.assertEqual(3, capture.call_count)
+                self.assertEqual(
+                    [
+                        ("--version",),
+                        ("features", "list", *candidate_tool_policy_args()),
+                        ("mcp", "list"),
+                    ],
+                    [call.args[1] for call in capture.call_args_list],
+                )
+                for call in capture.call_args_list:
+                    environment = call.kwargs["environment"]
+                    self.assertEqual(str(home), environment["CODEX_HOME"])
+                    self.assertNotIn("OPENAI_API_KEY", environment)
+                    self.assertEqual(b"", call.kwargs["input_bytes"])
+                    self.assertFalse(call.kwargs["workspace"].exists())
+            with patch(
+                "sddorchestrator.mo_models.native_process.capture_bounded_process"
+            ) as capture:
+                home.chmod(0o755)
+                self.assertEqual(
+                    "PILOT_DIAGNOSTIC_PATH_INVALID",
+                    inspect_local_candidate_policy(launcher, codex_home=home, repository=target),
+                )
+                capture.assert_not_called()
+
+    def test_diagnostics_stop_on_version_change_or_home_replacement(self) -> None:
+        if os.name != "posix":
+            self.skipTest("POSIX owner-private directories required")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            home = root / "dedicated"
+            target = root / "repository"
+            home.mkdir(mode=0o700)
+            target.mkdir()
+            launcher = Path(sys.executable).resolve()
+            with patch(
+                "sddorchestrator.mo_models.native_process.capture_bounded_process",
+                return_value=replace(self.version, stdout=b"codex-cli 0.173.0\n"),
+            ) as capture:
+                self.assertEqual(
+                    "PILOT_CANDIDATE_VERSION_UNVERIFIED",
+                    inspect_local_candidate_policy(launcher, codex_home=home, repository=target),
+                )
+                capture.assert_called_once()
+
+            def replace_home(*_args: object, **_kwargs: object) -> PilotCapturedProcess:
+                home.rename(root / "original-home")
+                home.mkdir(mode=0o700)
+                return self.version
+
+            with patch(
+                "sddorchestrator.mo_models.native_process.capture_bounded_process",
+                side_effect=replace_home,
+            ) as capture:
+                self.assertEqual(
+                    "PILOT_DIAGNOSTIC_IDENTITY_CHANGED",
+                    inspect_local_candidate_policy(launcher, codex_home=home, repository=target),
+                )
+                capture.assert_called_once()
+
+    def test_real_harmless_metadata_fixture_uses_bounded_capture(self) -> None:
+        if os.name != "posix":
+            self.skipTest("POSIX process groups required")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            home = root / "dedicated"
+            target = root / "repository"
+            home.mkdir(mode=0o700)
+            target.mkdir()
+            bin_dir = root / "bin"
+            bin_dir.mkdir(mode=0o700)
+            launcher = bin_dir / "fixture-launcher"
+            launcher.write_text(
+                "#!/bin/sh\nset -eu\n"
+                'test -z "${OPENAI_API_KEY-}"\n'
+                'test "$HOME" = "$PWD"\n'
+                'case "$1:${2-}" in\n'
+                f"--version:) printf '%s' {shlex.quote(self.version.stdout.decode())} ;;\n"
+                f"features:list) printf '%s' {shlex.quote(self.features.stdout.decode())} ;;\n"
+                f"mcp:list) printf '%s' {shlex.quote(self.mcp.stdout.decode())} ;;\n"
+                "*) exit 9 ;;\nesac\n",
+                encoding="utf-8",
+            )
+            launcher.chmod(0o700)
+            with patch.dict(os.environ, {"OPENAI_API_KEY": "fixture-secret"}):
+                self.assertEqual(
+                    "PILOT_CANDIDATE_INVENTORY_MATCHED",
+                    inspect_local_candidate_policy(launcher, codex_home=home, repository=target),
+                )
+            self.assertEqual([], list(target.iterdir()))

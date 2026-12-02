@@ -12,11 +12,17 @@ import selectors
 import signal
 import stat
 import subprocess
+import tempfile
 import time
 from collections.abc import Mapping
 from pathlib import Path
 
 from sddorchestrator.mo_models.api import PilotCapturedProcess, PilotTransportLimits
+from sddorchestrator.mo_models.codex_probe import fingerprint_executable
+from sddorchestrator.mo_models.pilot_security import (
+    candidate_tool_policy_args,
+    inspect_candidate_tool_inventory,
+)
 from sddorchestrator.mo_models.pilot_transport import valid_pilot_transport_limits
 
 _MAX_INPUT_BYTES = 262144
@@ -39,12 +45,12 @@ def candidate_codex_args(model: str, schema: Path) -> tuple[str, ...]:
         "--ephemeral",
         "--ignore-user-config",
         "--ignore-rules",
+        "--strict-config",
         "--json",
         "--output-schema",
         str(schema),
         "--skip-git-repo-check",
-        "-c",
-        'approval_policy="never"',
+        *candidate_tool_policy_args(),
         "--color",
         "never",
         "-",
@@ -269,3 +275,103 @@ def capture_bounded_process(
         elapsed_ms=elapsed,
         workspace_bytes=final_size,
     )
+
+
+def _overlap(first: Path, second: Path) -> bool:
+    return first.is_relative_to(second) or second.is_relative_to(first)
+
+
+def _directory_identity(path: Path) -> tuple[int, int, int, int]:
+    info = path.lstat()
+    return info.st_dev, info.st_ino, info.st_uid, info.st_mode
+
+
+def inspect_local_candidate_policy(launcher: Path, *, codex_home: Path, repository: Path) -> str:
+    """Explicit operator-only metadata check; no exec or direct credential reads.
+
+    The caller supplies a trusted launcher and dedicated, owner-private home.
+    The diagnostic observes a narrower policy than the actual exec invocation.
+    No production dispatch or risk approval is provided by this function.
+    """
+    try:
+        if os.name != "posix" or not launcher.is_absolute() or not codex_home.is_absolute():
+            return "PILOT_DIAGNOSTIC_PATH_INVALID"
+        executable = launcher.resolve(strict=True)
+        fingerprint = fingerprint_executable(executable)
+        home_info = codex_home.lstat()
+        home_identity = _directory_identity(codex_home)
+        user_home = Path.home().resolve(strict=True)
+        default_home = (user_home / ".codex").resolve()
+        target = repository.resolve(strict=True)
+        if (
+            codex_home.resolve(strict=True) != codex_home
+            or not stat.S_ISDIR(home_info.st_mode)
+            or home_info.st_uid != os.getuid()
+            or stat.S_IMODE(home_info.st_mode) != 0o700
+            or not target.is_dir()
+            or _overlap(codex_home, target)
+            or _overlap(codex_home, default_home)
+            or user_home.is_relative_to(codex_home)
+            or _overlap(executable, target)
+            or _overlap(executable, codex_home)
+            or _overlap(launcher.parent.resolve(strict=True), target)
+            or _overlap(launcher.parent.resolve(strict=True), codex_home)
+        ):
+            return "PILOT_DIAGNOSTIC_PATH_INVALID"
+        with tempfile.TemporaryDirectory(prefix="sddo-native-policy-") as scratch:
+            workspace = Path(scratch).resolve(strict=True)
+            if _overlap(workspace, target) or _overlap(workspace, codex_home):
+                return "PILOT_DIAGNOSTIC_PATH_INVALID"
+            environment = {
+                "HOME": str(workspace),
+                "CODEX_HOME": str(codex_home),
+                "XDG_CONFIG_HOME": str(workspace),
+                "XDG_CACHE_HOME": str(workspace),
+                "TMPDIR": str(workspace),
+                "PATH": f"{launcher.parent}{os.pathsep}/usr/bin{os.pathsep}/bin",
+                "LANG": "C",
+                "LC_ALL": "C",
+                "GIT_TERMINAL_PROMPT": "0",
+            }
+            captures: list[PilotCapturedProcess] = []
+            for args in (
+                ("--version",),
+                ("features", "list", *candidate_tool_policy_args()),
+                ("mcp", "list"),
+            ):
+                # The stat fingerprint is drift evidence, not executable authenticity.
+                if (
+                    launcher.resolve(strict=True) != executable
+                    or fingerprint_executable(executable) != fingerprint
+                    or _directory_identity(codex_home) != home_identity
+                ):
+                    return "PILOT_DIAGNOSTIC_IDENTITY_CHANGED"
+                capture = capture_bounded_process(
+                    executable,
+                    args,
+                    workspace=workspace,
+                    environment=environment,
+                    input_bytes=b"",
+                    limits=PilotTransportLimits(timeout_seconds=15),
+                )
+                captures.append(capture)
+                if (
+                    launcher.resolve(strict=True) != executable
+                    or fingerprint_executable(executable) != fingerprint
+                    or _directory_identity(codex_home) != home_identity
+                ):
+                    return "PILOT_DIAGNOSTIC_IDENTITY_CHANGED"
+                if (
+                    capture.process_started is not True
+                    or capture.cleanup_confirmed is not True
+                    or capture.exit_code != 0
+                    or capture.timed_out
+                    or capture.cancelled
+                    or capture.output_exceeded
+                ):
+                    return "PILOT_DIAGNOSTIC_CAPTURE_UNVERIFIED"
+                if args == ("--version",) and capture.stdout.strip() != b"codex-cli 0.171.0":
+                    return "PILOT_CANDIDATE_VERSION_UNVERIFIED"
+            return inspect_candidate_tool_inventory(captures[0], captures[1], captures[2])
+    except (OSError, RuntimeError, ValueError):
+        return "PILOT_DIAGNOSTIC_UNAVAILABLE"

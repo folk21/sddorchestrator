@@ -269,3 +269,27 @@ refusal-only preflight, transport and registry remain in effect. Exact native
 policy, residual risks, authentication, model entitlement and live invocation
 are separate decisions. No individual product feature is promoted to verified,
 and no new publication or automatic `apatch` authority is granted.
+
+
+## 2026-12-02 — Native Codex diagnostic policy
+
+The operator reported Codex CLI 0.171.0 on Darwin x86_64, supported exec
+metadata flags, ChatGPT login and reachable provider endpoints. A native
+`codex sandbox --permission-profile :read-only` canary with a temporary
+CODEX_HOME completed with exit 0: reads succeeded, all six create/modify/delete
+attempts across two synthetic directories were denied, marker contents were
+unchanged, no new files existed and fixture cleanup completed. A prior canary
+with exit 2 and no execution markers did not establish protection. The
+ordinary configuration still listed MCP integrations despite an empty-table
+override; a clean CODEX_HOME listed none. The operator separately authenticated
+in a dedicated CODEX_HOME and reported an empty MCP list there. No raw user
+paths, config contents or credentials are retained here.
+
+The proposed native policy uses a dedicated operator-owned CODEX_HOME, explicit
+feature overrides, a minimal environment and version-specific metadata
+inspection. This is a candidate, not an approved effective exec policy. The
+canary establishes only the tested sandbox behavior, not tool-free execution
+or protection of all host paths under the actual authenticated exec command.
+The production gate remains refusal-only; exact effective configuration,
+model entitlement, risk acceptance, live authorization and authenticated
+fresh evidence remain open. See [T01](../active/codex-live-pilot/subspec.md#mvp02-lp-t01).

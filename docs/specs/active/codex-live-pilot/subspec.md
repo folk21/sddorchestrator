@@ -7,7 +7,7 @@ description: Approved bounded native Codex invocation with explicit trust, file 
 
 - **Stage:** `MVP-02` (selected Stage 2 workstream).
 - **Workstream:** `mvp-02-codex-live-pilot`.
-- **Status:** APPROVED on 2026-12-02 for bounded implementation; T01 awaits installed-CLI and native protection evidence.
+- **Status:** APPROVED on 2026-12-02 for bounded implementation; T01 has partial operator-reported native evidence; exact effective exec policy and risk approval remain pending.
 - **Requirements approval:** APPROVED on 2026-12-02 for LP-R01–LP-R08 and LP-A01–LP-A06.
 - **Implementation authorization:** GRANTED on 2026-12-02 for `MVP02-LP-T01`, `MVP02-LP-T02`, `MVP02-LP-T03`, `MVP02-LP-T04`, and `MVP02-LP-T05` in dependency order; live invocation, policy/risk approval and publication remain separate.
 - **Acceptance:** PENDING.
@@ -15,7 +15,7 @@ description: Approved bounded native Codex invocation with explicit trust, file 
 - **Predecessor:** [Executor Foundation](../../archive/workstreams/executor-foundation/subspec.md), including its independent acceptance and authorization decisions.
 - **Feature candidates:** `EXECUTION.AGENT`, `EXECUTION.PLUGINS`, `EXECUTION.TASK_LOOP`, `CHANGES.VALIDATION`, `CHANGES.ZIP_HANDOFF`, `OBS.USAGE`.
 
-The developer accepted the offline [Executor Foundation](../../archive/workstreams/executor-foundation/subspec.md) and approved this workstream. [STATE.json](../../STATE.json) selects T01 in `BLOCKED` pending installed-tool evidence. This permits manual feasibility work, not automated model dispatch. No live invocation, exact native policy or residual-risk decision has been approved.
+The developer accepted the offline [Executor Foundation](../../archive/workstreams/executor-foundation/subspec.md) and approved this workstream. [STATE.json](../../STATE.json) selects T01 in `BLOCKED` pending complete effective-policy evidence and explicit policy/risk approval. This permits manual feasibility work, not automated model dispatch. No live invocation, exact native policy or residual-risk decision has been approved.
 
 ## Purpose and entry conditions
 
