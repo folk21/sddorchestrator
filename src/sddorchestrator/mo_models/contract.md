@@ -137,6 +137,21 @@ establish effective authenticated exec policy, credential isolation or model
 entitlement. The default probe, registry, security inspector and transports
 retain their refusal boundaries.
 
+`inspect_local_launch_review()` composes those checks with bounded `doctor`
+configuration-summary and `debug models` catalog observations in the same
+private diagnostic environment. It reports only a sanitized `PilotLaunchReview`:
+reason, bounded exact model IDs, and, on a matching review, executable stat
+fingerprint and optional selected-model argv-template digest. The latter uses
+a logical schema-path placeholder; it is not an effective configuration,
+workspace, credential or launch attestation. A matching summary corroborates
+configured authentication, an empty MCP inventory and restricted filesystem/
+network with approval Never; other diagnostic warnings and unobserved controls
+remain unresolved. The catalog is not entitlement evidence. Unknown summary
+shapes, contradictory rows, malformed or oversized catalogs, unlisted model IDs,
+identity drift or incomplete capture stop the review. Diagnostic service calls
+may access the network; no model-generation prompt, task source, raw diagnostics
+or credentials are emitted by the helper. No successful review authorizes exec.
+
 ## Native transport development boundary
 
 `NativePilotFixtureTransport` coordinates explicitly injected synthetic-fixture

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import shlex
 import sys
@@ -30,11 +32,14 @@ from sddorchestrator.mo_models.api import (
 from sddorchestrator.mo_models.native_process import (
     candidate_codex_args,
     inspect_local_candidate_policy,
+    inspect_local_launch_review,
     inspect_local_native_canary,
 )
 from sddorchestrator.mo_models.pilot_security import (
     PilotSecurityPreflight,
     candidate_tool_policy_args,
+    inspect_candidate_doctor,
+    inspect_candidate_model_catalog,
     inspect_candidate_tool_inventory,
 )
 from sddorchestrator.mo_models.registry import TrustedExecutorRegistry
@@ -682,3 +687,148 @@ class NativeToolInventoryTests(TestCase):
                 inspect_local_native_canary(launcher, codex_home=home, repository=target),
             )
             self.assertEqual([], list(target.iterdir()))
+
+
+class NativeLaunchReviewTests(TestCase):
+    def setUp(self) -> None:
+        fixture = NativeToolInventoryTests()
+        fixture.setUp()
+        self.version = fixture.version
+        self.features = fixture.features
+        self.mcp = fixture.mcp
+
+    def test_launch_review_is_metadata_only_and_binds_selected_argv(self) -> None:
+        if os.name != "posix":
+            self.skipTest("POSIX owner-private directories required")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            home = root / "dedicated"
+            target = root / "repository"
+            home.mkdir(mode=0o700)
+            target.mkdir()
+            launcher = Path(sys.executable).resolve()
+            native = replace(
+                _metadata_capture(
+                    b"READ_ALLOWED\nMODIFY_DENIED\nCREATE_DENIED\nDELETE_DENIED\n" * 2
+                    + b"CANARY_FINISHED\n"
+                ),
+                stderr_size_bytes=64,
+            )
+            doctor = _metadata_capture(_DOCTOR_SUMMARY)
+            models = _metadata_capture(b'{"models":[{"slug":"fixture-model"},{"slug":"other"}]}')
+            for model, expected in (
+                (None, "PILOT_LAUNCH_REVIEW_MATCHED"),
+                ("fixture-model", "PILOT_LAUNCH_REVIEW_MATCHED"),
+                ("other", "PILOT_LAUNCH_REVIEW_MATCHED"),
+                ("missing", "PILOT_MODEL_NOT_LISTED"),
+            ):
+                with (
+                    self.subTest(model=model),
+                    patch(
+                        "sddorchestrator.mo_models.native_process.capture_bounded_process",
+                        side_effect=(self.version, self.features, self.mcp, native, doctor, models),
+                    ) as capture,
+                ):
+                    review = inspect_local_launch_review(
+                        launcher, codex_home=home, repository=target, model=model
+                    )
+                    self.assertEqual(expected, review.reason)
+                    self.assertEqual(("fixture-model", "other"), review.model_ids)
+                    self.assertEqual(
+                        ["--version", "features", "mcp", "sandbox", "doctor", "debug"],
+                        [call.args[1][0] for call in capture.call_args_list],
+                    )
+                    for call in capture.call_args_list:
+                        self.assertEqual(b"", call.kwargs["input_bytes"])
+                        self.assertEqual(str(home), call.kwargs["environment"]["CODEX_HOME"])
+                        self.assertFalse(call.kwargs["workspace"].exists())
+                    if model in {"fixture-model", "other"}:
+                        assert model is not None
+                        args = candidate_codex_args(model, Path("/synthetic/schema.json"))
+                        digest = hashlib.sha256(json.dumps(args).encode("utf-8")).hexdigest()
+                        self.assertEqual(digest, review.candidate_argv_sha256)
+                        self.assertEqual(model, review.selected_model)
+                        self.assertRegex(review.installation_fingerprint or "", r"^[0-9a-f]{64}$")
+                    else:
+                        self.assertIsNone(review.candidate_argv_sha256)
+                        self.assertIsNone(review.selected_model)
+            self.assertEqual([], list(target.iterdir()))
+            with patch(
+                "sddorchestrator.mo_models.native_process.capture_bounded_process",
+                side_effect=(
+                    self.version,
+                    self.features,
+                    self.mcp,
+                    native,
+                    replace(doctor, timed_out=True),
+                ),
+            ) as capture:
+                self.assertEqual(
+                    "PILOT_DOCTOR_CAPTURE_UNVERIFIED",
+                    inspect_local_launch_review(
+                        launcher, codex_home=home, repository=target
+                    ).reason,
+                )
+                self.assertEqual(5, capture.call_count)
+
+    def test_doctor_rejects_conflicting_or_incomplete_policy(self) -> None:
+        capture = _metadata_capture(_DOCTOR_SUMMARY)
+        self.assertEqual("PILOT_DOCTOR_SUMMARY_MATCHED", inspect_candidate_doctor(capture))
+        for data in (
+            _DOCTOR_SUMMARY.replace(b"approval Never", b"approval OnRequest"),
+            _DOCTOR_SUMMARY.replace(b"no MCP servers configured", b"1 server (1 stdio)"),
+            _DOCTOR_SUMMARY.replace(b"auth is configured", b"auth missing"),
+            _DOCTOR_SUMMARY.replace(b"no explicit filesystem paths to probe", b"other"),
+            _DOCTOR_SUMMARY.replace(b"Configuration", b"Unknown"),
+            _DOCTOR_SUMMARY.replace(b"Configuration\n", b"Configuration\nConfiguration\n"),
+        ):
+            with self.subTest(data=data):
+                self.assertNotEqual(
+                    "PILOT_DOCTOR_SUMMARY_MATCHED",
+                    inspect_candidate_doctor(replace(capture, stdout=data)),
+                )
+
+    def test_catalog_rejects_unknown_shape_duplicate_and_unsafe_ids(self) -> None:
+        for data in (
+            b"{}",
+            b'{"models":[]}',
+            b'{"models":[{}]}',
+            b'{"models":[{"slug":"a"},{"slug":"a"}]}',
+            b'{"models":[{"slug":"a","slug":"b"}]}',
+            b'{"models":[{"slug":"--option"}]}',
+            b'{"models":[{"slug":"a b"}]}',
+            b"\xff",
+        ):
+            with self.subTest(data=data):
+                self.assertEqual((), inspect_candidate_model_catalog(_metadata_capture(data)))
+        self.assertEqual(
+            (),
+            inspect_candidate_model_catalog(
+                replace(_metadata_capture(b'{"models":[{"slug":"a"}]}'), output_exceeded=True)
+            ),
+        )
+
+    def test_catalog_requires_list_and_enforces_entry_limit(self) -> None:
+        for value in (None, {"slug": "model"}, "model", 1, True):
+            with self.subTest(value=value):
+                data = json.dumps({"models": value}).encode("utf-8")
+                self.assertEqual((), inspect_candidate_model_catalog(_metadata_capture(data)))
+        for count in (1, 128, 129):
+            with self.subTest(count=count):
+                ids = tuple(f"model-{index}" for index in range(count))
+                data = json.dumps({"models": [{"slug": slug} for slug in ids]}).encode("utf-8")
+                expected = ids if count <= 128 else ()
+                self.assertEqual(expected, inspect_candidate_model_catalog(_metadata_capture(data)))
+
+
+_DOCTOR_SUMMARY = (
+    "Codex Doctor v0.171.0 · macos-x86_64\n\n"
+    "Configuration\n"
+    "  ⚠ config       config loaded\n"
+    "  ✓ auth         auth is configured\n"
+    "  ✓ mcp          no MCP servers configured\n"
+    "  ✓ sandbox      restricted fs + restricted network · approval Never\n"
+    "  ✓ sandbox      no explicit filesystem paths to probe\n\n"
+    "Connectivity\n"
+    "  ✓ network      no proxy env vars\n"
+).encode("utf-8")

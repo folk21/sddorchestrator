@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
+from typing import cast
 
 from sddorchestrator.mo_models.api import (
     ExecutionMode,
@@ -67,7 +69,9 @@ def candidate_tool_policy_args() -> tuple[str, ...]:
     )
 
 
-def _inventory_text(capture: PilotCapturedProcess) -> str | None:
+def _inventory_text(
+    capture: PilotCapturedProcess, *, maximum: int = _INVENTORY_MAX_BYTES
+) -> str | None:
     """Accept only bounded, complete, warning-free diagnostic observations."""
     if (
         capture.process_started is not True
@@ -80,7 +84,7 @@ def _inventory_text(capture: PilotCapturedProcess) -> str | None:
         or capture.stderr_size_bytes != 0
         or capture.workspace_bytes is None
         or not 0 <= capture.workspace_bytes <= 1048576
-        or not 0 < len(capture.stdout) <= _INVENTORY_MAX_BYTES
+        or not 0 < len(capture.stdout) <= maximum
     ):
         return None
     try:
@@ -120,6 +124,84 @@ def inspect_candidate_tool_inventory(
     if mcp_text != "No MCP servers configured yet. Try `codex mcp add my-tool -- my-command`.":
         return "PILOT_MCP_INVENTORY_NOT_EMPTY"
     return "PILOT_CANDIDATE_INVENTORY_MATCHED"
+
+
+def inspect_candidate_doctor(capture: PilotCapturedProcess) -> str:
+    """Classify only the observed configuration summary, not the exec policy."""
+    text = _inventory_text(capture)
+    if text is None:
+        return "PILOT_DOCTOR_CAPTURE_UNVERIFIED"
+    lines = text.splitlines()
+    if lines.count("Configuration") != 1:
+        return "PILOT_DOCTOR_SUMMARY_UNVERIFIED"
+    rows: list[tuple[str, str, str]] = []
+    for line in lines[lines.index("Configuration") + 1 :]:
+        if not line.strip():
+            break
+        match = re.fullmatch(r"\s+([✓⚠✗○↑])\s+(\S+)\s+(.+)", line)
+        if match is None:
+            return "PILOT_DOCTOR_SUMMARY_UNVERIFIED"
+        rows.append((match[1], match[2], match[3].strip()))
+    for name, expected in (
+        ("auth", [("✓", "auth is configured")]),
+        ("mcp", [("✓", "no MCP servers configured")]),
+        (
+            "sandbox",
+            [
+                ("✓", "restricted fs + restricted network · approval Never"),
+                ("✓", "no explicit filesystem paths to probe"),
+            ],
+        ),
+    ):
+        if [(mark, value) for mark, key, value in rows if key == name] != expected:
+            return "PILOT_DOCTOR_POLICY_UNVERIFIED"
+    if any(key not in {"config", "auth", "mcp", "sandbox"} for _, key, _ in rows):
+        return "PILOT_DOCTOR_SUMMARY_UNVERIFIED"
+    # A generic config warning is retained as uncertainty, not promoted to an exec pass.
+    config = [(mark, value) for mark, key, value in rows if key == "config"]
+    if config not in ([("✓", "config loaded")], [("⚠", "config loaded")]):
+        return "PILOT_DOCTOR_POLICY_UNVERIFIED"
+    return "PILOT_DOCTOR_SUMMARY_MATCHED"
+
+
+def _unique_catalog_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError("PILOT_CATALOG_DUPLICATE_FIELD")
+    return result
+
+
+def inspect_candidate_model_catalog(capture: PilotCapturedProcess) -> tuple[str, ...]:
+    """Extract bounded exact IDs, not model availability or entitlement claims."""
+    text = _inventory_text(capture, maximum=131072)
+    if text is None:
+        return ()
+    try:
+        parsed: object = json.loads(text, object_pairs_hook=_unique_catalog_object)
+    except (ValueError, RecursionError):
+        return ()
+    if not isinstance(parsed, dict):
+        return ()
+    raw_entries = cast(dict[str, object], parsed).get("models")
+    if not isinstance(raw_entries, list):
+        return ()
+    entries = cast(list[object], raw_entries)
+    if not 1 <= len(entries) <= 128:
+        return ()
+    models: list[str] = []
+    for entry in entries:
+        if not isinstance(entry, dict):
+            return ()
+        slug = cast(dict[str, object], entry).get("slug")
+        if (
+            not isinstance(slug, str)
+            or re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}", slug) is None
+        ):
+            return ()
+        if slug in models:
+            return ()
+        models.append(slug)
+    return tuple(models)
 
 
 def _has_runtime_type(value: object, expected: type[object]) -> bool:

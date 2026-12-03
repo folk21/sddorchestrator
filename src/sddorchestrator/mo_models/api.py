@@ -288,6 +288,17 @@ class PilotSecurityResult:
     error_code: str
 
 
+@dataclass(frozen=True)
+class PilotLaunchReview:
+    """Bounded diagnostic evidence, never effective exec or launch authorization."""
+
+    reason: str
+    model_ids: tuple[str, ...] = ()
+    installation_fingerprint: str | None = None
+    candidate_argv_sha256: str | None = None
+    selected_model: str | None = None
+
+
 class PilotCaptureStatus(str, Enum):
     """Observed transport outcome, never a permission to run or apply changes."""
 

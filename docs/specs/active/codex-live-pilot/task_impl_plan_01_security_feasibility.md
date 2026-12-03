@@ -85,16 +85,18 @@ configuration conflicts must block, not be worked around. See the upstream
 and [configuration reference](https://developers.openai.com/codex/config-reference).
 Source inspection establishes intended behavior, not installed effective policy.
 
-For the remaining operator review, use the dedicated CODEX_HOME, private
-scratch working directory, minimal environment and the exact candidate
-configuration overrides with `codex doctor --summary --no-color`. Inspect
-only the restricted filesystem/network, approval, authentication and MCP
-summary; do not expose raw configuration or credential contents. This is
-corroborating configuration evidence, not an exec attestation. Use the
-installed `codex debug models` catalog only to choose a candidate exact model
-ID; cached or bundled catalog entries and login status are not entitlement
-proof. Record the model and explicit retrospective token limits before seeking
-separate approval of the synthetic launch.
+For the remaining operator review, use `inspect_local_launch_review()` with
+the dedicated CODEX_HOME. This composes the native canary with bounded
+`codex doctor --summary --no-color` and `codex debug models` observations in
+the same private scratch environment. The result contains only a reason,
+validated catalog IDs, and, when matched, the executable stat fingerprint.
+An optional exact listed model also yields the candidate argv-template digest
+with a logical schema-path placeholder. This replaces ad hoc unbounded capture
+of the diagnostic output; it is corroborating evidence, not an exec attestation.
+The doctor summary shape must match; the generic config-loaded warning is not
+an effective-policy pass. Catalog entries and configured authentication are
+not entitlement proof. Review the exact chosen model and explicit retrospective
+token limits before seeking separate approval of the synthetic launch.
 
 Use `inspect_local_native_canary()` to repeat the metadata checks and the
 native write-denial experiment within the same bounded scratch environment and
