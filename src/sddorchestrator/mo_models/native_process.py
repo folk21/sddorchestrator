@@ -26,6 +26,7 @@ from sddorchestrator.mo_models.api import (
 )
 from sddorchestrator.mo_models.codex_probe import fingerprint_executable
 from sddorchestrator.mo_models.pilot_security import (
+    CANDIDATE_CATALOG_MAX_BYTES,
     candidate_tool_policy_args,
     inspect_candidate_doctor,
     inspect_candidate_model_catalog,
@@ -134,19 +135,27 @@ def capture_bounded_process(
     environment: Mapping[str, str],
     input_bytes: bytes,
     limits: PilotTransportLimits,
+    catalog_diagnostic: bool = False,
 ) -> PilotCapturedProcess:
     """Capture one trusted invocation without shell, inherited environment or retries.
 
     This private mechanism is not an authorization or OS protection verifier.
     Only harmless fixture commands are currently composed with it. A process
-    group is a cleanup aid, not an independent security boundary.
+    group is a cleanup aid, not an independent security boundary. The larger
+    metadata-only ceiling applies exclusively to the fixed catalog command
+    with empty stdin, never to a model invocation.
     """
     if (
         not valid_pilot_transport_limits(limits)
         or os.name != "posix"
         or len(input_bytes) > _MAX_INPUT_BYTES
+        or (
+            catalog_diagnostic
+            and (args != ("debug", *candidate_tool_policy_args(), "models") or input_bytes)
+        )
     ):
         return PilotCapturedProcess()
+    output_limit = CANDIDATE_CATALOG_MAX_BYTES if catalog_diagnostic else limits.max_output_bytes
     try:
         info = workspace.lstat()
         if (
@@ -221,7 +230,7 @@ def capture_bounded_process(
                     if not chunk:
                         selector.unregister(key.fd)
                         continue
-                    if len(output) + stderr_size + len(chunk) > limits.max_output_bytes:
+                    if len(output) + stderr_size + len(chunk) > output_limit:
                         exceeded = True
                         break
                     if key.data == "stdout":
@@ -386,6 +395,27 @@ def inspect_local_native_canary(launcher: Path, *, codex_home: Path, repository:
     return _inspect_local_policy(
         launcher, codex_home=codex_home, repository=repository, native_canary=True
     ).reason
+
+
+def _catalog_failure_reason(capture: PilotCapturedProcess) -> str:
+    """Distinguish capture failures without disclosing catalog text or stderr."""
+    if not capture.process_started:
+        return "PILOT_MODEL_CATALOG_NOT_STARTED"
+    if not capture.cleanup_confirmed:
+        return "PILOT_MODEL_CATALOG_CLEANUP_UNVERIFIED"
+    if capture.cancelled:
+        return "PILOT_MODEL_CATALOG_CANCELLED"
+    if capture.timed_out:
+        return "PILOT_MODEL_CATALOG_TIMED_OUT"
+    if capture.output_exceeded:
+        return "PILOT_MODEL_CATALOG_OUTPUT_EXCEEDED"
+    if capture.workspace_bytes is None or not 0 <= capture.workspace_bytes <= 1048576:
+        return "PILOT_MODEL_CATALOG_WORKSPACE_UNVERIFIED"
+    if capture.exit_code != 0:
+        return "PILOT_MODEL_CATALOG_EXIT_UNVERIFIED"
+    if capture.stderr_size_bytes != 0:
+        return "PILOT_MODEL_CATALOG_STDERR_UNVERIFIED"
+    return "PILOT_MODEL_CATALOG_UNVERIFIED"
 
 
 def inspect_local_launch_review(
@@ -560,13 +590,14 @@ def _inspect_local_policy(
                 workspace=workspace,
                 environment=environment,
                 input_bytes=b"",
-                limits=PilotTransportLimits(timeout_seconds=30, max_output_bytes=131072),
+                limits=PilotTransportLimits(timeout_seconds=30),
+                catalog_diagnostic=True,
             )
             if not identity_matches():
                 return PilotLaunchReview("PILOT_DIAGNOSTIC_IDENTITY_CHANGED")
             models = inspect_candidate_model_catalog(catalog)
             if not models:
-                return PilotLaunchReview("PILOT_MODEL_CATALOG_UNVERIFIED")
+                return PilotLaunchReview(_catalog_failure_reason(catalog))
             if not _native_canary_unchanged(directories, identities):
                 return PilotLaunchReview("PILOT_NATIVE_FIXTURE_CHANGED")
             if model is not None and model not in models:

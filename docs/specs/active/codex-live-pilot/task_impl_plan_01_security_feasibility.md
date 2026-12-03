@@ -93,8 +93,14 @@ validated catalog IDs, and, when matched, the executable stat fingerprint.
 An optional exact listed model also yields the candidate argv-template digest
 with a logical schema-path placeholder. This replaces ad hoc unbounded capture
 of the diagnostic output; it is corroborating evidence, not an exec attestation.
-The doctor summary shape must match; the generic config-loaded warning is not
-an effective-policy pass. Catalog entries and configured authentication are
+The doctor summary shape must match, including the operator-observed successful
+`config loaded` row whose value is `loaded`; a generic config-loaded warning is
+not an effective-policy pass. Raw `debug models` entries can include extensive
+instruction templates. Use a separate 2 MiB combined-output ceiling only for
+the fixed metadata catalog command with empty stdin; retain existing model-call
+limits and fail closed on overflow or incomplete captures. Return a sanitized
+catalog failure reason rather than raw diagnostic data. Catalog entries and
+configured authentication are
 not entitlement proof. Review the exact chosen model and explicit retrospective
 token limits before seeking separate approval of the synthetic launch.
 

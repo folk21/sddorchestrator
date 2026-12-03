@@ -148,7 +148,11 @@ configured authentication, an empty MCP inventory and restricted filesystem/
 network with approval Never; other diagnostic warnings and unobserved controls
 remain unresolved. The catalog is not entitlement evidence. Unknown summary
 shapes, contradictory rows, malformed or oversized catalogs, unlisted model IDs,
-identity drift or incomplete capture stop the review. Diagnostic service calls
+identity drift or incomplete capture stop the review. The fixed metadata-only
+model catalog command accepts at most 2 MiB combined output with empty stdin;
+this ceiling does not apply to model execution or other commands. Catalog
+failures distinguish capture, cleanup, timeout, cancellation, output, workspace,
+exit and stderr failures without disclosing raw bytes. Diagnostic service calls
 may access the network; no model-generation prompt, task source, raw diagnostics
 or credentials are emitted by the helper. No successful review authorizes exec.
 

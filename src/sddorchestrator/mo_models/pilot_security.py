@@ -51,6 +51,8 @@ _CANDIDATE_CONFIG = (
     'shell_environment_policy.inherit="none"',
 )
 _INVENTORY_MAX_BYTES = 65536
+# Raw model entries include instruction templates, unlike the compact ID result.
+CANDIDATE_CATALOG_MAX_BYTES = 2 * 1024 * 1024
 _FEATURE_ROW = re.compile(
     r"([a-z0-9_.]+)\s+(?:stable|deprecated|removed|experimental|under development)"
     r"\s+(true|false)\Z"
@@ -159,7 +161,11 @@ def inspect_candidate_doctor(capture: PilotCapturedProcess) -> str:
         return "PILOT_DOCTOR_SUMMARY_UNVERIFIED"
     # A generic config warning is retained as uncertainty, not promoted to an exec pass.
     config = [(mark, value) for mark, key, value in rows if key == "config"]
-    if config not in ([("✓", "config loaded")], [("⚠", "config loaded")]):
+    if config not in (
+        [("✓", "loaded")],
+        [("✓", "config loaded")],
+        [("⚠", "config loaded")],
+    ):
         return "PILOT_DOCTOR_POLICY_UNVERIFIED"
     return "PILOT_DOCTOR_SUMMARY_MATCHED"
 
@@ -173,7 +179,7 @@ def _unique_catalog_object(pairs: list[tuple[str, object]]) -> dict[str, object]
 
 def inspect_candidate_model_catalog(capture: PilotCapturedProcess) -> tuple[str, ...]:
     """Extract bounded exact IDs, not model availability or entitlement claims."""
-    text = _inventory_text(capture, maximum=131072)
+    text = _inventory_text(capture, maximum=CANDIDATE_CATALOG_MAX_BYTES)
     if text is None:
         return ()
     try:

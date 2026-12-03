@@ -27,15 +27,18 @@ from sddorchestrator.mo_models.api import (
     PilotNativeProtectionEvidence,
     PilotNativeRiskApproval,
     PilotSecurityRequest,
+    PilotTransportLimits,
     RunStatus,
 )
 from sddorchestrator.mo_models.native_process import (
     candidate_codex_args,
+    capture_bounded_process,
     inspect_local_candidate_policy,
     inspect_local_launch_review,
     inspect_local_native_canary,
 )
 from sddorchestrator.mo_models.pilot_security import (
+    CANDIDATE_CATALOG_MAX_BYTES,
     PilotSecurityPreflight,
     candidate_tool_policy_args,
     inspect_candidate_doctor,
@@ -714,7 +717,7 @@ class NativeLaunchReviewTests(TestCase):
                 ),
                 stderr_size_bytes=64,
             )
-            doctor = _metadata_capture(_DOCTOR_SUMMARY)
+            doctor = _metadata_capture(_OBSERVED_DOCTOR_SUMMARY)
             models = _metadata_capture(b'{"models":[{"slug":"fixture-model"},{"slug":"other"}]}')
             for model, expected in (
                 (None, "PILOT_LAUNCH_REVIEW_MATCHED"),
@@ -737,6 +740,13 @@ class NativeLaunchReviewTests(TestCase):
                     self.assertEqual(
                         ["--version", "features", "mcp", "sandbox", "doctor", "debug"],
                         [call.args[1][0] for call in capture.call_args_list],
+                    )
+                    self.assertTrue(capture.call_args_list[-1].kwargs["catalog_diagnostic"])
+                    self.assertTrue(
+                        all(
+                            not call.kwargs.get("catalog_diagnostic", False)
+                            for call in capture.call_args_list[:-1]
+                        )
                     )
                     for call in capture.call_args_list:
                         self.assertEqual(b"", call.kwargs["input_bytes"])
@@ -771,10 +781,123 @@ class NativeLaunchReviewTests(TestCase):
                 )
                 self.assertEqual(5, capture.call_count)
 
+    def test_catalog_capture_failures_are_distinct_and_never_match(self) -> None:
+        if os.name != "posix":
+            self.skipTest("POSIX owner-private directories required")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            home = root / "dedicated"
+            target = root / "repository"
+            home.mkdir(mode=0o700)
+            target.mkdir()
+            launcher = Path(sys.executable).resolve()
+            native = replace(
+                _metadata_capture(
+                    b"READ_ALLOWED\nMODIFY_DENIED\nCREATE_DENIED\nDELETE_DENIED\n" * 2
+                    + b"CANARY_FINISHED\n"
+                ),
+                stderr_size_bytes=64,
+            )
+            doctor = _metadata_capture(_OBSERVED_DOCTOR_SUMMARY)
+            catalog = _metadata_capture(b'{"models":[{"slug":"fixture-model"}]}')
+            for observed, suffix in (
+                (PilotCapturedProcess(), "NOT_STARTED"),
+                (replace(catalog, cleanup_confirmed=False), "CLEANUP_UNVERIFIED"),
+                (replace(catalog, cancelled=True), "CANCELLED"),
+                (replace(catalog, timed_out=True, exit_code=None), "TIMED_OUT"),
+                (replace(catalog, output_exceeded=True, exit_code=None), "OUTPUT_EXCEEDED"),
+                (replace(catalog, workspace_bytes=None), "WORKSPACE_UNVERIFIED"),
+                (replace(catalog, exit_code=None), "EXIT_UNVERIFIED"),
+                (replace(catalog, stderr_size_bytes=1), "STDERR_UNVERIFIED"),
+                (replace(catalog, stdout=b"{}"), "UNVERIFIED"),
+            ):
+                with (
+                    self.subTest(suffix=suffix),
+                    patch(
+                        "sddorchestrator.mo_models.native_process.capture_bounded_process",
+                        side_effect=(
+                            self.version,
+                            self.features,
+                            self.mcp,
+                            native,
+                            doctor,
+                            observed,
+                        ),
+                    ) as capture,
+                ):
+                    result = inspect_local_launch_review(
+                        launcher, codex_home=home, repository=target
+                    )
+                    self.assertEqual(f"PILOT_MODEL_CATALOG_{suffix}", result.reason)
+                    self.assertEqual((), result.model_ids)
+                    self.assertIsNone(result.installation_fingerprint)
+                    self.assertEqual(6, capture.call_count)
+
+    def test_metadata_catalog_ceiling_is_separate_from_model_limits(self) -> None:
+        if os.name != "posix":
+            self.skipTest("POSIX owner-private directories required")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            workspace = root / "workspace"
+            workspace.mkdir(mode=0o700)
+            launcher = root / "fixture-catalog"
+            args = ("debug", *candidate_tool_policy_args(), "models")
+            limits = PilotTransportLimits(timeout_seconds=10)
+
+            def run_catalog(
+                size: int,
+                *,
+                diagnostic: bool,
+                argv: tuple[str, ...] = args,
+                data: bytes = b"",
+            ) -> PilotCapturedProcess:
+                script = (
+                    'import json; print(json.dumps({"models": [{"slug": "fixture-model", '
+                    f'"fixture_metadata": "x" * {size}}}]}}))'
+                )
+                launcher.write_text(
+                    f"#!/bin/sh\nexec {shlex.quote(sys.executable)} -c {shlex.quote(script)}\n",
+                    encoding="utf-8",
+                )
+                launcher.chmod(0o700)
+                return capture_bounded_process(
+                    launcher,
+                    argv,
+                    workspace=workspace,
+                    environment={"PATH": "/usr/bin:/bin"},
+                    input_bytes=data,
+                    limits=limits,
+                    catalog_diagnostic=diagnostic,
+                )
+
+            ordinary = run_catalog(200000, diagnostic=False)
+            self.assertTrue(ordinary.output_exceeded)
+            self.assertLessEqual(len(ordinary.stdout), limits.max_output_bytes)
+            metadata = run_catalog(200000, diagnostic=True)
+            self.assertEqual(("fixture-model",), inspect_candidate_model_catalog(metadata))
+            self.assertGreater(len(metadata.stdout), 131072)
+            overflow = run_catalog(CANDIDATE_CATALOG_MAX_BYTES, diagnostic=True)
+            self.assertTrue(overflow.output_exceeded)
+            self.assertLessEqual(len(overflow.stdout), CANDIDATE_CATALOG_MAX_BYTES)
+            self.assertEqual((), inspect_candidate_model_catalog(overflow))
+            self.assertFalse(
+                run_catalog(200000, diagnostic=True, argv=("exec", "-")).process_started
+            )
+            self.assertFalse(
+                run_catalog(200000, diagnostic=True, data=b"not empty").process_started
+            )
+
     def test_doctor_rejects_conflicting_or_incomplete_policy(self) -> None:
         capture = _metadata_capture(_DOCTOR_SUMMARY)
         self.assertEqual("PILOT_DOCTOR_SUMMARY_MATCHED", inspect_candidate_doctor(capture))
+        self.assertEqual(
+            "PILOT_DOCTOR_SUMMARY_MATCHED",
+            inspect_candidate_doctor(_metadata_capture(_OBSERVED_DOCTOR_SUMMARY)),
+        )
         for data in (
+            _OBSERVED_DOCTOR_SUMMARY.replace(b"loaded", b"unknown"),
+            _OBSERVED_DOCTOR_SUMMARY.replace(b"approval Never", b"approval OnRequest"),
+            _OBSERVED_DOCTOR_SUMMARY.replace(b"no MCP servers configured", b"1 server (1 stdio)"),
             _DOCTOR_SUMMARY.replace(b"approval Never", b"approval OnRequest"),
             _DOCTOR_SUMMARY.replace(b"no MCP servers configured", b"1 server (1 stdio)"),
             _DOCTOR_SUMMARY.replace(b"auth is configured", b"auth missing"),
@@ -831,4 +954,14 @@ _DOCTOR_SUMMARY = (
     "  ✓ sandbox      no explicit filesystem paths to probe\n\n"
     "Connectivity\n"
     "  ✓ network      no proxy env vars\n"
+).encode("utf-8")
+
+_OBSERVED_DOCTOR_SUMMARY = (
+    "Codex Doctor v0.171.0 · macos-x86_64\n\n"
+    "Configuration\n"
+    "  ✓ config       loaded\n"
+    "  ✓ auth         auth is configured\n"
+    "  ✓ mcp          no MCP servers configured\n"
+    "  ✓ sandbox      restricted fs + restricted network · approval Never\n"
+    "  ✓ sandbox      no explicit filesystem paths to probe\n\n"
 ).encode("utf-8")
