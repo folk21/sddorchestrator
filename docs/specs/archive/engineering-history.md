@@ -191,7 +191,7 @@ required to preserve a future check result.
   after the release-documentation update, review the scoped result and use only
   the separately authorized `apatch` publication lifecycle. The active MVP-01
   checkpoint and `featureAcceptances` stay unchanged.
-- **Normative source:** [Live Pilot draft](../planned/codex-live-pilot/subspec.md#scoped-offline-foundation-release-decision-2026-11-24).
+- **Normative source:** [Live Pilot draft](../active/codex-live-pilot/subspec.md#scoped-offline-foundation-release-decision-2026-11-24).
 
 ## 2026-11-30 — Native Codex proposal-agent direction
 
@@ -208,7 +208,7 @@ required to preserve a future check result.
   authentication/tool policy, residual-risk acceptance, model entitlement and
   live event evidence remain open. Existing refusal-only adapters, checkpoint,
   task authorizations, acceptance and publication gates are unchanged.
-- **Normative source:** [Live Pilot draft](../planned/codex-live-pilot/subspec.md#candidate-operating-mode).
+- **Normative source:** [Live Pilot draft](../active/codex-live-pilot/subspec.md#candidate-operating-mode).
 
 ## 2026-11-30 — Stabilization before live execution
 
@@ -235,7 +235,7 @@ No live Codex, actual external-target local lifecycle, or product feature
 acceptance is implied. The developer accepted these residual limitations.
 See the [archived normative specification](workstreams/architecture-stabilization/subspec.md).
 
-The [Executor Foundation](../active/executor-foundation/subspec.md) is selected
+The [Executor Foundation](workstreams/executor-foundation/subspec.md) is selected
 in DESIGN; its existing implementation will be reviewed rather than rebuilt.
 Requirements approval, task authorization and acceptance remain separate.
 The transition is a manual governance change on the existing unfinished
@@ -250,4 +250,83 @@ metadata-only probe, refusal-only registry, guides and integration tests
 are reused rather than rebuilt. Final clean-HEAD canonical verification
 and developer acceptance remain separate. No live model invocation,
 agent-mode fallback, external `apatch` operation or publication is granted.
-See the [normative specification](../active/executor-foundation/subspec.md).
+See the [normative specification](workstreams/executor-foundation/subspec.md).
+
+## 2026-12-02 — Accept Executor Foundation and authorize Live Codex Pilot
+
+The developer reported passing tests and completion of commit, push and merge
+for the offline Foundation. The supplied clean `main` snapshot identifies
+`edeeff62f964f15640fada7246999ae5294db14c` (2026-12-02 09:29:29 UTC).
+The exact final-HEAD canonical CHK transcript was not supplied; verification
+is operator-reported, not independently observed. The developer explicitly
+accepted the bounded offline Foundation and approved LP-R01–LP-R08,
+LP-A01–LP-A06 and T01–T05 in dependency order.
+
+The [accepted Foundation](workstreams/executor-foundation/subspec.md) is archived;
+[Live Codex Pilot](../active/codex-live-pilot/subspec.md) is selected with T01
+blocked pending installed-CLI and native protection evidence. The existing
+refusal-only preflight, transport and registry remain in effect. Exact native
+policy, residual risks, authentication, model entitlement and live invocation
+are separate decisions. No individual product feature is promoted to verified,
+and no new publication or automatic `apatch` authority is granted.
+
+
+## 2026-12-02 — Native Codex diagnostic policy
+
+The operator reported Codex CLI 0.171.0 on Darwin x86_64, supported exec
+metadata flags, ChatGPT login and reachable provider endpoints. A native
+`codex sandbox --permission-profile :read-only` canary with a temporary
+CODEX_HOME completed with exit 0: reads succeeded, all six create/modify/delete
+attempts across two synthetic directories were denied, marker contents were
+unchanged, no new files existed and fixture cleanup completed. A prior canary
+with exit 2 and no execution markers did not establish protection. The
+ordinary configuration still listed MCP integrations despite an empty-table
+override; a clean CODEX_HOME listed none. The operator separately authenticated
+in a dedicated CODEX_HOME and reported an empty MCP list there. No raw user
+paths, config contents or credentials are retained here.
+
+The proposed native policy uses a dedicated operator-owned CODEX_HOME, explicit
+feature overrides, a minimal environment and version-specific metadata
+inspection. This is a candidate, not an approved effective exec policy. The
+canary establishes only the tested sandbox behavior, not tool-free execution
+or protection of all host paths under the actual authenticated exec command.
+The production gate remains refusal-only; exact effective configuration,
+model entitlement, risk acceptance, live authorization and authenticated
+fresh evidence remain open. See [T01](../active/codex-live-pilot/subspec.md#mvp02-lp-t01).
+
+## 2026-12-02 — Approve bounded synthetic native canary preparation
+
+The developer reported the candidate metadata diagnostic successful after
+PATCH 16 and explicitly approved the proposed `NATIVE_PROPOSAL_AGENT` policy,
+accepted the stated residual host-read, credential, process and network risks,
+and approved preparation of one synthetic canary. The exact diagnostic
+transcript and local final HEAD were not supplied. The accepted preparation
+limits are Codex 0.171.0, a dedicated operator-owned CODEX_HOME, read-only
+sandbox, no approval escalation, one model call, 120 seconds, 65536 output
+bytes, no retry, no real source disclosure and no Git or apatch mutation.
+
+The [Live Pilot decision](../active/codex-live-pilot/subspec.md#approved-synthetic-canary-preparation-2026-12-02)
+retains T01's blocked checkpoint. The reusable native fixture diagnostic
+checks fresh metadata and harmless denied writes together; its result is not
+proof of the exact authenticated exec configuration. T02's prepared synthetic
+experiment is not authorized for launch until the outstanding policy, model,
+usage and invocation gates are resolved. No production live execution or
+feature acceptance is granted.
+
+
+## 2026-12-03 — Review version-specific native configuration defaults
+
+The operator reported that the automated native fixture check after PATCH 17
+was normal; the exact reason-code transcript and current Git HEAD were not
+provided. The verified virtual source remains the December 2 main snapshot
+with the subsequent pilot overlays.
+
+Inspection of the upstream [Codex 0.171.0 exec implementation](https://raw.githubusercontent.com/openai/codex/rust-v0.171.0/codex-rs/exec/src/lib.rs)
+identified a configuration rebuild when the effective reviewer is AutoReview.
+The candidate shared overrides now explicitly select the user reviewer,
+OpenAI provider and ChatGPT authentication method, in addition to the existing
+approval and tool restrictions. These are requested controls, not observations
+of the installed effective exec configuration. Managed requirements still
+need independent review; no model entitlement, live invocation permission,
+or production eligibility follows from this source review. The current T01
+checkpoint remains blocked. See the [T01 plan](../active/codex-live-pilot/task_impl_plan_01_security_feasibility.md).

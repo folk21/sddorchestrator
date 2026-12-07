@@ -30,7 +30,7 @@ a way to bypass a populated local registry.
 
 ## Local branch and stage policy
 
-Use **one feature branch** for an unfinished workstream. Stabilization continues the existing native-policy branch after STS confirmation. An initial
+Use **one feature branch** for an unfinished workstream. Start a new workstream from a verified clean synchronized base. An initial
 approved handoff uses `APL,BRN`, while later eligible handoffs use a **new**
 ZIP with `APL` and `followup=true` on the same unfinished feature branch,
 without another `BRN`. Existing committed changes must not be reapplied.
@@ -104,9 +104,9 @@ coordinator waits for separately authorized restoration of the original clean
 pinned baseline before generating another candidate. It does not restore or
 replay a failed ZIP itself. See [session status](INSTALLATION.md#session-evidence-status-and-resume).
 
-## Live Pilot review-only handoff (draft)
+## Live Pilot review-only handoff
 
-The [Live Codex Pilot](specs/planned/codex-live-pilot/subspec.md) targets a
+The [Live Codex Pilot](specs/active/codex-live-pilot/subspec.md) targets a
 review-only ZIP through the existing candidate validation boundary. Offline
 fixtures do not grant live or local-operation authority. Independently review
 the actual ZIP, source identity and installed-tool evidence before any separate

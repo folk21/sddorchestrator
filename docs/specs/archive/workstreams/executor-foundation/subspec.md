@@ -6,15 +6,15 @@ description: Approved offline executor plugin, capability evidence, and fail-clo
 # MVP-02 — Executor Foundation
 
 - **Stage:** `MVP-02` (bounded Stage 2 workstream).
-- **Workstream:** `mvp-02-executor-foundation` (selected for offline verification).
-- **Status:** APPROVED on 2026-12-02 for bounded offline implementation and verification; acceptance remains pending.
+- **Workstream:** `mvp-02-executor-foundation` (completed offline workstream).
+- **Status:** APPROVED on 2026-12-02 for bounded offline implementation and verification; accepted and archived on 2026-12-02.
 - **Requirements approval:** APPROVED for EF-R01–EF-R08 and EF-A01–EF-A05 on 2026-12-02.
-- **Implementation authorization:** GRANTED on 2026-12-02 for `MVP02-EF-T01`, `MVP02-EF-T02`, `MVP02-EF-T03`, `MVP02-EF-T04`, and `MVP02-EF-T05` in the existing offline scope only; no live execution or publication.
-- **Acceptance:** PENDING; no new capability or task is accepted.
-- **Roadmap:** [Umbrella specification](../../umbrella_spec_sddorchestrator.md#20-delivery-stages).
-- **Related candidate policy:** [MVP-01 v2 draft](../../active/task-execution-loop/subspec.md#proposed-v2-amendment-cost-aware-execution-draft-not-operative), especially `MVP01-V2-R01`, `MVP01-V2-R02` and `MVP01-V2-A01`.
+- **Implementation authorization:** GRANTED on 2026-12-02 for `MVP02-EF-T01`, `MVP02-EF-T02`, `MVP02-EF-T03`, `MVP02-EF-T04`, and `MVP02-EF-T05` in the existing offline scope only; historical grant, no further dispatch.
+- **Acceptance:** ACCEPTED by the developer on 2026-12-02 for the bounded offline Foundation (T01–T05, EF-A01–EF-A05). See [engineering history](../../engineering-history.md) for operator-reported verification and source identity. No product-wide feature acceptance or live execution is granted.
+- **Roadmap:** [Umbrella specification](../../../umbrella_spec_sddorchestrator.md#20-delivery-stages).
+- **Related candidate policy:** [MVP-01 v2 draft](../../../active/task-execution-loop/subspec.md#proposed-v2-amendment-cost-aware-execution-draft-not-operative), especially `MVP01-V2-R01`, `MVP01-V2-R02` and `MVP01-V2-A01`.
 
-[Architecture stabilization](../../archive/workstreams/architecture-stabilization/subspec.md) is accepted for its bounded offline scope. The developer approved the requirements and authorized all five offline tasks. Reuse the existing implementation; final review and acceptance remain separate. No live execution is authorized.
+[Architecture stabilization](../architecture-stabilization/subspec.md) is accepted for its bounded offline scope. The developer approved the requirements, authorized all five offline tasks and accepted their bounded offline result. No live execution is authorized.
 
 ## Purpose and boundaries
 
@@ -175,7 +175,7 @@ Describe observed capabilities and limitations without implying live task execut
 
 Reconcile planned unit and integration assertions, run final configured checks, record evidence and leave acceptance to the developer.
 
-The source and task selection gates stay unchanged. The final review checkpoint
+The source and task selection gates stay unchanged. This archived workstream
 is not dispatchable; an approved plan alone never grants model privileges.
 
 ## Out of scope and activation gates
@@ -187,7 +187,7 @@ is not dispatchable; an approved plan alone never grants model privileges.
   `docs/specs/STATE.json`, either `AGENTS.md`, or accepted-feature records.
   Developer-directed checkpoint changes remain manual governance.
 - Requirements approval and offline task authorization are recorded above.
-  Final clean-HEAD verification and separate developer acceptance remain required.
+  Final verification was reported by the operator and the separate developer acceptance is recorded above; these are historical results, not evidence for a later HEAD.
 - The generic task and checkpoint validators established during stabilization
   support the selected Stage 2 workstream. Any remaining implementation defect
   discovered during review must return to its owning authorized CODE task.

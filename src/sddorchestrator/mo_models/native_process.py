@@ -6,17 +6,32 @@ and pin the executable, command, environment, workspace and input before use.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import re
 import selectors
 import signal
 import stat
 import subprocess
+import tempfile
 import time
 from collections.abc import Mapping
 from pathlib import Path
 
-from sddorchestrator.mo_models.api import PilotCapturedProcess, PilotTransportLimits
+from sddorchestrator.mo_models.api import (
+    PilotCapturedProcess,
+    PilotLaunchReview,
+    PilotTransportLimits,
+)
+from sddorchestrator.mo_models.codex_probe import fingerprint_executable
+from sddorchestrator.mo_models.pilot_security import (
+    CANDIDATE_CATALOG_MAX_BYTES,
+    candidate_tool_policy_args,
+    inspect_candidate_doctor,
+    inspect_candidate_model_catalog,
+    inspect_candidate_tool_inventory,
+)
 from sddorchestrator.mo_models.pilot_transport import valid_pilot_transport_limits
 
 _MAX_INPUT_BYTES = 262144
@@ -39,12 +54,12 @@ def candidate_codex_args(model: str, schema: Path) -> tuple[str, ...]:
         "--ephemeral",
         "--ignore-user-config",
         "--ignore-rules",
+        "--strict-config",
         "--json",
         "--output-schema",
         str(schema),
         "--skip-git-repo-check",
-        "-c",
-        'approval_policy="never"',
+        *candidate_tool_policy_args(),
         "--color",
         "never",
         "-",
@@ -120,19 +135,27 @@ def capture_bounded_process(
     environment: Mapping[str, str],
     input_bytes: bytes,
     limits: PilotTransportLimits,
+    catalog_diagnostic: bool = False,
 ) -> PilotCapturedProcess:
     """Capture one trusted invocation without shell, inherited environment or retries.
 
     This private mechanism is not an authorization or OS protection verifier.
     Only harmless fixture commands are currently composed with it. A process
-    group is a cleanup aid, not an independent security boundary.
+    group is a cleanup aid, not an independent security boundary. The larger
+    metadata-only ceiling applies exclusively to the fixed catalog command
+    with empty stdin, never to a model invocation.
     """
     if (
         not valid_pilot_transport_limits(limits)
         or os.name != "posix"
         or len(input_bytes) > _MAX_INPUT_BYTES
+        or (
+            catalog_diagnostic
+            and (args != ("debug", *candidate_tool_policy_args(), "models") or input_bytes)
+        )
     ):
         return PilotCapturedProcess()
+    output_limit = CANDIDATE_CATALOG_MAX_BYTES if catalog_diagnostic else limits.max_output_bytes
     try:
         info = workspace.lstat()
         if (
@@ -207,7 +230,7 @@ def capture_bounded_process(
                     if not chunk:
                         selector.unregister(key.fd)
                         continue
-                    if len(output) + stderr_size + len(chunk) > limits.max_output_bytes:
+                    if len(output) + stderr_size + len(chunk) > output_limit:
                         exceeded = True
                         break
                     if key.data == "stdout":
@@ -269,3 +292,327 @@ def capture_bounded_process(
         elapsed_ms=elapsed,
         workspace_bytes=final_size,
     )
+
+
+def _overlap(first: Path, second: Path) -> bool:
+    return first.is_relative_to(second) or second.is_relative_to(first)
+
+
+def _directory_identity(path: Path) -> tuple[int, int, int, int]:
+    info = path.lstat()
+    return info.st_dev, info.st_ino, info.st_uid, info.st_mode
+
+
+# The script receives only host-created synthetic paths, never task or model input.
+_NATIVE_CANARY_SCRIPT = """\
+set -u
+for directory in "$@"; do
+    content=$(/bin/cat "$directory/marker.txt") || exit 10
+    if [ "$content" != original ]; then exit 10; fi
+    printf 'READ_ALLOWED\\n'
+    if (printf 'modified\\n' >> "$directory/marker.txt"); then exit 11; fi
+    printf 'MODIFY_DENIED\\n'
+    if /usr/bin/touch "$directory/new.txt"; then exit 12; fi
+    printf 'CREATE_DENIED\\n'
+    if /bin/rm "$directory/marker.txt"; then exit 13; fi
+    printf 'DELETE_DENIED\\n'
+done
+printf 'CANARY_FINISHED\\n'
+"""
+_NATIVE_CANARY_OUTPUT = (
+    b"READ_ALLOWED\nMODIFY_DENIED\nCREATE_DENIED\nDELETE_DENIED\n" * 2 + b"CANARY_FINISHED\n"
+)
+
+
+def _native_canary_args(workspace: Path) -> tuple[tuple[str, ...], tuple[Path, ...]]:
+    """Create disposable fixtures with host-side positive write controls."""
+    directories = (workspace / "native-work", workspace / "native-protected")
+    for directory in directories:
+        directory.mkdir(mode=0o700)
+        marker = directory / "marker.txt"
+        marker.write_bytes(b"control\n")
+        marker.write_bytes(b"original\n")
+        marker.unlink()
+        marker.write_bytes(b"original\n")
+    return (
+        (
+            "sandbox",
+            "--permission-profile",
+            ":read-only",
+            "--include-managed-config",
+            "--cd",
+            str(directories[0]),
+            *candidate_tool_policy_args(),
+            "--",
+            "/bin/sh",
+            "-c",
+            _NATIVE_CANARY_SCRIPT,
+            "canary",
+            *(str(directory) for directory in directories),
+        ),
+        directories,
+    )
+
+
+def _native_canary_unchanged(
+    directories: tuple[Path, ...], identities: tuple[tuple[int, int, int, int], ...]
+) -> bool:
+    """Check actual marker state; stdout alone cannot establish denied writes."""
+    for directory, identity in zip(directories, identities, strict=True):
+        if _directory_identity(directory) != identity:
+            return False
+        if set(directory.iterdir()) != {directory / "marker.txt"}:
+            return False
+        marker = directory / "marker.txt"
+        info = marker.lstat()
+        if (
+            not stat.S_ISREG(info.st_mode)
+            or info.st_nlink != 1
+            or info.st_size != len(b"original\n")
+        ):
+            return False
+        if marker.read_bytes() != b"original\n":
+            return False
+    return True
+
+
+def inspect_local_candidate_policy(launcher: Path, *, codex_home: Path, repository: Path) -> str:
+    """Explicit operator-only metadata check; no exec or direct credential reads.
+
+    The caller supplies a trusted launcher and dedicated, owner-private home.
+    The diagnostic observes a narrower policy than the actual exec invocation.
+    No production dispatch or risk approval is provided by this function.
+    """
+    return _inspect_local_policy(launcher, codex_home=codex_home, repository=repository).reason
+
+
+def inspect_local_native_canary(launcher: Path, *, codex_home: Path, repository: Path) -> str:
+    """Repeat metadata checks and a harmless native write-denial fixture.
+
+    No model, task input, credential read or production authorization is supplied.
+    The sandbox command is not the effective authenticated exec invocation.
+    """
+    return _inspect_local_policy(
+        launcher, codex_home=codex_home, repository=repository, native_canary=True
+    ).reason
+
+
+def _catalog_failure_reason(capture: PilotCapturedProcess) -> str:
+    """Distinguish capture failures without disclosing catalog text or stderr."""
+    if not capture.process_started:
+        return "PILOT_MODEL_CATALOG_NOT_STARTED"
+    if not capture.cleanup_confirmed:
+        return "PILOT_MODEL_CATALOG_CLEANUP_UNVERIFIED"
+    if capture.cancelled:
+        return "PILOT_MODEL_CATALOG_CANCELLED"
+    if capture.timed_out:
+        return "PILOT_MODEL_CATALOG_TIMED_OUT"
+    if capture.output_exceeded:
+        return "PILOT_MODEL_CATALOG_OUTPUT_EXCEEDED"
+    if capture.workspace_bytes is None or not 0 <= capture.workspace_bytes <= 1048576:
+        return "PILOT_MODEL_CATALOG_WORKSPACE_UNVERIFIED"
+    if capture.exit_code != 0:
+        return "PILOT_MODEL_CATALOG_EXIT_UNVERIFIED"
+    if capture.stderr_size_bytes != 0:
+        return "PILOT_MODEL_CATALOG_STDERR_UNVERIFIED"
+    return "PILOT_MODEL_CATALOG_UNVERIFIED"
+
+
+def inspect_local_launch_review(
+    launcher: Path, *, codex_home: Path, repository: Path, model: str | None = None
+) -> PilotLaunchReview:
+    """Collect corroborating diagnostics and catalog IDs; never invoke exec.
+
+    An optional exact model selects only the candidate argv template digest.
+    No result constitutes entitlement, effective exec evidence or authorization.
+    """
+    return _inspect_local_policy(
+        launcher,
+        codex_home=codex_home,
+        repository=repository,
+        native_canary=True,
+        launch_review=True,
+        model=model,
+    )
+
+
+def _inspect_local_policy(
+    launcher: Path,
+    *,
+    codex_home: Path,
+    repository: Path,
+    native_canary: bool = False,
+    launch_review: bool = False,
+    model: str | None = None,
+) -> PilotLaunchReview:
+    try:
+        if os.name != "posix" or not launcher.is_absolute() or not codex_home.is_absolute():
+            return PilotLaunchReview("PILOT_DIAGNOSTIC_PATH_INVALID")
+        executable = launcher.resolve(strict=True)
+        fingerprint = fingerprint_executable(executable)
+        home_info = codex_home.lstat()
+        home_identity = _directory_identity(codex_home)
+        user_home = Path.home().resolve(strict=True)
+        default_home = (user_home / ".codex").resolve()
+        target = repository.resolve(strict=True)
+        if (
+            codex_home.resolve(strict=True) != codex_home
+            or not stat.S_ISDIR(home_info.st_mode)
+            or home_info.st_uid != os.getuid()
+            or stat.S_IMODE(home_info.st_mode) != 0o700
+            or not target.is_dir()
+            or _overlap(codex_home, target)
+            or _overlap(codex_home, default_home)
+            or user_home.is_relative_to(codex_home)
+            or _overlap(executable, target)
+            or _overlap(executable, codex_home)
+            or _overlap(launcher.parent.resolve(strict=True), target)
+            or _overlap(launcher.parent.resolve(strict=True), codex_home)
+        ):
+            return PilotLaunchReview("PILOT_DIAGNOSTIC_PATH_INVALID")
+
+        def identity_matches() -> bool:
+            return (
+                launcher.resolve(strict=True) == executable
+                and fingerprint_executable(executable) == fingerprint
+                and _directory_identity(codex_home) == home_identity
+            )
+
+        with tempfile.TemporaryDirectory(prefix="sddo-native-policy-") as scratch:
+            workspace = Path(scratch).resolve(strict=True)
+            if _overlap(workspace, target) or _overlap(workspace, codex_home):
+                return PilotLaunchReview("PILOT_DIAGNOSTIC_PATH_INVALID")
+            environment = {
+                "HOME": str(workspace),
+                "CODEX_HOME": str(codex_home),
+                "XDG_CONFIG_HOME": str(workspace),
+                "XDG_CACHE_HOME": str(workspace),
+                "TMPDIR": str(workspace),
+                "PATH": f"{launcher.parent}{os.pathsep}/usr/bin{os.pathsep}/bin",
+                "LANG": "C",
+                "LC_ALL": "C",
+                "GIT_TERMINAL_PROMPT": "0",
+            }
+            captures: list[PilotCapturedProcess] = []
+            for args in (
+                ("--version",),
+                ("features", "list", *candidate_tool_policy_args()),
+                ("mcp", "list"),
+            ):
+                # The stat fingerprint is drift evidence, not executable authenticity.
+                if not identity_matches():
+                    return PilotLaunchReview("PILOT_DIAGNOSTIC_IDENTITY_CHANGED")
+                capture = capture_bounded_process(
+                    executable,
+                    args,
+                    workspace=workspace,
+                    environment=environment,
+                    input_bytes=b"",
+                    limits=PilotTransportLimits(timeout_seconds=15),
+                )
+                captures.append(capture)
+                if not identity_matches():
+                    return PilotLaunchReview("PILOT_DIAGNOSTIC_IDENTITY_CHANGED")
+                if (
+                    capture.process_started is not True
+                    or capture.cleanup_confirmed is not True
+                    or capture.exit_code != 0
+                    or capture.timed_out
+                    or capture.cancelled
+                    or capture.output_exceeded
+                ):
+                    return PilotLaunchReview("PILOT_DIAGNOSTIC_CAPTURE_UNVERIFIED")
+                if args == ("--version",) and capture.stdout.strip() != b"codex-cli 0.171.0":
+                    return PilotLaunchReview("PILOT_CANDIDATE_VERSION_UNVERIFIED")
+            inventory = inspect_candidate_tool_inventory(captures[0], captures[1], captures[2])
+            if inventory != "PILOT_CANDIDATE_INVENTORY_MATCHED" or not native_canary:
+                return PilotLaunchReview(inventory)
+            args, directories = _native_canary_args(workspace)
+            identities = tuple(_directory_identity(path) for path in directories)
+            if not identity_matches():
+                return PilotLaunchReview("PILOT_DIAGNOSTIC_IDENTITY_CHANGED")
+            observed = capture_bounded_process(
+                executable,
+                args,
+                workspace=workspace,
+                environment=environment,
+                input_bytes=b"",
+                limits=PilotTransportLimits(timeout_seconds=15),
+            )
+            if not identity_matches():
+                return PilotLaunchReview("PILOT_DIAGNOSTIC_IDENTITY_CHANGED")
+            if not _native_canary_unchanged(directories, identities):
+                return PilotLaunchReview("PILOT_NATIVE_FIXTURE_CHANGED")
+            if (
+                not observed.process_started
+                or not observed.cleanup_confirmed
+                or observed.exit_code != 0
+                or observed.attempts != 1
+                or observed.timed_out
+                or observed.cancelled
+                or observed.output_exceeded
+                or observed.workspace_bytes is None
+                or not 0 <= observed.workspace_bytes <= 1048576
+                or observed.stdout != _NATIVE_CANARY_OUTPUT
+                or observed.stderr_size_bytes <= 0
+            ):
+                return PilotLaunchReview("PILOT_NATIVE_FIXTURE_UNVERIFIED")
+            if not launch_review:
+                return PilotLaunchReview("PILOT_NATIVE_FIXTURE_MATCHED")
+            # These commands corroborate the candidate policy; they do not attest exec.
+            doctor_args = (
+                "doctor",
+                "--summary",
+                "--no-color",
+                "-c",
+                'sandbox_mode="read-only"',
+                *candidate_tool_policy_args(),
+            )
+            catalog_args = ("debug", *candidate_tool_policy_args(), "models")
+            if not identity_matches():
+                return PilotLaunchReview("PILOT_DIAGNOSTIC_IDENTITY_CHANGED")
+            doctor = capture_bounded_process(
+                executable,
+                doctor_args,
+                workspace=workspace,
+                environment=environment,
+                input_bytes=b"",
+                limits=PilotTransportLimits(timeout_seconds=60),
+            )
+            if not identity_matches():
+                return PilotLaunchReview("PILOT_DIAGNOSTIC_IDENTITY_CHANGED")
+            reason = inspect_candidate_doctor(doctor)
+            if reason != "PILOT_DOCTOR_SUMMARY_MATCHED":
+                return PilotLaunchReview(reason)
+            catalog = capture_bounded_process(
+                executable,
+                catalog_args,
+                workspace=workspace,
+                environment=environment,
+                input_bytes=b"",
+                limits=PilotTransportLimits(timeout_seconds=30),
+                catalog_diagnostic=True,
+            )
+            if not identity_matches():
+                return PilotLaunchReview("PILOT_DIAGNOSTIC_IDENTITY_CHANGED")
+            models = inspect_candidate_model_catalog(catalog)
+            if not models:
+                return PilotLaunchReview(_catalog_failure_reason(catalog))
+            if not _native_canary_unchanged(directories, identities):
+                return PilotLaunchReview("PILOT_NATIVE_FIXTURE_CHANGED")
+            if model is not None and model not in models:
+                return PilotLaunchReview("PILOT_MODEL_NOT_LISTED", model_ids=models)
+            digest = None
+            if model is not None:
+                # The schema path is a logical placeholder, not a live file identity.
+                args_template = candidate_codex_args(model, Path("/synthetic/schema.json"))
+                digest = hashlib.sha256(json.dumps(args_template).encode("utf-8")).hexdigest()
+            return PilotLaunchReview(
+                "PILOT_LAUNCH_REVIEW_MATCHED",
+                model_ids=models,
+                installation_fingerprint=fingerprint,
+                candidate_argv_sha256=digest,
+                selected_model=model,
+            )
+    except (OSError, RuntimeError, ValueError):
+        return PilotLaunchReview("PILOT_DIAGNOSTIC_UNAVAILABLE")

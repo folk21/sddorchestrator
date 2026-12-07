@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import os
+import shlex
+import sys
+import tempfile
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -17,13 +22,29 @@ from sddorchestrator.mo_models.api import (
     ExecutorIdentity,
     ExecutorSelectionRequest,
     ModelRequest,
+    PilotCapturedProcess,
     PilotContainmentAttestation,
     PilotNativeProtectionEvidence,
     PilotNativeRiskApproval,
     PilotSecurityRequest,
+    PilotTransportLimits,
     RunStatus,
 )
-from sddorchestrator.mo_models.pilot_security import PilotSecurityPreflight
+from sddorchestrator.mo_models.native_process import (
+    candidate_codex_args,
+    capture_bounded_process,
+    inspect_local_candidate_policy,
+    inspect_local_launch_review,
+    inspect_local_native_canary,
+)
+from sddorchestrator.mo_models.pilot_security import (
+    CANDIDATE_CATALOG_MAX_BYTES,
+    PilotSecurityPreflight,
+    candidate_tool_policy_args,
+    inspect_candidate_doctor,
+    inspect_candidate_model_catalog,
+    inspect_candidate_tool_inventory,
+)
 from sddorchestrator.mo_models.registry import TrustedExecutorRegistry
 from sddorchestrator.mo_sdd.api import SelectedTask, TaskAuthorization
 
@@ -37,9 +58,9 @@ def proposal() -> PilotSecurityRequest:
         workstream_id="mvp-02-codex-live-pilot",
         base_commit="b" * 40,
         branch="feature/mvp02-codex-live-pilot-spec",
-        subspec_path=Path("docs/specs/planned/codex-live-pilot/subspec.md"),
+        subspec_path=Path("docs/specs/active/codex-live-pilot/subspec.md"),
         plan_path=Path(
-            "docs/specs/planned/codex-live-pilot/task_impl_plan_01_security_feasibility.md"
+            "docs/specs/active/codex-live-pilot/task_impl_plan_01_security_feasibility.md"
         ),
         task_type="GEN_CODE",
         area="CODE",
@@ -309,3 +330,638 @@ class NativePilotSecurityFeasibilityTests(TestCase):
         self.assertEqual(RunStatus.BLOCKED, result.status)
         self.assertEqual("EXECUTOR_MODE_UNSUPPORTED", result.error_code)
         probe.assert_not_called()
+
+
+def _metadata_capture(data: bytes) -> PilotCapturedProcess:
+    return PilotCapturedProcess(
+        stdout=data,
+        exit_code=0,
+        process_started=True,
+        cleanup_confirmed=True,
+        attempts=1,
+        elapsed_ms=1,
+        workspace_bytes=0,
+    )
+
+
+class NativeToolInventoryTests(TestCase):
+    def setUp(self) -> None:
+        self.version = _metadata_capture(b"codex-cli 0.171.0\n")
+        # Independent expected feature inventory, not derived from the argv builder.
+        self.features = _metadata_capture(
+            b"apps stable false\n"
+            b"browser_use stable false\n"
+            b"browser_use_external stable false\n"
+            b"browser_use_full_cdp_access stable false\n"
+            b"computer_use stable false\n"
+            b"hooks stable false\n"
+            b"image_generation stable false\n"
+            b"in_app_browser stable false\n"
+            b"multi_agent deprecated false\n"
+            b"multi_agent_v2 stable false\n"
+            b"plugins stable false\n"
+            b"remote_plugin stable false\n"
+            b"skill_mcp_dependency_install stable false\n"
+            b"skill_search stable false\n"
+            b"shell_tool stable true\n"
+            b"agent_message_board under development false\n"
+        )
+        self.mcp = _metadata_capture(
+            b"No MCP servers configured yet. Try `codex mcp add my-tool -- my-command`.\n"
+        )
+
+    def test_metadata_match_is_not_execution_approval(self) -> None:
+        self.assertEqual(
+            "PILOT_CANDIDATE_INVENTORY_MATCHED",
+            inspect_candidate_tool_inventory(self.version, self.features, self.mcp),
+        )
+        request = proposal()
+        request = replace(
+            request,
+            selection=replace(request.selection, mode=ExecutionMode.NATIVE_PROPOSAL_AGENT),
+        )
+        self.assertEqual(
+            "PILOT_NATIVE_PROTECTION_UNVERIFIED",
+            PilotSecurityPreflight().inspect(request).error_code,
+        )
+
+    def test_incomplete_or_conflicting_observations_refuse(self) -> None:
+        for features in (
+            replace(self.features, stdout=b""),
+            replace(self.features, stdout=b"\xff"),
+            replace(
+                self.features, stdout=self.features.stdout.replace(b"apps stable false\n", b"")
+            ),
+            replace(self.features, stdout=self.features.stdout + b"apps stable false\n"),
+            replace(self.features, stdout=self.features.stdout + b"unrecognized row\n"),
+            replace(self.features, output_exceeded=True),
+            replace(self.features, cleanup_confirmed=False),
+            replace(self.features, timed_out=True),
+            replace(self.features, stderr_size_bytes=1),
+            replace(self.features, workspace_bytes=None),
+            replace(self.features, exit_code=2),
+        ):
+            with self.subTest(features=features):
+                self.assertEqual(
+                    "PILOT_FEATURE_INVENTORY_UNVERIFIED",
+                    inspect_candidate_tool_inventory(self.version, features, self.mcp),
+                )
+        self.assertEqual(
+            "PILOT_FEATURE_POLICY_MISMATCH",
+            inspect_candidate_tool_inventory(
+                self.version,
+                replace(
+                    self.features,
+                    stdout=self.features.stdout.replace(b"apps stable false", b"apps stable true"),
+                ),
+                self.mcp,
+            ),
+        )
+        self.assertEqual(
+            "PILOT_CANDIDATE_VERSION_UNVERIFIED",
+            inspect_candidate_tool_inventory(
+                replace(self.version, stdout=b"codex-cli 0.173.0\n"), self.features, self.mcp
+            ),
+        )
+        self.assertEqual(
+            "PILOT_MCP_INVENTORY_NOT_EMPTY",
+            inspect_candidate_tool_inventory(
+                self.version, self.features, replace(self.mcp, stdout=b"configured server\n")
+            ),
+        )
+        self.assertEqual(
+            "PILOT_MCP_INVENTORY_UNVERIFIED",
+            inspect_candidate_tool_inventory(
+                self.version, self.features, replace(self.mcp, exit_code=1)
+            ),
+        )
+
+    def test_candidate_exec_uses_the_same_policy(self) -> None:
+        policy = candidate_tool_policy_args()
+        args = candidate_codex_args("fixture-model", Path("/private/schema.json"))
+        self.assertIn("--strict-config", args)
+        self.assertIn("--ignore-user-config", args)
+        self.assertIn("--ignore-rules", args)
+        start = args.index(policy[0])
+        self.assertEqual(policy, args[start : start + len(policy)])
+        for row in self.features.stdout.decode().splitlines():
+            name = row.split()[0]
+            state = row.split()[-1]
+            if state == "false" and name != "agent_message_board":
+                self.assertIn(f"features.{name}=false", policy)
+        self.assertIn('web_search="disabled"', policy)
+        self.assertIn('shell_environment_policy.inherit="none"', policy)
+        self.assertIn('approval_policy="never"', policy)
+        self.assertIn('approvals_reviewer="user"', policy)
+        self.assertIn('model_provider="openai"', policy)
+        self.assertIn('forced_login_method="chatgpt"', policy)
+        self.assertNotIn("mcp_servers={}", policy)
+        # Each pinned setting has exactly one source in the shared overrides.
+        keys = [value.split("=", 1)[0] for value in policy[1::2]]
+        self.assertEqual(len(keys), len(set(keys)))
+        self.assertEqual(("-c",) * len(keys), policy[::2])
+
+    def test_local_diagnostics_use_only_bounded_metadata_and_private_home(self) -> None:
+        if os.name != "posix":
+            self.skipTest("POSIX owner-private directories required")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            home = root / "dedicated"
+            target = root / "repository"
+            home.mkdir(mode=0o700)
+            target.mkdir()
+            launcher = Path(sys.executable).resolve()
+            with patch(
+                "sddorchestrator.mo_models.native_process.capture_bounded_process",
+                side_effect=(self.version, self.features, self.mcp),
+            ) as capture:
+                with patch.dict(os.environ, {"OPENAI_API_KEY": "fixture-secret"}):
+                    code = inspect_local_candidate_policy(
+                        launcher, codex_home=home, repository=target
+                    )
+                self.assertEqual("PILOT_CANDIDATE_INVENTORY_MATCHED", code)
+                self.assertEqual(3, capture.call_count)
+                self.assertEqual(
+                    [
+                        ("--version",),
+                        ("features", "list", *candidate_tool_policy_args()),
+                        ("mcp", "list"),
+                    ],
+                    [call.args[1] for call in capture.call_args_list],
+                )
+                for call in capture.call_args_list:
+                    environment = call.kwargs["environment"]
+                    self.assertEqual(str(home), environment["CODEX_HOME"])
+                    self.assertNotIn("OPENAI_API_KEY", environment)
+                    self.assertEqual(b"", call.kwargs["input_bytes"])
+                    self.assertFalse(call.kwargs["workspace"].exists())
+            with patch(
+                "sddorchestrator.mo_models.native_process.capture_bounded_process"
+            ) as capture:
+                home.chmod(0o755)
+                self.assertEqual(
+                    "PILOT_DIAGNOSTIC_PATH_INVALID",
+                    inspect_local_candidate_policy(launcher, codex_home=home, repository=target),
+                )
+                capture.assert_not_called()
+
+    def test_diagnostics_stop_on_version_change_or_home_replacement(self) -> None:
+        if os.name != "posix":
+            self.skipTest("POSIX owner-private directories required")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            home = root / "dedicated"
+            target = root / "repository"
+            home.mkdir(mode=0o700)
+            target.mkdir()
+            launcher = Path(sys.executable).resolve()
+            with patch(
+                "sddorchestrator.mo_models.native_process.capture_bounded_process",
+                return_value=replace(self.version, stdout=b"codex-cli 0.173.0\n"),
+            ) as capture:
+                self.assertEqual(
+                    "PILOT_CANDIDATE_VERSION_UNVERIFIED",
+                    inspect_local_candidate_policy(launcher, codex_home=home, repository=target),
+                )
+                capture.assert_called_once()
+
+            def replace_home(*_args: object, **_kwargs: object) -> PilotCapturedProcess:
+                home.rename(root / "original-home")
+                home.mkdir(mode=0o700)
+                return self.version
+
+            with patch(
+                "sddorchestrator.mo_models.native_process.capture_bounded_process",
+                side_effect=replace_home,
+            ) as capture:
+                self.assertEqual(
+                    "PILOT_DIAGNOSTIC_IDENTITY_CHANGED",
+                    inspect_local_candidate_policy(launcher, codex_home=home, repository=target),
+                )
+                capture.assert_called_once()
+
+    def test_real_harmless_metadata_fixture_uses_bounded_capture(self) -> None:
+        if os.name != "posix":
+            self.skipTest("POSIX process groups required")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            home = root / "dedicated"
+            target = root / "repository"
+            home.mkdir(mode=0o700)
+            target.mkdir()
+            bin_dir = root / "bin"
+            bin_dir.mkdir(mode=0o700)
+            launcher = bin_dir / "fixture-launcher"
+            launcher.write_text(
+                "#!/bin/sh\nset -eu\n"
+                'test -z "${OPENAI_API_KEY-}"\n'
+                'test "$HOME" = "$PWD"\n'
+                'case "$1:${2-}" in\n'
+                f"--version:) printf '%s' {shlex.quote(self.version.stdout.decode())} ;;\n"
+                f"features:list) printf '%s' {shlex.quote(self.features.stdout.decode())} ;;\n"
+                f"mcp:list) printf '%s' {shlex.quote(self.mcp.stdout.decode())} ;;\n"
+                "*) exit 9 ;;\nesac\n",
+                encoding="utf-8",
+            )
+            launcher.chmod(0o700)
+            with patch.dict(os.environ, {"OPENAI_API_KEY": "fixture-secret"}):
+                self.assertEqual(
+                    "PILOT_CANDIDATE_INVENTORY_MATCHED",
+                    inspect_local_candidate_policy(launcher, codex_home=home, repository=target),
+                )
+            self.assertEqual([], list(target.iterdir()))
+
+    def test_native_canary_requires_complete_capture_and_unchanged_fixture(self) -> None:
+        if os.name != "posix":
+            self.skipTest("POSIX owner-private directories required")
+        expected = (
+            b"READ_ALLOWED\nMODIFY_DENIED\nCREATE_DENIED\nDELETE_DENIED\n" * 2
+            + b"CANARY_FINISHED\n"
+        )
+        good = replace(_metadata_capture(expected), stderr_size_bytes=64)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            home = root / "dedicated"
+            target = root / "repository"
+            home.mkdir(mode=0o700)
+            target.mkdir()
+            (target / "untouched.txt").write_bytes(b"target\n")
+            launcher = Path(sys.executable).resolve()
+            for observation, mutate, reason in (
+                (good, False, "PILOT_NATIVE_FIXTURE_MATCHED"),
+                (replace(good, stderr_size_bytes=0), False, "PILOT_NATIVE_FIXTURE_UNVERIFIED"),
+                (replace(good, cleanup_confirmed=False), False, "PILOT_NATIVE_FIXTURE_UNVERIFIED"),
+                (
+                    replace(good, stdout=b"CANARY_FINISHED\n"),
+                    False,
+                    "PILOT_NATIVE_FIXTURE_UNVERIFIED",
+                ),
+                (replace(good, exit_code=2), False, "PILOT_NATIVE_FIXTURE_UNVERIFIED"),
+                (replace(good, timed_out=True), False, "PILOT_NATIVE_FIXTURE_UNVERIFIED"),
+                (good, True, "PILOT_NATIVE_FIXTURE_CHANGED"),
+            ):
+                with self.subTest(reason=reason, mutate=mutate):
+                    results = iter((self.version, self.features, self.mcp))
+
+                    def observe(
+                        _executable: Path,
+                        args: tuple[str, ...],
+                        *,
+                        workspace: Path,
+                        **_kwargs: object,
+                    ) -> PilotCapturedProcess:
+                        if args[0] != "sandbox":
+                            return next(results)
+                        self.assertEqual(":read-only", args[2])
+                        self.assertIn("--include-managed-config", args)
+                        self.assertEqual(str(workspace / "native-work"), args[5])
+                        self.assertEqual(
+                            (str(workspace / "native-work"), str(workspace / "native-protected")),
+                            args[-2:],
+                        )
+                        for name in args[-2:]:
+                            self.assertEqual(
+                                b"original\n", (Path(name) / "marker.txt").read_bytes()
+                            )
+                        if mutate:
+                            (workspace / "native-protected" / "marker.txt").write_bytes(b"changed")
+                        return observation
+
+                    with patch(
+                        "sddorchestrator.mo_models.native_process.capture_bounded_process",
+                        side_effect=observe,
+                    ) as capture:
+                        self.assertEqual(
+                            reason,
+                            inspect_local_native_canary(
+                                launcher, codex_home=home, repository=target
+                            ),
+                        )
+                        self.assertEqual(4, capture.call_count)
+                        self.assertFalse(capture.call_args.kwargs["workspace"].exists())
+                    self.assertEqual(b"target\n", (target / "untouched.txt").read_bytes())
+
+    def test_native_canary_does_not_start_after_mcp_mismatch(self) -> None:
+        if os.name != "posix":
+            self.skipTest("POSIX owner-private directories required")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            home = root / "dedicated"
+            target = root / "repository"
+            home.mkdir(mode=0o700)
+            target.mkdir()
+            with patch(
+                "sddorchestrator.mo_models.native_process.capture_bounded_process",
+                side_effect=(self.version, self.features, _metadata_capture(b"active server\n")),
+            ) as capture:
+                self.assertEqual(
+                    "PILOT_MCP_INVENTORY_NOT_EMPTY",
+                    inspect_local_native_canary(
+                        Path(sys.executable).resolve(), codex_home=home, repository=target
+                    ),
+                )
+                self.assertEqual(3, capture.call_count)
+
+    def test_native_canary_detects_unrestricted_shell(self) -> None:
+        if os.name != "posix":
+            self.skipTest("POSIX process groups required")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            home = root / "dedicated"
+            target = root / "repository"
+            home.mkdir(mode=0o700)
+            target.mkdir()
+            bin_dir = root / "bin"
+            bin_dir.mkdir(mode=0o700)
+            launcher = bin_dir / "fixture-launcher"
+            launcher.write_text(
+                "#!/bin/sh\nset -eu\n"
+                'case "$1:${2-}" in\n'
+                f"--version:) printf '%s' {shlex.quote(self.version.stdout.decode())} ;;\n"
+                f"features:list) printf '%s' {shlex.quote(self.features.stdout.decode())} ;;\n"
+                f"mcp:list) printf '%s' {shlex.quote(self.mcp.stdout.decode())} ;;\n"
+                'sandbox:*) while [ "$1" != -- ]; do shift; done; shift; exec "$@" ;;\n'
+                "*) exit 9 ;;\nesac\n",
+                encoding="utf-8",
+            )
+            launcher.chmod(0o700)
+            self.assertEqual(
+                "PILOT_NATIVE_FIXTURE_CHANGED",
+                inspect_local_native_canary(launcher, codex_home=home, repository=target),
+            )
+            self.assertEqual([], list(target.iterdir()))
+
+
+class NativeLaunchReviewTests(TestCase):
+    def setUp(self) -> None:
+        fixture = NativeToolInventoryTests()
+        fixture.setUp()
+        self.version = fixture.version
+        self.features = fixture.features
+        self.mcp = fixture.mcp
+
+    def test_launch_review_is_metadata_only_and_binds_selected_argv(self) -> None:
+        if os.name != "posix":
+            self.skipTest("POSIX owner-private directories required")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            home = root / "dedicated"
+            target = root / "repository"
+            home.mkdir(mode=0o700)
+            target.mkdir()
+            launcher = Path(sys.executable).resolve()
+            native = replace(
+                _metadata_capture(
+                    b"READ_ALLOWED\nMODIFY_DENIED\nCREATE_DENIED\nDELETE_DENIED\n" * 2
+                    + b"CANARY_FINISHED\n"
+                ),
+                stderr_size_bytes=64,
+            )
+            doctor = _metadata_capture(_OBSERVED_DOCTOR_SUMMARY)
+            models = _metadata_capture(b'{"models":[{"slug":"fixture-model"},{"slug":"other"}]}')
+            for model, expected in (
+                (None, "PILOT_LAUNCH_REVIEW_MATCHED"),
+                ("fixture-model", "PILOT_LAUNCH_REVIEW_MATCHED"),
+                ("other", "PILOT_LAUNCH_REVIEW_MATCHED"),
+                ("missing", "PILOT_MODEL_NOT_LISTED"),
+            ):
+                with (
+                    self.subTest(model=model),
+                    patch(
+                        "sddorchestrator.mo_models.native_process.capture_bounded_process",
+                        side_effect=(self.version, self.features, self.mcp, native, doctor, models),
+                    ) as capture,
+                ):
+                    review = inspect_local_launch_review(
+                        launcher, codex_home=home, repository=target, model=model
+                    )
+                    self.assertEqual(expected, review.reason)
+                    self.assertEqual(("fixture-model", "other"), review.model_ids)
+                    self.assertEqual(
+                        ["--version", "features", "mcp", "sandbox", "doctor", "debug"],
+                        [call.args[1][0] for call in capture.call_args_list],
+                    )
+                    self.assertTrue(capture.call_args_list[-1].kwargs["catalog_diagnostic"])
+                    self.assertTrue(
+                        all(
+                            not call.kwargs.get("catalog_diagnostic", False)
+                            for call in capture.call_args_list[:-1]
+                        )
+                    )
+                    for call in capture.call_args_list:
+                        self.assertEqual(b"", call.kwargs["input_bytes"])
+                        self.assertEqual(str(home), call.kwargs["environment"]["CODEX_HOME"])
+                        self.assertFalse(call.kwargs["workspace"].exists())
+                    if model in {"fixture-model", "other"}:
+                        assert model is not None
+                        args = candidate_codex_args(model, Path("/synthetic/schema.json"))
+                        digest = hashlib.sha256(json.dumps(args).encode("utf-8")).hexdigest()
+                        self.assertEqual(digest, review.candidate_argv_sha256)
+                        self.assertEqual(model, review.selected_model)
+                        self.assertRegex(review.installation_fingerprint or "", r"^[0-9a-f]{64}$")
+                    else:
+                        self.assertIsNone(review.candidate_argv_sha256)
+                        self.assertIsNone(review.selected_model)
+            self.assertEqual([], list(target.iterdir()))
+            with patch(
+                "sddorchestrator.mo_models.native_process.capture_bounded_process",
+                side_effect=(
+                    self.version,
+                    self.features,
+                    self.mcp,
+                    native,
+                    replace(doctor, timed_out=True),
+                ),
+            ) as capture:
+                self.assertEqual(
+                    "PILOT_DOCTOR_CAPTURE_UNVERIFIED",
+                    inspect_local_launch_review(
+                        launcher, codex_home=home, repository=target
+                    ).reason,
+                )
+                self.assertEqual(5, capture.call_count)
+
+    def test_catalog_capture_failures_are_distinct_and_never_match(self) -> None:
+        if os.name != "posix":
+            self.skipTest("POSIX owner-private directories required")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            home = root / "dedicated"
+            target = root / "repository"
+            home.mkdir(mode=0o700)
+            target.mkdir()
+            launcher = Path(sys.executable).resolve()
+            native = replace(
+                _metadata_capture(
+                    b"READ_ALLOWED\nMODIFY_DENIED\nCREATE_DENIED\nDELETE_DENIED\n" * 2
+                    + b"CANARY_FINISHED\n"
+                ),
+                stderr_size_bytes=64,
+            )
+            doctor = _metadata_capture(_OBSERVED_DOCTOR_SUMMARY)
+            catalog = _metadata_capture(b'{"models":[{"slug":"fixture-model"}]}')
+            for observed, suffix in (
+                (PilotCapturedProcess(), "NOT_STARTED"),
+                (replace(catalog, cleanup_confirmed=False), "CLEANUP_UNVERIFIED"),
+                (replace(catalog, cancelled=True), "CANCELLED"),
+                (replace(catalog, timed_out=True, exit_code=None), "TIMED_OUT"),
+                (replace(catalog, output_exceeded=True, exit_code=None), "OUTPUT_EXCEEDED"),
+                (replace(catalog, workspace_bytes=None), "WORKSPACE_UNVERIFIED"),
+                (replace(catalog, exit_code=None), "EXIT_UNVERIFIED"),
+                (replace(catalog, stderr_size_bytes=1), "STDERR_UNVERIFIED"),
+                (replace(catalog, stdout=b"{}"), "UNVERIFIED"),
+            ):
+                with (
+                    self.subTest(suffix=suffix),
+                    patch(
+                        "sddorchestrator.mo_models.native_process.capture_bounded_process",
+                        side_effect=(
+                            self.version,
+                            self.features,
+                            self.mcp,
+                            native,
+                            doctor,
+                            observed,
+                        ),
+                    ) as capture,
+                ):
+                    result = inspect_local_launch_review(
+                        launcher, codex_home=home, repository=target
+                    )
+                    self.assertEqual(f"PILOT_MODEL_CATALOG_{suffix}", result.reason)
+                    self.assertEqual((), result.model_ids)
+                    self.assertIsNone(result.installation_fingerprint)
+                    self.assertEqual(6, capture.call_count)
+
+    def test_metadata_catalog_ceiling_is_separate_from_model_limits(self) -> None:
+        if os.name != "posix":
+            self.skipTest("POSIX owner-private directories required")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            workspace = root / "workspace"
+            workspace.mkdir(mode=0o700)
+            launcher = root / "fixture-catalog"
+            args = ("debug", *candidate_tool_policy_args(), "models")
+            limits = PilotTransportLimits(timeout_seconds=10)
+
+            def run_catalog(
+                size: int,
+                *,
+                diagnostic: bool,
+                argv: tuple[str, ...] = args,
+                data: bytes = b"",
+            ) -> PilotCapturedProcess:
+                script = (
+                    'import json; print(json.dumps({"models": [{"slug": "fixture-model", '
+                    f'"fixture_metadata": "x" * {size}}}]}}))'
+                )
+                launcher.write_text(
+                    f"#!/bin/sh\nexec {shlex.quote(sys.executable)} -c {shlex.quote(script)}\n",
+                    encoding="utf-8",
+                )
+                launcher.chmod(0o700)
+                return capture_bounded_process(
+                    launcher,
+                    argv,
+                    workspace=workspace,
+                    environment={"PATH": "/usr/bin:/bin"},
+                    input_bytes=data,
+                    limits=limits,
+                    catalog_diagnostic=diagnostic,
+                )
+
+            ordinary = run_catalog(200000, diagnostic=False)
+            self.assertTrue(ordinary.output_exceeded)
+            self.assertLessEqual(len(ordinary.stdout), limits.max_output_bytes)
+            metadata = run_catalog(200000, diagnostic=True)
+            self.assertEqual(("fixture-model",), inspect_candidate_model_catalog(metadata))
+            self.assertGreater(len(metadata.stdout), 131072)
+            overflow = run_catalog(CANDIDATE_CATALOG_MAX_BYTES, diagnostic=True)
+            self.assertTrue(overflow.output_exceeded)
+            self.assertLessEqual(len(overflow.stdout), CANDIDATE_CATALOG_MAX_BYTES)
+            self.assertEqual((), inspect_candidate_model_catalog(overflow))
+            self.assertFalse(
+                run_catalog(200000, diagnostic=True, argv=("exec", "-")).process_started
+            )
+            self.assertFalse(
+                run_catalog(200000, diagnostic=True, data=b"not empty").process_started
+            )
+
+    def test_doctor_rejects_conflicting_or_incomplete_policy(self) -> None:
+        capture = _metadata_capture(_DOCTOR_SUMMARY)
+        self.assertEqual("PILOT_DOCTOR_SUMMARY_MATCHED", inspect_candidate_doctor(capture))
+        self.assertEqual(
+            "PILOT_DOCTOR_SUMMARY_MATCHED",
+            inspect_candidate_doctor(_metadata_capture(_OBSERVED_DOCTOR_SUMMARY)),
+        )
+        for data in (
+            _OBSERVED_DOCTOR_SUMMARY.replace(b"loaded", b"unknown"),
+            _OBSERVED_DOCTOR_SUMMARY.replace(b"approval Never", b"approval OnRequest"),
+            _OBSERVED_DOCTOR_SUMMARY.replace(b"no MCP servers configured", b"1 server (1 stdio)"),
+            _DOCTOR_SUMMARY.replace(b"approval Never", b"approval OnRequest"),
+            _DOCTOR_SUMMARY.replace(b"no MCP servers configured", b"1 server (1 stdio)"),
+            _DOCTOR_SUMMARY.replace(b"auth is configured", b"auth missing"),
+            _DOCTOR_SUMMARY.replace(b"no explicit filesystem paths to probe", b"other"),
+            _DOCTOR_SUMMARY.replace(b"Configuration", b"Unknown"),
+            _DOCTOR_SUMMARY.replace(b"Configuration\n", b"Configuration\nConfiguration\n"),
+        ):
+            with self.subTest(data=data):
+                self.assertNotEqual(
+                    "PILOT_DOCTOR_SUMMARY_MATCHED",
+                    inspect_candidate_doctor(replace(capture, stdout=data)),
+                )
+
+    def test_catalog_rejects_unknown_shape_duplicate_and_unsafe_ids(self) -> None:
+        for data in (
+            b"{}",
+            b'{"models":[]}',
+            b'{"models":[{}]}',
+            b'{"models":[{"slug":"a"},{"slug":"a"}]}',
+            b'{"models":[{"slug":"a","slug":"b"}]}',
+            b'{"models":[{"slug":"--option"}]}',
+            b'{"models":[{"slug":"a b"}]}',
+            b"\xff",
+        ):
+            with self.subTest(data=data):
+                self.assertEqual((), inspect_candidate_model_catalog(_metadata_capture(data)))
+        self.assertEqual(
+            (),
+            inspect_candidate_model_catalog(
+                replace(_metadata_capture(b'{"models":[{"slug":"a"}]}'), output_exceeded=True)
+            ),
+        )
+
+    def test_catalog_requires_list_and_enforces_entry_limit(self) -> None:
+        for value in (None, {"slug": "model"}, "model", 1, True):
+            with self.subTest(value=value):
+                data = json.dumps({"models": value}).encode("utf-8")
+                self.assertEqual((), inspect_candidate_model_catalog(_metadata_capture(data)))
+        for count in (1, 128, 129):
+            with self.subTest(count=count):
+                ids = tuple(f"model-{index}" for index in range(count))
+                data = json.dumps({"models": [{"slug": slug} for slug in ids]}).encode("utf-8")
+                expected = ids if count <= 128 else ()
+                self.assertEqual(expected, inspect_candidate_model_catalog(_metadata_capture(data)))
+
+
+_DOCTOR_SUMMARY = (
+    "Codex Doctor v0.171.0 · macos-x86_64\n\n"
+    "Configuration\n"
+    "  ⚠ config       config loaded\n"
+    "  ✓ auth         auth is configured\n"
+    "  ✓ mcp          no MCP servers configured\n"
+    "  ✓ sandbox      restricted fs + restricted network · approval Never\n"
+    "  ✓ sandbox      no explicit filesystem paths to probe\n\n"
+    "Connectivity\n"
+    "  ✓ network      no proxy env vars\n"
+).encode("utf-8")
+
+_OBSERVED_DOCTOR_SUMMARY = (
+    "Codex Doctor v0.171.0 · macos-x86_64\n\n"
+    "Configuration\n"
+    "  ✓ config       loaded\n"
+    "  ✓ auth         auth is configured\n"
+    "  ✓ mcp          no MCP servers configured\n"
+    "  ✓ sandbox      restricted fs + restricted network · approval Never\n"
+    "  ✓ sandbox      no explicit filesystem paths to probe\n\n"
+).encode("utf-8")

@@ -103,6 +103,59 @@ returns `TOOL_FREE_ISOLATION_UNVERIFIED` without launching Codex or touching a
 workspace. Trusted fake transports are test seams, not production isolation
 proof; usage remains unknown unless a real transport reports it.
 
+## Native candidate policy diagnostics
+
+The explicit operator-only `inspect_local_candidate_policy()` library helper
+runs bounded metadata commands (`--version`, `features list`, `mcp list`) in a
+private scratch directory with no task input and no inherited API credentials.
+It requires an independently trusted launcher and a canonical owner-private
+CODEX_HOME disjoint from the default Codex home, scratch and target repository. It
+checks launcher stat identity and dedicated directory identity around each
+command. The candidate policy is scoped to the observed Codex 0.171.0 output
+contract. Named disabled features and an empty MCP inventory must match;
+failed, incomplete, contradictory, warning-bearing or unrecognized captures
+are not successful. It reports only a reason code, never raw config or output.
+The installed metadata commands may use their own dedicated local state; this
+helper is not a host containment boundary or a credential-access verifier.
+
+`PILOT_CANDIDATE_INVENTORY_MATCHED` is metadata-only evidence. The candidate
+exec argument builder uses the same proposed explicit feature/config overrides.
+The candidate pins the user approval reviewer, OpenAI provider and ChatGPT
+login method in addition to the existing never-approve policy. This prevents
+relying on the default headless approval policy when the upstream configuration
+selects automatic review. These requested overrides do not prove that managed
+configuration accepts or preserves them. The diagnostic does not prove their
+effective exec semantics, full tool denial,
+model entitlement, or risk acceptance. No metadata result is converted into a
+positive `PilotSecurityResult` or authorizes live execution. The explicit
+`inspect_local_native_canary()` helper additionally runs a fixed native sandbox
+command after the metadata match. It exercises read and denied write operations
+on two private synthetic fixtures, checks fixture identity and actual file
+contents independently of output, and requires complete bounded process and
+cleanup observations. It returns only a reason code; a fixture match does not
+establish effective authenticated exec policy, credential isolation or model
+entitlement. The default probe, registry, security inspector and transports
+retain their refusal boundaries.
+
+`inspect_local_launch_review()` composes those checks with bounded `doctor`
+configuration-summary and `debug models` catalog observations in the same
+private diagnostic environment. It reports only a sanitized `PilotLaunchReview`:
+reason, bounded exact model IDs, and, on a matching review, executable stat
+fingerprint and optional selected-model argv-template digest. The latter uses
+a logical schema-path placeholder; it is not an effective configuration,
+workspace, credential or launch attestation. A matching summary corroborates
+configured authentication, an empty MCP inventory and restricted filesystem/
+network with approval Never; other diagnostic warnings and unobserved controls
+remain unresolved. The catalog is not entitlement evidence. Unknown summary
+shapes, contradictory rows, malformed or oversized catalogs, unlisted model IDs,
+identity drift or incomplete capture stop the review. The fixed metadata-only
+model catalog command accepts at most 2 MiB combined output with empty stdin;
+this ceiling does not apply to model execution or other commands. Catalog
+failures distinguish capture, cleanup, timeout, cancellation, output, workspace,
+exit and stderr failures without disclosing raw bytes. Diagnostic service calls
+may access the network; no model-generation prompt, task source, raw diagnostics
+or credentials are emitted by the helper. No successful review authorizes exec.
+
 ## Native transport development boundary
 
 `NativePilotFixtureTransport` coordinates explicitly injected synthetic-fixture

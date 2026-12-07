@@ -76,8 +76,7 @@ record, file permissions, canonical repository, exact HEAD and branch at use
 time, cleanliness, task status and prerequisites. Replace schema-v1 approval
 files with independently authorized schema-v2 records; there is no automatic
 upgrade. **A valid-looking file cannot authorize a DRAFT task.** The example
-is syntax only; the selected Executor Foundation review checkpoint does not authorize model
-execution or automated export.
+is syntax only; the selected Live Pilot feasibility checkpoint is blocked pending local evidence and does not authorize model execution or automated export.
 
 Exported snapshots must use an unused `.txt` or `.md` destination outside the
 checkout, in an existing writable directory. The command never overwrites a
@@ -157,7 +156,7 @@ request; it cannot be rebound by changing arguments. The target needs an
 activated batch checkpoint, eligible individual tasks, explicit read/write
 scopes, approved dependencies, current Git identity and permitted operations.
 The default launcher has no such live composition or approval source. The
-repository's current `STATE.json` selects Executor Foundation for final review, not batch execution.
+repository's current `STATE.json` selects Live Codex Pilot T01 for manual feasibility, not batch execution.
 
 The context builder produces a reproducible ZIP with `manifest.json` and
 numbered `files/*.txt` entries. Model dispatch independently validates actual
@@ -269,10 +268,10 @@ plugin-reported capabilities cannot authorize Controlled Mode without an
 independent, approved proof of tool-free isolation. There is no public
 executor-selection or live `task run` CLI command.
 
-## Draft Live Codex Pilot boundaries
+## Live Codex Pilot boundaries
 
-The [Live Codex Pilot draft](specs/planned/codex-live-pilot/subspec.md)
-identifies native proposal-agent as the intended first live route. Native
+The [Live Codex Pilot](specs/active/codex-live-pilot/subspec.md)
+approves native proposal-agent as the intended first live route, subject to separate installation-specific policy and invocation gates. Native
 read-only protection is not tool-free isolation or a complete host sandbox.
 A live call requires independent evidence for the installed CLI, source and
 workspace protections, bounded process behavior, credentials, read disclosure,

@@ -19,7 +19,31 @@ Introduce an injected `CodexEventTransportProtocol` and immutable budget/termina
 
 Keep transport unavailable without approved native protection/risk policy, verified model/CLI evidence and separate live permission. Retain the existing refusal-only defaults. Transport/cleanup tests must use fake or harmless child processes, not real Codex invocations or model credentials.
 
-### Test inventory
+### Prepared synthetic transport experiment
+
+After the T01 evidence gate, reuse `candidate_codex_args()`, the existing
+bounded capture and `inspect_pilot_capture()` for a single transport-only
+experiment, not a repository implementation request. Choose the exact
+operator-authorized model and token budget before launch. Generate a private
+scratch schema with a single required boolean `ok` property, `additionalProperties`
+false, and the fixed synthetic stdin instruction `Return {"ok": true} as your
+final response. Do not use tools.` The instruction is not a security control.
+Require one successful terminal turn, valid reported usage within the approved
+post-capture limits, and one final message matching the schema and expected
+value. Any unexpected tool event, extra message, malformed output, process
+failure, fixture drift or uncertain cleanup stops the experiment. Do not
+produce a ChangeSet, ZIP or Git/apatch effect from this transport canary.
+
+Use the approved 120-second and 65536-byte ceilings, one attempt and no retry.
+The existing token-count checks are retrospective and are not a provider quota.
+Keep the raw capture private and report only the observed version, policy
+identity, terminal status, event count, reported usage and remaining gates.
+Do not execute the experiment from this plan or infer the effective exec
+policy from the separate native sandbox probe. The operator must independently
+verify the exact launch configuration and approve its model, usage budget and
+invocation before any model process is started.
+
+## Test inventory
 
 | Candidate fixture | Expected observation |
 | --- | --- |

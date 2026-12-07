@@ -8,7 +8,7 @@ description: Long-term architecture, operating constraints and staged capabiliti
 - **Status:** DRAFT broader roadmap; workstream selection and approval are governed by the checkpoint and sub-specifications.
 - **Date:** 2026-11-18.
 - **Scope:** Product goals, invariants and staged delivery; detailed approvals belong to sub-specifications.
-- **Requirements approval:** See the [specification index](README.md); the selected Executor Foundation requirements are approved for the bounded offline scope.
+- **Requirements approval:** See the [specification index](README.md); the selected Live Codex Pilot requirements are approved; live invocation remains separately gated.
 - **Acceptance:** PENDING; no features accepted.
 
 ## 1. Existing development process
@@ -77,7 +77,7 @@ scope; advisory implementation plans select modules and API shapes.
 - **SDD-05–07:** Support separately authorized execution modes without privilege escalation, prohibit unilateral requirement changes, and advance progress only on verified developer-controlled decisions.
 
 The [specification engineering rules](AGENTS.md) define document ownership.
-The [selected sub-specification](active/executor-foundation/subspec.md)
+The [selected sub-specification](active/codex-live-pilot/subspec.md)
 owns its actual task IDs, classifications, prerequisites, approval gates and
 acceptance criteria. Individual task plans describe the implementation approach;
 the umbrella does not repeat their file layout, parser schema or checkpoint rules.
@@ -87,7 +87,7 @@ the umbrella does not repeat their file layout, parser schema or checkpoint rule
 - **EX-01:** Supply bounded context from one authorized task, its plan, repository policies and relevant source contracts.
 - **EX-02:** Tool-free proposal mode requires enforceable denial of model filesystem, shell, Git and network tools; return structured proposals or an explicit blocked result.
 - **EX-03–04:** Independently validate edits and gate additional context by read policy and resource budgets.
-- **EX-05:** Treat CLI capabilities as installation-specific evidence; read-only filesystem controls alone do not prove tool-free execution. A separately approved native proposal-agent mode may use a trusted local CLI with verified file protections, bounded structured proposals and explicit residual-risk acceptance; containers and VMs are not mandatory. See the [Live Pilot draft](planned/codex-live-pilot/subspec.md).
+- **EX-05:** Treat CLI capabilities as installation-specific evidence; read-only filesystem controls alone do not prove tool-free execution. A separately approved native proposal-agent mode may use a trusted local CLI with verified file protections, bounded structured proposals and explicit residual-risk acceptance; containers and VMs are not mandatory. See the [Live Pilot](active/codex-live-pilot/subspec.md).
 
 The exact supported executor mode, output schema and task acceptance gates belong
 to the applicable approved sub-specification, not
