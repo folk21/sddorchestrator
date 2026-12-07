@@ -7,7 +7,7 @@ description: Current workstream, suspended references and developer-controlled c
 
 ## Current work
 
-[Live Codex Pilot](active/codex-live-pilot/subspec.md) has approved requirements and T01–T05 authorization in dependency order. [STATE.json](STATE.json) selects T01 in `BLOCKED` pending local CLI and native protection evidence. Manual feasibility work and preparation of one bounded synthetic canary are approved, including the stated native residual risks; effective exec evidence and separate launch permission remain pending. No task is dispatchable.
+[Live Codex Pilot](active/codex-live-pilot/subspec.md) has approved requirements and T01–T05 authorization in dependency order. [STATE.json](STATE.json) selects T01 in `BLOCKED` pending production effective-policy evidence. One manual synthetic transport experiment is separately approved on 2026-12-04 under the exact native policy exception in the selected sub-spec. No SDD task is dispatchable.
 
 [Executor Foundation](archive/workstreams/executor-foundation/subspec.md) and [Architecture and SDD Stabilization](archive/workstreams/architecture-stabilization/subspec.md) are archived after developer acceptance of their bounded offline scopes. No product-wide feature is accepted. See [engineering history](archive/engineering-history.md) for decisions and residual limits.
 
@@ -18,7 +18,7 @@ description: Current workstream, suspended references and developer-controlled c
 | [Single Task Execution Loop](active/task-execution-loop/subspec.md) | Previously approved requirements; only historical T01 authorization, now on hold. |
 | [Batch Task Implementation](planned/batch-task-implementation/subspec.md) | Previously approved offline preparation, not selected or accepted. |
 
-These references retain distinct requirements and linked plans; no superseded plan is removed without verifying its retained obligations. They are not routine worker context. No live Codex run or automated publication is approved by this transition.
+These references retain distinct requirements and linked plans; no superseded plan is removed without verifying its retained obligations. They are not routine worker context. No production task dispatch or automated publication is approved by this transition.
 
 ## Authorities
 

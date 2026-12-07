@@ -369,6 +369,14 @@ class PilotTransportObservation:
     usage: TokenUsage = TokenUsage()
 
 
+@dataclass(frozen=True)
+class PilotSyntheticCanaryResult:
+    """Sanitized operator experiment result, never an effective-policy attestation."""
+
+    review: PilotLaunchReview
+    observation: PilotTransportObservation | None = None
+
+
 class PilotSecurityInspectorProtocol(Protocol):
     """Inspect a proposed launch; this protocol cannot itself grant execution."""
 

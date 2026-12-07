@@ -7,7 +7,7 @@ description: Approved bounded native Codex invocation with explicit trust, file 
 
 - **Stage:** `MVP-02` (selected Stage 2 workstream).
 - **Workstream:** `mvp-02-codex-live-pilot`.
-- **Status:** APPROVED on 2026-12-02 for bounded implementation; T01 has operator-reported native evidence and a developer-approved candidate policy and residual-risk decision for preparation of one synthetic canary; effective exec evidence and launch authorization remain pending.
+- **Status:** APPROVED on 2026-12-02 for bounded implementation; T01 has operator-reported native evidence and a developer-approved candidate policy and residual-risk decision for preparation of one synthetic canary; one exact synthetic launch exception is approved on 2026-12-04; production effective exec evidence remains pending.
 - **Requirements approval:** APPROVED on 2026-12-02 for LP-R01–LP-R08 and LP-A01–LP-A06.
 - **Implementation authorization:** GRANTED on 2026-12-02 for `MVP02-LP-T01`, `MVP02-LP-T02`, `MVP02-LP-T03`, `MVP02-LP-T04`, and `MVP02-LP-T05` in dependency order; live invocation, policy/risk approval and publication remain separate.
 - **Acceptance:** PENDING.
@@ -15,7 +15,7 @@ description: Approved bounded native Codex invocation with explicit trust, file 
 - **Predecessor:** [Executor Foundation](../../archive/workstreams/executor-foundation/subspec.md), including its independent acceptance and authorization decisions.
 - **Feature candidates:** `EXECUTION.AGENT`, `EXECUTION.PLUGINS`, `EXECUTION.TASK_LOOP`, `CHANGES.VALIDATION`, `CHANGES.ZIP_HANDOFF`, `OBS.USAGE`.
 
-The developer accepted the offline [Executor Foundation](../../archive/workstreams/executor-foundation/subspec.md) and approved this workstream. [STATE.json](../../STATE.json) selects T01 in `BLOCKED` pending complete effective-policy evidence. The developer approved preparation of one synthetic live canary under the candidate native policy and accepted the stated residual risks on 2026-12-02. This permits bounded feasibility work and canary design, not automated model dispatch. The exact installation-bound launch policy, model entitlement, usage budget and separate invocation permission remain unresolved.
+The developer accepted the offline [Executor Foundation](../../archive/workstreams/executor-foundation/subspec.md) and approved this workstream. [STATE.json](../../STATE.json) selects T01 in `BLOCKED` pending complete effective-policy evidence. The developer approved preparation of one synthetic live canary under the candidate native policy and accepted the stated residual risks on 2026-12-02. This permits bounded feasibility work and canary design, not automated model dispatch. On 2026-12-04 the developer separately authorized the single synthetic experiment below. The production checkpoint remains blocked; neither the experiment nor its outcome grants task dispatch.
 
 ## Purpose and entry conditions
 
@@ -86,6 +86,45 @@ record into a positive runtime attestation or reuse it for real project data.
 The exact model ID, usage budget, installation/policy digest, effective exec
 controls and separate invocation permission must still be established.
 
+### Approved single synthetic transport experiment (2026-12-04)
+
+The operator reported `PILOT_LAUNCH_REVIEW_MATCHED` and an exact catalog
+containing `gpt-6.2-sol`. The developer explicitly approved one synthetic
+transport invocation of that model using the previously accepted candidate
+native policy and residual risks. As a narrow exception to the pre-launch
+entitlement and effective exec attestation requirements, this experiment may
+proceed after fresh successful T01 metadata, catalog and native fixture
+observations in the same private scratch environment, with the selected model
+and installation/argv-template fingerprints recorded. This is not a T01
+acceptance, an effective exec attestation, or a waiver for any real task.
+The exception permits only the manual T02 experiment while the T01 automated
+dispatch checkpoint remains blocked. All other T02/T03 eligibility and
+predecessor requirements remain unchanged.
+
+The operator-only entry point must use fixed synthetic stdin, the schema
+requiring only `ok: true` as the expected result, Codex CLI 0.171.0 on macOS,
+the approved `~/.sddo-codex` CODEX_HOME, read-only sandbox, explicit never-approve
+and integration restrictions. It permits one `exec` process attempt, one
+expected terminal turn, 120 seconds, 65536 combined output bytes, at most
+128 events of 8192 bytes each, and 1048576 sampled workspace bytes. Reported
+input/output usage must be at most 32768/2048 tokens respectively; these are
+retrospective checks, not server-side quotas. The controller never retries or
+falls back; provider-internal requests/retries are not independently bounded
+by the subprocess attempt count. Do not run if that residual limitation is
+unacceptable. No real source, task request, arbitrary prompt, ChangeSet, ZIP,
+Git/apatch operation, or automatic SDD transition is authorized.
+
+Require explicit operator invocation, unchanged synthetic fixture and schema,
+unchanged observed executable/home identity, bounded valid JSONL, one exact
+final reply, no reported tool events and confirmed cleanup. Atomically consume
+one attempt in the approved dedicated home immediately before launch; retain
+the private attempt receipt even on failure or unknown effect. Never reset it
+or retry without a separate developer decision. The receipt is a local replay
+guard, not tamper-proof authorization or proof of exactly one provider call.
+A successful result establishes only observed synthetic transport behavior and
+reported usage. Effective exec controls, unobserved tool activity, and
+read/credential/process/network isolation must not be inferred from it.
+
 ## Normative requirements
 
 - **LP-R01 — Independent authorization:** A live attempt requires an explicit
@@ -111,6 +150,8 @@ controls and separate invocation permission must still be established.
   remaining readable-file, credential, process and network risks and obtain
   explicit operator acceptance of the exact policy; an unacceptable or unknown
   required protection blocks execution. Do not infer model entitlement from login.
+  Only the explicitly scoped synthetic experiment above may proceed without
+  prior model entitlement and complete effective exec attestation.
 
 - **LP-R04 — Bounded machine-readable transport:** Determine the supported
   non-interactive command and its event/output contract on the developer's
@@ -134,7 +175,7 @@ controls and separate invocation permission must still be established.
   credentials and raw provider output in private storage.
 - **LP-R08 — Independent final gates:** Initial verification uses synthetic
   fixtures and fake subprocesses, then one explicitly approved disposable live
-  canary if the approved native protection and CLI contracts pass. Full acceptance includes
+  canary under the explicitly approved synthetic experiment boundary above. Full acceptance includes
   canonical checks on a clean HEAD and a separate developer decision. No
   automatic GitHub publication or full-agent fallback is permitted.
 
@@ -142,7 +183,8 @@ controls and separate invocation permission must still be established.
 
 - **LP-A01 — Preflight refusal:** Missing operator approval, unselected task,
   stale source, changed executable, unknown model entitlement or unverified
-  native protection policy each block before any live coding-model process.
+  native protection policy each block before any live coding-model task process.
+  The sole operator-approved synthetic exception above does not permit task dispatch.
 - **LP-A02 — Native protection evidence:** Harmless local probes and synthetic
   fixtures verify the effective native sandbox, denied writes to protected
   fixture paths, bounded context delivery and unchanged protected state. Test
@@ -212,8 +254,9 @@ protections on harmless fixtures; no live model process is authorized by this ta
 #### Required outcome
 
 Expose an injectable bounded transport and disposable-workspace lifecycle that
-refuse to spawn a model without verified native policy, approved authentication
-and separate live authorization.
+refuse to spawn a model for task execution without verified native policy, approved authentication
+and separate live authorization. The separately approved single synthetic transport
+experiment may run under the narrow exception above; it cannot advance task dispatch.
 Represent malformed, partial and indeterminate CLI outcomes without fallback.
 
 ### MVP02-LP-T03
@@ -265,7 +308,7 @@ separately approved disposable canary; perform the full checks and final
 clean-HEAD `apatch CHK` before a distinct developer acceptance decision.
 Missing required protection or authorization is a blocking result, not a waiver.
 
-The existing Codex refusal gates remain operative. The selected T01 checkpoint is blocked for automated dispatch while local feasibility evidence is outstanding. Only a separate developer decision can change native policy or grant a bounded live canary; neither approved task metadata nor a positive fixture is sufficient.
+The existing Codex refusal gates remain operative. The selected T01 checkpoint is blocked for automated dispatch while local feasibility evidence is outstanding. The December 4 decision authorizes only the fixed synthetic experiment above; neither approved task metadata nor a positive fixture is sufficient for task dispatch.
 
 ## Explicit non-goals
 
@@ -276,7 +319,7 @@ The existing Codex refusal gates remain operative. The selected T01 checkpoint i
 - No scheduler, multi-task agent, dynamic plugin loading, direct API transport,
   remote worker provisioning or general agent workspace product.
 
-## Remaining live activation decisions
+## Remaining production live activation decisions
 
 1. Verify the installed CLI identity and effective native sandbox, file-protection,
    authentication and tool/config policy; record remaining exposure and obtain

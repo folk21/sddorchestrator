@@ -257,6 +257,72 @@ def inspect_pilot_capture(
     )
 
 
+def inspect_synthetic_canary_capture(
+    capture: PilotCapturedProcess, *, limits: PilotTransportLimits
+) -> PilotTransportObservation:
+    """Require one exact synthetic reply and no reported tool activity."""
+    observation = inspect_pilot_capture(capture, limits=limits)
+    if observation.status is not PilotCaptureStatus.COMPLETED:
+        return observation
+    active: dict[str, str] = {}
+    finished: set[str] = set()
+    final_seen = False
+    try:
+        if capture.stderr_size_bytes:
+            raise _InvalidEvent("PILOT_SYNTHETIC_STDERR_UNVERIFIED")
+        for line in capture.stdout.split(b"\n")[:-1]:
+            event = cast(dict[str, object], json.loads(line, object_pairs_hook=_unique_json_object))
+            event_type = event.get("type")
+            if event_type not in ("item.started", "item.updated", "item.completed"):
+                continue
+            item = event.get("item")
+            if not isinstance(item, dict):
+                raise _InvalidEvent("PILOT_SYNTHETIC_ITEM_INVALID")
+            fields = cast(dict[str, object], item)
+            kind, item_id = fields.get("type"), fields.get("id")
+            if kind not in ("reasoning", "agent_message"):
+                raise _InvalidEvent("PILOT_SYNTHETIC_TOOL_EVENT")
+            if final_seen or not isinstance(item_id, str) or not item_id or item_id in finished:
+                raise _InvalidEvent("PILOT_SYNTHETIC_ITEM_INVALID")
+            if event_type == "item.started":
+                if item_id in active:
+                    raise _InvalidEvent("PILOT_SYNTHETIC_ITEM_INVALID")
+                active[item_id] = kind
+            elif event_type == "item.updated":
+                if active.get(item_id) != kind:
+                    raise _InvalidEvent("PILOT_SYNTHETIC_ITEM_INVALID")
+            else:
+                if item_id in active and active.pop(item_id) != kind:
+                    raise _InvalidEvent("PILOT_SYNTHETIC_ITEM_INVALID")
+                finished.add(item_id)
+                if kind == "agent_message":
+                    text = fields.get("text")
+                    if not isinstance(text, str):
+                        raise _InvalidEvent("PILOT_SYNTHETIC_REPLY_INVALID")
+                    reply: object = json.loads(
+                        text,
+                        object_pairs_hook=_unique_json_object,
+                        parse_constant=_reject_nonfinite,
+                    )
+                    if not isinstance(reply, dict):
+                        raise _InvalidEvent("PILOT_SYNTHETIC_REPLY_INVALID")
+                    values = cast(dict[str, object], reply)
+                    if set(values) != {"ok"} or values["ok"] is not True:
+                        raise _InvalidEvent("PILOT_SYNTHETIC_REPLY_INVALID")
+                    final_seen = True
+        if not final_seen or active:
+            raise _InvalidEvent("PILOT_SYNTHETIC_REPLY_INCOMPLETE")
+    except _InvalidEvent as exc:
+        return replace(observation, status=PilotCaptureStatus.FAILED, error_code=exc.code)
+    except (ValueError, RecursionError):
+        return replace(
+            observation,
+            status=PilotCaptureStatus.FAILED,
+            error_code="PILOT_SYNTHETIC_REPLY_INVALID",
+        )
+    return observation
+
+
 class RefusalOnlyCodexPilotTransport:
     """Never call a model, regardless of claimed containment or CLI capabilities."""
 

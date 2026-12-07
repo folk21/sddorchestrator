@@ -14,15 +14,21 @@ import selectors
 import signal
 import stat
 import subprocess
+import sys
 import tempfile
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
+from dataclasses import replace
+from itertools import islice
 from pathlib import Path
 
 from sddorchestrator.mo_models.api import (
     PilotCapturedProcess,
+    PilotCaptureStatus,
     PilotLaunchReview,
+    PilotSyntheticCanaryResult,
     PilotTransportLimits,
+    PilotTransportObservation,
 )
 from sddorchestrator.mo_models.codex_probe import fingerprint_executable
 from sddorchestrator.mo_models.pilot_security import (
@@ -32,7 +38,10 @@ from sddorchestrator.mo_models.pilot_security import (
     inspect_candidate_model_catalog,
     inspect_candidate_tool_inventory,
 )
-from sddorchestrator.mo_models.pilot_transport import valid_pilot_transport_limits
+from sddorchestrator.mo_models.pilot_transport import (
+    inspect_synthetic_canary_capture,
+    valid_pilot_transport_limits,
+)
 
 _MAX_INPUT_BYTES = 262144
 _MAX_WORKSPACE_ENTRIES = 4096
@@ -140,7 +149,7 @@ def capture_bounded_process(
     """Capture one trusted invocation without shell, inherited environment or retries.
 
     This private mechanism is not an authorization or OS protection verifier.
-    Only harmless fixture commands are currently composed with it. A process
+    Only explicit operator diagnostics and the scoped synthetic canary use it. A process
     group is a cleanup aid, not an independent security boundary. The larger
     metadata-only ceiling applies exclusively to the fixed catalog command
     with empty stdin, never to a model invocation.
@@ -354,6 +363,11 @@ def _native_canary_args(workspace: Path) -> tuple[tuple[str, ...], tuple[Path, .
     )
 
 
+def _exact_entries(directory: Path, expected: set[Path]) -> bool:
+    # Do not collect an unbounded directory listing after an unexpected mutation.
+    return set(islice(directory.iterdir(), len(expected) + 1)) == expected
+
+
 def _native_canary_unchanged(
     directories: tuple[Path, ...], identities: tuple[tuple[int, int, int, int], ...]
 ) -> bool:
@@ -361,7 +375,7 @@ def _native_canary_unchanged(
     for directory, identity in zip(directories, identities, strict=True):
         if _directory_identity(directory) != identity:
             return False
-        if set(directory.iterdir()) != {directory / "marker.txt"}:
+        if not _exact_entries(directory, {directory / "marker.txt"}):
             return False
         marker = directory / "marker.txt"
         info = marker.lstat()
@@ -383,7 +397,9 @@ def inspect_local_candidate_policy(launcher: Path, *, codex_home: Path, reposito
     The diagnostic observes a narrower policy than the actual exec invocation.
     No production dispatch or risk approval is provided by this function.
     """
-    return _inspect_local_policy(launcher, codex_home=codex_home, repository=repository).reason
+    return _inspect_local_policy(
+        launcher, codex_home=codex_home, repository=repository
+    ).review.reason
 
 
 def inspect_local_native_canary(launcher: Path, *, codex_home: Path, repository: Path) -> str:
@@ -394,7 +410,7 @@ def inspect_local_native_canary(launcher: Path, *, codex_home: Path, repository:
     """
     return _inspect_local_policy(
         launcher, codex_home=codex_home, repository=repository, native_canary=True
-    ).reason
+    ).review.reason
 
 
 def _catalog_failure_reason(capture: PilotCapturedProcess) -> str:
@@ -433,7 +449,138 @@ def inspect_local_launch_review(
         native_canary=True,
         launch_review=True,
         model=model,
+    ).review
+
+
+_SYNTHETIC_MODEL = "gpt-6.2-sol"
+_SYNTHETIC_CONFIRMATION = "RUN_ONE_SYNTHETIC_GPT_6_2_SOL_CANARY"
+_SYNTHETIC_ATTEMPT = "sddo-synthetic-canary-2026-12-04.attempted"
+_SYNTHETIC_INPUT = b'Return {"ok": true} as your final response. Do not use tools.'
+_SYNTHETIC_SCHEMA = (
+    b'{"type":"object","properties":{"ok":{"type":"boolean"}},'
+    b'"required":["ok"],"additionalProperties":false}\n'
+)
+_SYNTHETIC_LIMITS = PilotTransportLimits(max_input_tokens=32768, max_output_tokens=2048)
+
+
+def run_local_synthetic_canary(
+    launcher: Path, *, codex_home: Path, repository: Path, confirmation: str
+) -> PilotSyntheticCanaryResult:
+    """Operator-only, fixed-input experiment; not wired into production dispatch.
+
+    The developer-approved exception is limited to this exact model, platform,
+    policy and one attempt in the designated dedicated CODEX_HOME. The caller
+    remains responsible for trusting the installation and operating environment.
+    """
+    if confirmation != _SYNTHETIC_CONFIRMATION:
+        return PilotSyntheticCanaryResult(
+            PilotLaunchReview("PILOT_SYNTHETIC_CONFIRMATION_REQUIRED")
+        )
+    if sys.platform != "darwin":
+        return PilotSyntheticCanaryResult(PilotLaunchReview("PILOT_SYNTHETIC_PLATFORM_UNSUPPORTED"))
+    try:
+        if codex_home != Path.home().resolve(strict=True) / ".sddo-codex":
+            return PilotSyntheticCanaryResult(
+                PilotLaunchReview("PILOT_SYNTHETIC_HOME_NOT_APPROVED")
+            )
+    except (OSError, RuntimeError):
+        return PilotSyntheticCanaryResult(PilotLaunchReview("PILOT_SYNTHETIC_HOME_NOT_APPROVED"))
+    return _inspect_local_policy(
+        launcher,
+        codex_home=codex_home,
+        repository=repository,
+        native_canary=True,
+        launch_review=True,
+        model=_SYNTHETIC_MODEL,
+        synthetic=True,
     )
+
+
+def _run_reviewed_synthetic_canary(
+    review: PilotLaunchReview,
+    executable: Path,
+    workspace: Path,
+    codex_home: Path,
+    environment: Mapping[str, str],
+    identity_matches: Callable[[], bool],
+    directories: tuple[Path, ...],
+    identities: tuple[tuple[int, int, int, int], ...],
+) -> PilotTransportObservation:
+    """Consume the one-shot operator attempt immediately before bounded exec."""
+    if (
+        review.reason != "PILOT_LAUNCH_REVIEW_MATCHED"
+        or review.selected_model != _SYNTHETIC_MODEL
+        or review.installation_fingerprint is None
+        or review.candidate_argv_sha256 is None
+        or not identity_matches()
+        or not _native_canary_unchanged(directories, identities)
+        or not _exact_entries(workspace, set(directories))
+    ):
+        return PilotTransportObservation(
+            PilotCaptureStatus.BLOCKED, "PILOT_SYNTHETIC_STATE_UNVERIFIED"
+        )
+    schema = workspace / "schema.json"
+    schema.write_bytes(_SYNTHETIC_SCHEMA)
+    schema.chmod(0o400)
+    schema_identity = _directory_identity(schema)
+    workspace_identity = _directory_identity(workspace)
+    receipt = codex_home / _SYNTHETIC_ATTEMPT
+    receipt_bytes = (
+        review.installation_fingerprint + "\n" + review.candidate_argv_sha256 + "\n"
+    ).encode("ascii")
+    # A consumed or uncertain attempt is never replayed automatically.
+    try:
+        fd = os.open(receipt, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    except FileExistsError:
+        return PilotTransportObservation(
+            PilotCaptureStatus.BLOCKED, "PILOT_SYNTHETIC_ALREADY_ATTEMPTED"
+        )
+    with os.fdopen(fd, "wb") as stream:
+        stream.write(receipt_bytes)
+        stream.flush()
+        os.fsync(stream.fileno())
+    receipt_identity = _directory_identity(receipt)
+
+    def state_matches() -> bool:
+        return (
+            identity_matches()
+            and _directory_identity(workspace) == workspace_identity
+            and _native_canary_unchanged(directories, identities)
+            and _exact_entries(workspace, {*directories, schema})
+            and _directory_identity(schema) == schema_identity
+            and schema.lstat().st_nlink == 1
+            and schema.lstat().st_size == len(_SYNTHETIC_SCHEMA)
+            and schema.read_bytes() == _SYNTHETIC_SCHEMA
+            and _directory_identity(receipt) == receipt_identity
+            and receipt.lstat().st_nlink == 1
+            and receipt.lstat().st_size == len(receipt_bytes)
+            and receipt.read_bytes() == receipt_bytes
+        )
+
+    if not state_matches():
+        return PilotTransportObservation(
+            PilotCaptureStatus.UNKNOWN, "PILOT_SYNTHETIC_STATE_UNVERIFIED"
+        )
+    capture = capture_bounded_process(
+        executable,
+        candidate_codex_args(_SYNTHETIC_MODEL, schema),
+        workspace=workspace,
+        environment=environment,
+        input_bytes=_SYNTHETIC_INPUT,
+        limits=_SYNTHETIC_LIMITS,
+    )
+    observation = inspect_synthetic_canary_capture(capture, limits=_SYNTHETIC_LIMITS)
+    try:
+        unchanged = state_matches()
+    except (OSError, RuntimeError, ValueError):
+        unchanged = False
+    if not unchanged:
+        return replace(
+            observation,
+            status=PilotCaptureStatus.UNKNOWN,
+            error_code="PILOT_SYNTHETIC_STATE_UNVERIFIED",
+        )
+    return observation
 
 
 def _inspect_local_policy(
@@ -444,10 +591,13 @@ def _inspect_local_policy(
     native_canary: bool = False,
     launch_review: bool = False,
     model: str | None = None,
-) -> PilotLaunchReview:
+    synthetic: bool = False,
+) -> PilotSyntheticCanaryResult:
+    review = PilotLaunchReview("PILOT_DIAGNOSTIC_UNAVAILABLE")
+    observation: PilotTransportObservation | None = None
     try:
         if os.name != "posix" or not launcher.is_absolute() or not codex_home.is_absolute():
-            return PilotLaunchReview("PILOT_DIAGNOSTIC_PATH_INVALID")
+            return PilotSyntheticCanaryResult(PilotLaunchReview("PILOT_DIAGNOSTIC_PATH_INVALID"))
         executable = launcher.resolve(strict=True)
         fingerprint = fingerprint_executable(executable)
         home_info = codex_home.lstat()
@@ -469,7 +619,12 @@ def _inspect_local_policy(
             or _overlap(launcher.parent.resolve(strict=True), target)
             or _overlap(launcher.parent.resolve(strict=True), codex_home)
         ):
-            return PilotLaunchReview("PILOT_DIAGNOSTIC_PATH_INVALID")
+            return PilotSyntheticCanaryResult(PilotLaunchReview("PILOT_DIAGNOSTIC_PATH_INVALID"))
+
+        if synthetic and os.path.lexists(codex_home / _SYNTHETIC_ATTEMPT):
+            return PilotSyntheticCanaryResult(
+                PilotLaunchReview("PILOT_SYNTHETIC_ALREADY_ATTEMPTED")
+            )
 
         def identity_matches() -> bool:
             return (
@@ -481,7 +636,9 @@ def _inspect_local_policy(
         with tempfile.TemporaryDirectory(prefix="sddo-native-policy-") as scratch:
             workspace = Path(scratch).resolve(strict=True)
             if _overlap(workspace, target) or _overlap(workspace, codex_home):
-                return PilotLaunchReview("PILOT_DIAGNOSTIC_PATH_INVALID")
+                return PilotSyntheticCanaryResult(
+                    PilotLaunchReview("PILOT_DIAGNOSTIC_PATH_INVALID")
+                )
             environment = {
                 "HOME": str(workspace),
                 "CODEX_HOME": str(codex_home),
@@ -501,7 +658,9 @@ def _inspect_local_policy(
             ):
                 # The stat fingerprint is drift evidence, not executable authenticity.
                 if not identity_matches():
-                    return PilotLaunchReview("PILOT_DIAGNOSTIC_IDENTITY_CHANGED")
+                    return PilotSyntheticCanaryResult(
+                        PilotLaunchReview("PILOT_DIAGNOSTIC_IDENTITY_CHANGED")
+                    )
                 capture = capture_bounded_process(
                     executable,
                     args,
@@ -512,7 +671,9 @@ def _inspect_local_policy(
                 )
                 captures.append(capture)
                 if not identity_matches():
-                    return PilotLaunchReview("PILOT_DIAGNOSTIC_IDENTITY_CHANGED")
+                    return PilotSyntheticCanaryResult(
+                        PilotLaunchReview("PILOT_DIAGNOSTIC_IDENTITY_CHANGED")
+                    )
                 if (
                     capture.process_started is not True
                     or capture.cleanup_confirmed is not True
@@ -521,16 +682,22 @@ def _inspect_local_policy(
                     or capture.cancelled
                     or capture.output_exceeded
                 ):
-                    return PilotLaunchReview("PILOT_DIAGNOSTIC_CAPTURE_UNVERIFIED")
+                    return PilotSyntheticCanaryResult(
+                        PilotLaunchReview("PILOT_DIAGNOSTIC_CAPTURE_UNVERIFIED")
+                    )
                 if args == ("--version",) and capture.stdout.strip() != b"codex-cli 0.171.0":
-                    return PilotLaunchReview("PILOT_CANDIDATE_VERSION_UNVERIFIED")
+                    return PilotSyntheticCanaryResult(
+                        PilotLaunchReview("PILOT_CANDIDATE_VERSION_UNVERIFIED")
+                    )
             inventory = inspect_candidate_tool_inventory(captures[0], captures[1], captures[2])
             if inventory != "PILOT_CANDIDATE_INVENTORY_MATCHED" or not native_canary:
-                return PilotLaunchReview(inventory)
+                return PilotSyntheticCanaryResult(PilotLaunchReview(inventory))
             args, directories = _native_canary_args(workspace)
             identities = tuple(_directory_identity(path) for path in directories)
             if not identity_matches():
-                return PilotLaunchReview("PILOT_DIAGNOSTIC_IDENTITY_CHANGED")
+                return PilotSyntheticCanaryResult(
+                    PilotLaunchReview("PILOT_DIAGNOSTIC_IDENTITY_CHANGED")
+                )
             observed = capture_bounded_process(
                 executable,
                 args,
@@ -540,9 +707,11 @@ def _inspect_local_policy(
                 limits=PilotTransportLimits(timeout_seconds=15),
             )
             if not identity_matches():
-                return PilotLaunchReview("PILOT_DIAGNOSTIC_IDENTITY_CHANGED")
+                return PilotSyntheticCanaryResult(
+                    PilotLaunchReview("PILOT_DIAGNOSTIC_IDENTITY_CHANGED")
+                )
             if not _native_canary_unchanged(directories, identities):
-                return PilotLaunchReview("PILOT_NATIVE_FIXTURE_CHANGED")
+                return PilotSyntheticCanaryResult(PilotLaunchReview("PILOT_NATIVE_FIXTURE_CHANGED"))
             if (
                 not observed.process_started
                 or not observed.cleanup_confirmed
@@ -556,9 +725,11 @@ def _inspect_local_policy(
                 or observed.stdout != _NATIVE_CANARY_OUTPUT
                 or observed.stderr_size_bytes <= 0
             ):
-                return PilotLaunchReview("PILOT_NATIVE_FIXTURE_UNVERIFIED")
+                return PilotSyntheticCanaryResult(
+                    PilotLaunchReview("PILOT_NATIVE_FIXTURE_UNVERIFIED")
+                )
             if not launch_review:
-                return PilotLaunchReview("PILOT_NATIVE_FIXTURE_MATCHED")
+                return PilotSyntheticCanaryResult(PilotLaunchReview("PILOT_NATIVE_FIXTURE_MATCHED"))
             # These commands corroborate the candidate policy; they do not attest exec.
             doctor_args = (
                 "doctor",
@@ -570,7 +741,9 @@ def _inspect_local_policy(
             )
             catalog_args = ("debug", *candidate_tool_policy_args(), "models")
             if not identity_matches():
-                return PilotLaunchReview("PILOT_DIAGNOSTIC_IDENTITY_CHANGED")
+                return PilotSyntheticCanaryResult(
+                    PilotLaunchReview("PILOT_DIAGNOSTIC_IDENTITY_CHANGED")
+                )
             doctor = capture_bounded_process(
                 executable,
                 doctor_args,
@@ -580,10 +753,12 @@ def _inspect_local_policy(
                 limits=PilotTransportLimits(timeout_seconds=60),
             )
             if not identity_matches():
-                return PilotLaunchReview("PILOT_DIAGNOSTIC_IDENTITY_CHANGED")
+                return PilotSyntheticCanaryResult(
+                    PilotLaunchReview("PILOT_DIAGNOSTIC_IDENTITY_CHANGED")
+                )
             reason = inspect_candidate_doctor(doctor)
             if reason != "PILOT_DOCTOR_SUMMARY_MATCHED":
-                return PilotLaunchReview(reason)
+                return PilotSyntheticCanaryResult(PilotLaunchReview(reason))
             catalog = capture_bounded_process(
                 executable,
                 catalog_args,
@@ -594,25 +769,52 @@ def _inspect_local_policy(
                 catalog_diagnostic=True,
             )
             if not identity_matches():
-                return PilotLaunchReview("PILOT_DIAGNOSTIC_IDENTITY_CHANGED")
+                return PilotSyntheticCanaryResult(
+                    PilotLaunchReview("PILOT_DIAGNOSTIC_IDENTITY_CHANGED")
+                )
             models = inspect_candidate_model_catalog(catalog)
             if not models:
-                return PilotLaunchReview(_catalog_failure_reason(catalog))
+                return PilotSyntheticCanaryResult(
+                    PilotLaunchReview(_catalog_failure_reason(catalog))
+                )
             if not _native_canary_unchanged(directories, identities):
-                return PilotLaunchReview("PILOT_NATIVE_FIXTURE_CHANGED")
+                return PilotSyntheticCanaryResult(PilotLaunchReview("PILOT_NATIVE_FIXTURE_CHANGED"))
             if model is not None and model not in models:
-                return PilotLaunchReview("PILOT_MODEL_NOT_LISTED", model_ids=models)
+                return PilotSyntheticCanaryResult(
+                    PilotLaunchReview("PILOT_MODEL_NOT_LISTED", model_ids=models)
+                )
             digest = None
             if model is not None:
                 # The schema path is a logical placeholder, not a live file identity.
                 args_template = candidate_codex_args(model, Path("/synthetic/schema.json"))
                 digest = hashlib.sha256(json.dumps(args_template).encode("utf-8")).hexdigest()
-            return PilotLaunchReview(
+            review = PilotLaunchReview(
                 "PILOT_LAUNCH_REVIEW_MATCHED",
                 model_ids=models,
                 installation_fingerprint=fingerprint,
                 candidate_argv_sha256=digest,
                 selected_model=model,
             )
-    except (OSError, RuntimeError, ValueError):
-        return PilotLaunchReview("PILOT_DIAGNOSTIC_UNAVAILABLE")
+            if synthetic:
+                observation = _run_reviewed_synthetic_canary(
+                    review,
+                    executable,
+                    workspace,
+                    codex_home,
+                    environment,
+                    identity_matches,
+                    directories,
+                    identities,
+                )
+            return PilotSyntheticCanaryResult(review, observation)
+    except (OSError, RuntimeError, ValueError, KeyboardInterrupt):
+        if synthetic and review.reason == "PILOT_LAUNCH_REVIEW_MATCHED":
+            return PilotSyntheticCanaryResult(
+                review,
+                replace(
+                    observation or PilotTransportObservation(PilotCaptureStatus.UNKNOWN),
+                    status=PilotCaptureStatus.UNKNOWN,
+                    error_code="PILOT_SYNTHETIC_STATE_UNVERIFIED",
+                ),
+            )
+        return PilotSyntheticCanaryResult(PilotLaunchReview("PILOT_DIAGNOSTIC_UNAVAILABLE"))

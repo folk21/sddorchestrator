@@ -330,3 +330,17 @@ of the installed effective exec configuration. Managed requirements still
 need independent review; no model entitlement, live invocation permission,
 or production eligibility follows from this source review. The current T01
 checkpoint remains blocked. See the [T01 plan](../active/codex-live-pilot/task_impl_plan_01_security_feasibility.md).
+
+
+## 2026-12-04 — Authorize one synthetic transport experiment
+
+The operator supplied a matching launch-review result and a catalog containing
+`gpt-6.2-sol` after the doctor/catalog corrections. The developer approved
+one invocation of that exact model, with fixed synthetic input, the previously
+accepted native residual risks, and retrospective 32768/2048 token budgets.
+The developer accepted the limited pre-launch entitlement/effective exec
+attestation exception for this experiment only. See the normative
+[Live Pilot decision](../active/codex-live-pilot/subspec.md).
+No real model invocation result or production policy attestation was observed.
+The T01 production checkpoint remains blocked, and no source disclosure,
+proposal handoff, Git/apatch mutation or acceptance is authorized.
