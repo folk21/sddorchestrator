@@ -58,6 +58,26 @@ class ArtifactStoreTests(TestCase):
             self.assertTrue(store.remove_expired(expired))
             self.assertFalse((directory / reference.filename).exists())
 
+    def test_retention_bound_and_opaque_identifier_contract(self) -> None:
+        with TemporaryDirectory() as temporary:
+            directory = Path(temporary) / "evidence"
+            for days in (0, 366):
+                with self.subTest(days=days), self.assertRaises(ArtifactError) as error:
+                    LocalArtifactStore(directory, ArtifactLimits(retention_days=days))
+                self.assertEqual("ARTIFACT_LIMITS_INVALID", error.exception.code)
+                self.assertIs(type(error.exception.code), str)
+            for days in (1, 365):
+                with self.subTest(days=days):
+                    store = LocalArtifactStore(directory, ArtifactLimits(retention_days=days))
+                    reference = store.put("evidence", b"safe")
+                    self.assertRegex(reference.artifact_id, r"^[0-9a-f]{32}$")
+                    self.assertEqual(reference.artifact_id + ".bin", reference.filename)
+                    self.assertEqual(
+                        timedelta(days=days),
+                        datetime.fromisoformat(reference.expires_at)
+                        - datetime.fromisoformat(reference.created_at),
+                    )
+
     def test_non_private_directory_is_rejected(self) -> None:
         with TemporaryDirectory() as temporary:
             directory = Path(temporary) / "evidence"

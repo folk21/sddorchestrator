@@ -7,6 +7,7 @@ import hashlib
 import json
 import re
 from dataclasses import replace
+from enum import IntEnum, StrEnum
 from importlib.util import resolve_name
 from pathlib import Path
 from typing import cast
@@ -45,6 +46,19 @@ _DECLARED_MODULE = re.compile(r"[A-Za-z_][A-Za-z0-9_-]*\Z")
 _FEATURES = re.compile(r"\*\*Feature IDs:\*\*\s*([^\n]+)")
 _TASK_HEADING = re.compile(rf"^### {TASK_ID}[ \t]*$", re.MULTILINE)
 _EXTRA_SUFFIXES = SOURCE_SUFFIXES | {".txt"}
+
+
+class _ModuleMapErrorCode(StrEnum):
+    """Stable errors for the declared module dependency graph."""
+
+    # The declared section, row or dependency syntax is invalid.
+    INVALID = "MODULE_MAP_INVALID"
+
+    # The declared or actual graph does not match the expected modules.
+    STALE = "MODULE_MAP_STALE"
+
+    # The graph contains a circular dependency.
+    CYCLE = "MODULE_MAP_CYCLE"
 
 
 def parse_context_extension(payload: object, max_bytes: int = 4096) -> BatchContextExtension:
@@ -145,7 +159,7 @@ def module_import_targets(
         if target == owner:
             return
         if target not in modules:
-            raise ContextError("MODULE_MAP_STALE")
+            raise ContextError(_ModuleMapErrorCode.STALE.value)
         if parts[1:] != ["api"] or any(
             symbol.startswith("_") or symbol == "*" for symbol in symbols
         ):
@@ -186,32 +200,87 @@ def _import_edges(
     return observed
 
 
+class _ModuleMapColumn(IntEnum):
+    """Positions in the declared MODULES.md dependency table."""
+
+    # Declared module identifier in Markdown inline code.
+    NAME = 0
+
+    # Direct dependency list; intervening responsibility text is not parsed.
+    DEPENDENCIES = 2
+
+
+# The last required column determines the minimum accepted row width.
+_MODULE_MAP_MIN_COLUMNS = _ModuleMapColumn.DEPENDENCIES + 1
+
+# Prefix padding also lets a CODE heading at the start of the document match.
+_MODULE_MAP_START_PADDING = "\n"
+
+# Exact section delimiter and prefix of the next level-two Markdown heading.
+_MODULE_MAP_CODE_HEADING = "\n## CODE\n"
+_MODULE_MAP_NEXT_HEADING = "\n## "
+
+# One full Markdown table row with the outer pipe/space delimiters removed.
+_MODULE_MAP_ROW = re.compile(r"^\| (.*) \|$", re.MULTILINE)
+
+# Separator between the cells of the supported table grammar.
+_MODULE_MAP_CELL_SEPARATOR = " | "
+
+# Inline code marks module identifiers; dependencies must match the full pattern.
+_MODULE_MAP_INLINE_CODE = "`"
+_MODULE_MAP_DEPENDENCY = re.compile(r"`[A-Za-z_][A-Za-z0-9_-]*`")
+
+# Explicit empty dependency list marker and separator between dependency names.
+_MODULE_MAP_NO_DEPENDENCIES = "None"
+_MODULE_MAP_DEPENDENCY_SEPARATOR = ", "
+
+# A CODE heading must produce exactly a prefix and a section body.
+_MODULE_MAP_SECTION_PARTS = 2
+
+# Only the first heading boundary is significant in either split.
+_MODULE_MAP_MAX_SPLITS = 1
+
+# The second partition contains the CODE section and following sections.
+_MODULE_MAP_BODY_INDEX = 1
+
+# The first part precedes the next section heading.
+_MODULE_MAP_CONTENT_INDEX = 0
+
+
 def module_map_edges(text: str, modules: dict[str, str]) -> dict[str, frozenset[str]]:
-    section = ("\n" + text).split("\n## CODE\n", 1)
-    if len(section) != 2:
-        raise ContextError("MODULE_MAP_INVALID")
-    body = section[1].split("\n## ", 1)[0]
-    rows = re.findall(r"^\| (.*) \|$", body, re.MULTILINE)
+    section = (_MODULE_MAP_START_PADDING + text).split(
+        _MODULE_MAP_CODE_HEADING, _MODULE_MAP_MAX_SPLITS
+    )
+    if len(section) != _MODULE_MAP_SECTION_PARTS:
+        raise ContextError(_ModuleMapErrorCode.INVALID.value)
+    body = section[_MODULE_MAP_BODY_INDEX].split(_MODULE_MAP_NEXT_HEADING, _MODULE_MAP_MAX_SPLITS)[
+        _MODULE_MAP_CONTENT_INDEX
+    ]
+    rows = _MODULE_MAP_ROW.findall(body)
     edges: dict[str, frozenset[str]] = {}
     for row in rows:
-        cells = row.split(" | ")
-        if len(cells) < 3 or not cells[0].startswith("`"):
+        cells = row.split(_MODULE_MAP_CELL_SEPARATOR)
+        if len(cells) < _MODULE_MAP_MIN_COLUMNS or not cells[_ModuleMapColumn.NAME].startswith(
+            _MODULE_MAP_INLINE_CODE
+        ):
             continue
-        name = cells[0].strip("`")
+        name = cells[_ModuleMapColumn.NAME].strip(_MODULE_MAP_INLINE_CODE)
         if name in edges or name not in modules:
-            raise ContextError("MODULE_MAP_INVALID")
+            raise ContextError(_ModuleMapErrorCode.INVALID.value)
         deps: list[str] = []
-        if cells[2] != "None":
-            for value in cells[2].split(", "):
-                if not re.fullmatch(r"`[A-Za-z_][A-Za-z0-9_-]*`", value):
-                    raise ContextError("MODULE_MAP_INVALID")
-                dep = value[1:-1]
+        if cells[_ModuleMapColumn.DEPENDENCIES] != _MODULE_MAP_NO_DEPENDENCIES:
+            for value in cells[_ModuleMapColumn.DEPENDENCIES].split(
+                _MODULE_MAP_DEPENDENCY_SEPARATOR
+            ):
+                if not _MODULE_MAP_DEPENDENCY.fullmatch(value):
+                    raise ContextError(_ModuleMapErrorCode.INVALID.value)
+                dep = value[len(_MODULE_MAP_INLINE_CODE) : -len(_MODULE_MAP_INLINE_CODE)]
                 if dep not in modules or dep == name or dep in deps:
-                    raise ContextError("MODULE_MAP_INVALID")
+                    raise ContextError(_ModuleMapErrorCode.INVALID.value)
                 deps.append(dep)
         edges[name] = frozenset(deps)
     if edges.keys() != modules.keys():
-        raise ContextError("MODULE_MAP_STALE")
+        raise ContextError(_ModuleMapErrorCode.STALE.value)
     validate_dependency_graph(edges)
     return edges
 
@@ -223,9 +292,9 @@ def validate_dependency_graph(edges: dict[str, frozenset[str]]) -> None:
 
     def visit(name: str) -> None:
         if name not in edges:
-            raise ContextError("MODULE_MAP_STALE")
+            raise ContextError(_ModuleMapErrorCode.STALE.value)
         if name in visiting:
-            raise ContextError("MODULE_MAP_CYCLE")
+            raise ContextError(_ModuleMapErrorCode.CYCLE.value)
         if name in visited:
             return
         visiting.add(name)
@@ -343,7 +412,7 @@ class BatchContextArchiveBuilder:
             map_sha = _digest(map_text.encode("utf-8"))
             declared = module_map_edges(map_text, modules)
             if package is not None and declared != _import_edges(source, modules, package):
-                raise ContextError("MODULE_MAP_STALE")
+                raise ContextError(_ModuleMapErrorCode.STALE.value)
             mode = "direct" if package is not None else "declared"
             for owner in owners:
                 name = Path(owner).name

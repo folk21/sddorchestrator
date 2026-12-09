@@ -12,7 +12,7 @@ from unittest import TestCase
 from sddorchestrator.mo_changes.api import ChangeAction, ChangeSet, FileChange
 from sddorchestrator.mo_context.api import ContextBundle
 from sddorchestrator.mo_handoff.api import HandoffError, HandoffLimits, HandoffRequest
-from sddorchestrator.mo_handoff.verify import verify_archive
+from sddorchestrator.mo_handoff.verify import validate_request, verify_archive
 from sddorchestrator.mo_handoff.zip_producer import ChangeSetZipProducer
 from sddorchestrator.mo_sdd.api import GitSnapshot
 
@@ -161,6 +161,57 @@ class ZipHandoffTests(TestCase):
             with self.assertRaises(HandoffError) as rejected:
                 producer.produce(request)
             self.assertEqual("ZIP_ALREADY_EXISTS", rejected.exception.code)
+
+    def test_commit_message_character_bound_and_control_codes(self) -> None:
+        with TemporaryDirectory() as directory:
+            root = Path(directory) / "demo"
+            root.mkdir()
+            request = _request(
+                root,
+                root.parent / "candidate.zip",
+                _change(_ADD, ChangeAction.ADD, new=b"content\n"),
+            )
+            # The bound counts Unicode characters, not encoded bytes.
+            at_limit = "s\n\n" + "é" * 8189
+            for message in (at_limit, "subject\n\nbody\twith tab\nand newline"):
+                with self.subTest(length=len(message)):
+                    validate_request(replace(request, commit_message=message), HandoffLimits())
+            for message in (
+                at_limit + "é",
+                "subject only",
+                " \n\nbody",
+                "subject\n\n ",
+                "subject\n\nbody\r",
+                "subject\n\nbody\x1f",
+                "subject\n\nbody\x00",
+            ):
+                with self.subTest(length=len(message)), self.assertRaises(HandoffError) as error:
+                    validate_request(replace(request, commit_message=message), HandoffLimits())
+                self.assertEqual("INVALID_COMMIT_MESSAGE", error.exception.code)
+                self.assertIs(type(error.exception.code), str)
+
+    def test_registry_rejection_codes_preserve_plain_strings(self) -> None:
+        with TemporaryDirectory() as directory:
+            root = Path(directory) / "demo"
+            root.mkdir()
+            request = _request(
+                root,
+                root.parent / "candidate.zip",
+                _change(_ADD, ChangeAction.ADD, new=b"content\n"),
+            )
+            producer, _ = _producer()
+            _write(root, ".apatch/applied_patches.txt", b"previous.zip\n")
+            for raw, expected in (
+                (b"previous.zip\nprevious.zip\n", "REGISTRY_DUPLICATE"),
+                (b"../previous.zip\n", "REGISTRY_INVALID"),
+                (b"\xff\n", "REGISTRY_INVALID"),
+            ):
+                _write(root, ".apatch/created_patches.txt", raw)
+                with self.subTest(raw=raw), self.assertRaises(HandoffError) as error:
+                    producer.produce(request)
+                self.assertEqual(expected, error.exception.code)
+                self.assertIs(type(error.exception.code), str)
+                self.assertFalse(request.destination.exists())
 
     def test_symlink_traversal_duplicate_and_runtime_paths_rejected(self) -> None:
         with TemporaryDirectory() as directory:

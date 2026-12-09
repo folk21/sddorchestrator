@@ -22,7 +22,7 @@ interfaces, not verified live model execution. Context caching and adaptive
 verification remain proposals.
 
 The developer accepted the bounded offline [stabilization workstream](docs/specs/archive/workstreams/architecture-stabilization/subspec.md).
-[Executor Foundation](docs/specs/archive/workstreams/executor-foundation/subspec.md) is accepted in its offline scope. [Live Codex Pilot](docs/specs/active/codex-live-pilot/subspec.md) is approved and T01 is selected for manual native-security feasibility, blocked pending local evidence. Other execution workstreams remain suspended. The [checkpoint](docs/specs/STATE.json) and [specification index](docs/specs/README.md) own current selection; neither passing checks nor committed code grants live execution or product-wide feature acceptance.
+[Executor Foundation](docs/specs/archive/workstreams/executor-foundation/subspec.md) is accepted in its offline scope. [Live Codex Pilot](docs/specs/active/codex-live-pilot/subspec.md) is approved for manual offline alignment before native transport consolidation. T06 is selected in the blocked automated-dispatch checkpoint; T01 native-policy evidence remains unresolved and the first synthetic attempt failed. Other execution workstreams remain suspended. The [checkpoint](docs/specs/STATE.json) and [specification index](docs/specs/README.md) own current selection; neither passing checks nor committed code grants live execution or product-wide feature acceptance.
 
 ## Install and inspect
 

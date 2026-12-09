@@ -191,7 +191,7 @@ required to preserve a future check result.
   after the release-documentation update, review the scoped result and use only
   the separately authorized `apatch` publication lifecycle. The active MVP-01
   checkpoint and `featureAcceptances` stay unchanged.
-- **Normative source:** [Live Pilot draft](../active/codex-live-pilot/subspec.md#scoped-offline-foundation-release-decision-2026-11-24).
+- **Normative source:** [Live Pilot draft](../active/codex-live-pilot/subspec.md#purpose-and-entry-conditions).
 
 ## 2026-11-30 — Native Codex proposal-agent direction
 
@@ -305,7 +305,7 @@ limits are Codex 0.171.0, a dedicated operator-owned CODEX_HOME, read-only
 sandbox, no approval escalation, one model call, 120 seconds, 65536 output
 bytes, no retry, no real source disclosure and no Git or apatch mutation.
 
-The [Live Pilot decision](../active/codex-live-pilot/subspec.md#approved-synthetic-canary-preparation-2026-12-02)
+The [Live Pilot decision](../active/codex-live-pilot/subspec.md#consumed-synthetic-transport-experiment)
 retains T01's blocked checkpoint. The reusable native fixture diagnostic
 checks fresh metadata and harmless denied writes together; its result is not
 proof of the exact authenticated exec configuration. T02's prepared synthetic
@@ -344,3 +344,57 @@ attestation exception for this experiment only. See the normative
 No real model invocation result or production policy attestation was observed.
 The T01 production checkpoint remains blocked, and no source disclosure,
 proposal handoff, Git/apatch mutation or acceptance is authorized.
+
+
+## 2026-12-09 — Reconcile the first synthetic attempt and align delivery
+
+The clean snapshot generated at 12:11:59 UTC identifies source commit
+`9611aa0d73b1f6e72767df988ec43dca80c88f68` on
+`feature/synthetic-live-canary-20261204`. This is the alignment baseline, not
+proof of the exact invocation HEAD or canonical CHK on that HEAD. The December 7
+operator-reported result of the previously authorized one-shot experiment was:
+
+| Evidence | Observed or reported value |
+| --- | --- |
+| Launch review | `PILOT_LAUNCH_REVIEW_MATCHED` |
+| Selected model | `gpt-6.2-sol` |
+| Candidate CLI version | `0.171.0` (previously observed, not independently re-probed here) |
+| Installation stat fingerprint | `8ee49bb3c61322fd9a274fe8a4c8a32786c66e5eaa143d4ad60747b2c34d8fc8` |
+| Candidate argv-template SHA-256 | `096ee23a3553851c6d74d20ce400aba05fd820cc0a22de69dae45765e1d9b714` |
+| Observation | `FAILED / PILOT_USAGE_INVALID`, four events, terminal event null |
+| Usage | Unknown; input, output and cached counts null |
+| Raw stream, duration, byte counts, exact invocation HEAD | Not supplied |
+
+The existing parser reaches this usage error while processing `turn.completed`
+after its process checks, but the original usage object is unavailable. An
+extended-field mismatch is a hypothesis, not a reproduced cause. The proposed
+usage compatibility correction is absent from the new baseline; re-evaluate it
+against the actual versioned protocol during T02 rather than reapply an old
+archive. No successful final reply or effective exec attestation is inferred.
+
+The consumed December 4 exception was restricted to Codex 0.171.0 on macOS,
+operator-approved dedicated CODEX_HOME, fixed synthetic input/schema, one exec
+attempt for `gpt-6.2-sol`, read-only native sandbox, never-approve policy and
+explicit integration restrictions. Bounds were 120 seconds, 65536 combined
+output bytes, 128 events of 8192 bytes each, 1048576 sampled workspace bytes,
+and retrospective input/output limits of 32768/2048 tokens. It required fresh
+matching diagnostic and fixture observations, unchanged fixture/schema and
+installation/home identity, exact reply, valid usage, no reported tool events
+and confirmed cleanup. No real task, source disclosure, Git/apatch operation,
+proposal or ZIP was permitted. It was a narrow pre-launch entitlement and
+effective exec attestation exception, not a general policy change. Preserve the
+one-shot receipt; no retry or additional invocation was authorized. Receipt
+presence and provider-internal request count were not independently verified.
+
+The developer approved the alignment amendment, the root engineering-guidance
+additions and manual offline implementation of three new tasks within the
+existing Live Pilot. The December 9 review found local executor complexity,
+missing positive native evidence, stale documentation and incomplete external
+apatch generalization; the developer additionally identified semantic literals,
+parser readability and project-specific inspection configuration. Retain the
+existing twelve-module architecture and shared lifecycle; defer universal
+apatch application, storage redesign and optimization until the review-only
+vertical slice. The governance increment establishes the finite native decision
+boundary; it does not establish enforcement or accept T01. See the current
+[normative workstream](../active/codex-live-pilot/subspec.md). No feature
+acceptance, live dispatch or publication is granted.

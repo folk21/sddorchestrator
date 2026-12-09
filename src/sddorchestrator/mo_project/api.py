@@ -37,6 +37,12 @@ from sddorchestrator.mo_project.paths import (
 from sddorchestrator.mo_project.paths import (
     validate_write_path as validate_write_path,
 )
+from sddorchestrator.mo_project.source import (
+    GIT_EXECUTABLE_MODE as GIT_EXECUTABLE_MODE,
+)
+from sddorchestrator.mo_project.source import (
+    GIT_REGULAR_MODES as GIT_REGULAR_MODES,
+)
 from sddorchestrator.mo_project.source import PinnedSource as PinnedSource
 from sddorchestrator.mo_project.source import safe_resolve as safe_resolve
 

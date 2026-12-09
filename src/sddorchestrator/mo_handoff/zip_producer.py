@@ -18,6 +18,7 @@ from sddorchestrator.mo_changes.api import (
 )
 from sddorchestrator.mo_handoff.api import (
     HandoffError,
+    HandoffErrorCode,
     HandoffLimits,
     HandoffRequest,
     HandoffResult,
@@ -33,10 +34,24 @@ from sddorchestrator.mo_handoff.verify import (
     validate_request,
     verify_archive,
 )
-from sddorchestrator.mo_project.api import ProjectPathError, check_path_spelling
+from sddorchestrator.mo_handoff.wire import (
+    APATCH_DIRECTORY,
+    EXECUTABLE_FILE_MODE,
+    MAX_METADATA_BYTES,
+    METADATA_FILE_MODE,
+    PARAMS_FILENAME,
+    REGISTRY_FILENAME,
+    SOURCE_FILE_MODE,
+    ZIP_UNIX_MODE_SHIFT,
+    ZIP_UNIX_SYSTEM,
+)
+from sddorchestrator.mo_project.api import (
+    GIT_EXECUTABLE_MODE,
+    GIT_REGULAR_MODES,
+    ProjectPathError,
+    check_path_spelling,
+)
 from sddorchestrator.mo_sdd.api import GitRevisionReaderProtocol, TaskSelectionError
-
-_TRACKED_MODES = frozenset({"100644", "100755"})
 
 
 def _existing(root: Path, name: str, max_bytes: int) -> bytes:
@@ -45,37 +60,37 @@ def _existing(root: Path, name: str, max_bytes: int) -> bytes:
     for segment in name.split("/"):
         target = target / segment
         if target.is_symlink():
-            raise HandoffError("SYMLINK_DENIED")
+            raise HandoffError(HandoffErrorCode.SYMLINK_DENIED.value)
         if target != root / name and (not target.is_dir()):
-            raise HandoffError("UNSAFE_SOURCE_PARENT")
+            raise HandoffError(HandoffErrorCode.UNSAFE_SOURCE_PARENT.value)
     if not target.is_file():
-        raise HandoffError("SOURCE_MISSING")
+        raise HandoffError(HandoffErrorCode.SOURCE_MISSING.value)
     flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
     try:
         descriptor = os.open(target, flags)
         with os.fdopen(descriptor, "rb") as stream:
             before = os.fstat(stream.fileno())
             if not stat.S_ISREG(before.st_mode) or before.st_size > max_bytes:
-                raise HandoffError("INVALID_SOURCE_FILE")
+                raise HandoffError(HandoffErrorCode.INVALID_SOURCE_FILE.value)
             if before.st_nlink != 1:
-                raise HandoffError("PATH_ALIAS_DENIED")
+                raise HandoffError(HandoffErrorCode.PATH_ALIAS_DENIED.value)
             content = stream.read(max_bytes + 1)
             after = os.fstat(stream.fileno())
     except OSError as exc:
-        raise HandoffError("SOURCE_UNAVAILABLE") from exc
+        raise HandoffError(HandoffErrorCode.SOURCE_UNAVAILABLE.value) from exc
     if len(content) > max_bytes or b"\x00" in content:
-        raise HandoffError("INVALID_SOURCE_FILE")
+        raise HandoffError(HandoffErrorCode.INVALID_SOURCE_FILE.value)
     try:
         content.decode("utf-8")
     except UnicodeError as exc:
-        raise HandoffError("INVALID_SOURCE_FILE") from exc
+        raise HandoffError(HandoffErrorCode.INVALID_SOURCE_FILE.value) from exc
     if (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns) != (
         after.st_dev,
         after.st_ino,
         after.st_size,
         after.st_mtime_ns,
     ):
-        raise HandoffError("SOURCE_DRIFT")
+        raise HandoffError(HandoffErrorCode.SOURCE_DRIFT.value)
     return content
 
 
@@ -89,18 +104,18 @@ def _target(root: Path, name: str) -> Path:
     for segment in name.split("/"):
         current = current / segment
         if current.is_symlink():
-            raise HandoffError("SYMLINK_DENIED")
+            raise HandoffError(HandoffErrorCode.SYMLINK_DENIED.value)
         if current != root / name and current.exists() and not current.is_dir():
-            raise HandoffError("UNSAFE_SOURCE_PARENT")
+            raise HandoffError(HandoffErrorCode.UNSAFE_SOURCE_PARENT.value)
     if current.exists() and not current.is_file():
-        raise HandoffError("INVALID_SOURCE_FILE")
+        raise HandoffError(HandoffErrorCode.INVALID_SOURCE_FILE.value)
     return current
 
 
 def _member(name: str, mode: int) -> zipfile.ZipInfo:
     info = zipfile.ZipInfo(name)
-    info.create_system = 3
-    info.external_attr = (stat.S_IFREG | mode) << 16
+    info.create_system = ZIP_UNIX_SYSTEM
+    info.external_attr = (stat.S_IFREG | mode) << ZIP_UNIX_MODE_SHIFT
     info.compress_type = zipfile.ZIP_DEFLATED
     return info
 
@@ -122,13 +137,13 @@ class ChangeSetZipProducer:
         try:
             observed = self._git.inspect(root)
         except TaskSelectionError as exc:
-            raise HandoffError("GIT_UNAVAILABLE") from exc
+            raise HandoffError(HandoffErrorCode.GIT_UNAVAILABLE.value) from exc
         if (
             not observed.clean
             or observed.head != request.context.base_commit
             or observed.branch != request.context.branch
         ):
-            raise HandoffError("STALE_REVISION")
+            raise HandoffError(HandoffErrorCode.STALE_REVISION.value)
 
     def _source_modes(self, request: HandoffRequest, root: Path) -> dict[str, int]:
         """Reject source drift, untracked removals and invalid addition targets."""
@@ -143,39 +158,41 @@ class ChangeSetZipProducer:
                 mode = self._index.file_mode(root, item.path)
             except ChangeValidationError as exc:
                 raise HandoffError(exc.code) from exc
-            if mode is not None and mode not in _TRACKED_MODES:
-                raise HandoffError("INDEX_FILE_TYPE_DENIED")
+            if mode is not None and mode not in GIT_REGULAR_MODES:
+                raise HandoffError(HandoffErrorCode.INDEX_FILE_TYPE_DENIED.value)
             if item.action == ChangeAction.ADD:
                 if mode is not None or target.exists():
-                    raise HandoffError("ADD_TARGET_EXISTS")
+                    raise HandoffError(HandoffErrorCode.ADD_TARGET_EXISTS.value)
                 try:
                     self._index.verify_source(root, request.context.base_commit, item.path, None)
                 except ChangeValidationError as exc:
                     raise HandoffError(exc.code) from exc
-                modes[item.path] = 0o644
+                modes[item.path] = SOURCE_FILE_MODE
                 continue
             if mode is None:
-                raise HandoffError("NOT_TRACKED")
+                raise HandoffError(HandoffErrorCode.NOT_TRACKED.value)
             source = _existing(root, item.path, self._limits.max_file_bytes)
             try:
                 self._index.verify_source(root, request.context.base_commit, item.path, source)
             except ChangeValidationError as exc:
                 raise HandoffError(exc.code) from exc
             if hashlib.sha256(source).hexdigest() != item.old_sha256:
-                raise HandoffError("STALE_SOURCE_HASH")
+                raise HandoffError(HandoffErrorCode.STALE_SOURCE_HASH.value)
             if item.action == ChangeAction.MODIFY and source == item.new_content:
-                raise HandoffError("NO_CHANGE")
-            modes[item.path] = 0o755 if mode == "100755" else 0o644
+                raise HandoffError(HandoffErrorCode.NO_CHANGE.value)
+            modes[item.path] = (
+                EXECUTABLE_FILE_MODE if mode == GIT_EXECUTABLE_MODE else SOURCE_FILE_MODE
+            )
         return modes
 
     def produce(self, request: HandoffRequest) -> HandoffResult:
         """Never modify the checkout or expose an unverified ZIP at its final name."""
         validate_request(request, self._limits)
         if request.context.repository.is_symlink():
-            raise HandoffError("UNSAFE_REPOSITORY")
+            raise HandoffError(HandoffErrorCode.UNSAFE_REPOSITORY.value)
         root = request.context.repository.expanduser().resolve()
         if not root.is_dir():
-            raise HandoffError("REPOSITORY_MISSING")
+            raise HandoffError(HandoffErrorCode.REPOSITORY_MISSING.value)
         target = validate_destination(request.destination, root)
         self._inspect(request, root)
         source_modes = self._source_modes(request, root)
@@ -187,8 +204,8 @@ class ChangeSetZipProducer:
         params = (
             json.dumps(metadata(request), sort_keys=True, ensure_ascii=False, indent=2) + "\n"
         ).encode("utf-8")
-        if len(params) > 65536:
-            raise HandoffError("METADATA_TOO_LARGE")
+        if len(params) > MAX_METADATA_BYTES:
+            raise HandoffError(HandoffErrorCode.METADATA_TOO_LARGE.value)
         temporary: Path | None = None
         try:
             with tempfile.NamedTemporaryFile(
@@ -200,24 +217,32 @@ class ChangeSetZipProducer:
                     if item.action == ChangeAction.DELETE:
                         continue
                     if item.new_content is None:
-                        raise HandoffError("INVALID_CHANGE")
+                        raise HandoffError(HandoffErrorCode.INVALID_CHANGE.value)
                     archive.writestr(
                         _member(f"{root.name}/{item.path}", source_modes[item.path]),
                         item.new_content,
                     )
-                archive.writestr(_member(f"{root.name}/.apatch/params.json", 0o600), params)
+                archive.writestr(
+                    _member(
+                        f"{root.name}/{APATCH_DIRECTORY}/{PARAMS_FILENAME}", METADATA_FILE_MODE
+                    ),
+                    params,
+                )
                 if registry.embedded is not None:
                     archive.writestr(
-                        _member(f"{root.name}/.apatch/created_patches.txt", 0o600),
+                        _member(
+                            f"{root.name}/{APATCH_DIRECTORY}/{REGISTRY_FILENAME}",
+                            METADATA_FILE_MODE,
+                        ),
                         registry.embedded,
                     )
             verify_archive(temporary, request, self._limits, registry.embedded)
             self._inspect(request, root)
             if self._source_modes(request, root) != source_modes:
-                raise HandoffError("SOURCE_MODE_DRIFT")
+                raise HandoffError(HandoffErrorCode.SOURCE_MODE_DRIFT.value)
             assert_registry_unchanged(root, registry)
             if temporary.stat().st_size > self._limits.max_archive_bytes:
-                raise HandoffError("ARCHIVE_TOO_LARGE")
+                raise HandoffError(HandoffErrorCode.ARCHIVE_TOO_LARGE.value)
             digest = hashlib.sha256(temporary.read_bytes()).hexdigest()
             self._inspect(request, root)
             self._source_modes(request, root)
@@ -225,9 +250,9 @@ class ChangeSetZipProducer:
             try:
                 os.link(temporary, target)
             except FileExistsError as exc:
-                raise HandoffError("ZIP_ALREADY_EXISTS") from exc
+                raise HandoffError(HandoffErrorCode.ZIP_ALREADY_EXISTS.value) from exc
             except OSError as exc:
-                raise HandoffError("ZIP_PUBLICATION_FAILED") from exc
+                raise HandoffError(HandoffErrorCode.ZIP_PUBLICATION_FAILED.value) from exc
             return HandoffResult(
                 destination=target,
                 sha256=digest,

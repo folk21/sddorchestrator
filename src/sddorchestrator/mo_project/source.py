@@ -52,6 +52,19 @@ def _read_worktree_source(root: Path, name: str, max_bytes: int) -> str:
         raise ProjectPathError("SOURCE_UNAVAILABLE") from exc
 
 
+# Git tree/index mode for a regular non-executable file.
+GIT_REGULAR_MODE = "100644"
+
+# Git tree/index mode for a regular executable file.
+GIT_EXECUTABLE_MODE = "100755"
+
+# Only these modes can represent tracked regular source content.
+GIT_REGULAR_MODES = frozenset({GIT_REGULAR_MODE, GIT_EXECUTABLE_MODE})
+
+# Git tree mode for a symbolic link, never admitted as source.
+_GIT_SYMLINK_MODE = "120000"
+
+# Exact object identifiers accepted for SHA-1 and SHA-256 Git repositories.
 _SHA = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})\Z")
 
 
@@ -120,9 +133,9 @@ class PinnedSource:
         if entry is None:
             raise ProjectPathError("SOURCE_NOT_TRACKED")
         mode, oid = entry
-        if mode == "120000":
+        if mode == _GIT_SYMLINK_MODE:
             raise ProjectPathError("SYMLINK_DENIED")
-        if mode not in {"100644", "100755"}:
+        if mode not in GIT_REGULAR_MODES:
             raise ProjectPathError("NOT_REGULAR_FILE")
         return oid
 
@@ -153,9 +166,9 @@ class PinnedSource:
         for name in paths:
             path = Path(validate_read_path(name))
             mode, _ = self._entries[name]
-            if mode == "120000":
+            if mode == _GIT_SYMLINK_MODE:
                 raise ProjectPathError("SYMLINK_DENIED")
-            if mode not in {"100644", "100755"}:
+            if mode not in GIT_REGULAR_MODES:
                 raise ProjectPathError("NOT_REGULAR_FILE")
             safe_resolve(self.root, name)
             if path.suffix.lower() in SOURCE_SUFFIXES:

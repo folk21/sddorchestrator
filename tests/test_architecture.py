@@ -84,6 +84,34 @@ class ArchitectureTests(TestCase):
         self.assertTrue((PACKAGE / "MODULES.md").is_file())
         self.assertEqual([], architecture_errors(PACKAGE))
 
+    def test_module_map_grammar_preserves_columns_and_section_boundary(self) -> None:
+        text = (
+            "## CODE\n"
+            "| `alpha` | Description | `beta` | ignored column |\n"
+            "| `beta` | Description | None | ignored column |\n"
+            "## Other\n"
+            "| `alpha` | Ignored duplicate | None |\n"
+        )
+        modules = {"alpha": "alpha", "beta": "beta"}
+        self.assertEqual(
+            {"alpha": frozenset({"beta"}), "beta": frozenset()},
+            module_map_edges(text, modules),
+        )
+        for invalid, code in (
+            (text.replace("## CODE", "## OTHER"), "MODULE_MAP_INVALID"),
+            (
+                text.replace("`beta` | ignored column", "beta | ignored column"),
+                "MODULE_MAP_INVALID",
+            ),
+            (
+                text.replace("| `beta` | Description | None | ignored column |\n", ""),
+                "MODULE_MAP_STALE",
+            ),
+        ):
+            with self.subTest(code=code), self.assertRaises(ContextError) as error:
+                module_map_edges(invalid, modules)
+            self.assertEqual(code, error.exception.code)
+
     def test_unprefixed_module_is_rejected(self) -> None:
         from tempfile import TemporaryDirectory
 

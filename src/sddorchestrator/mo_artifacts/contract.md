@@ -12,6 +12,10 @@ symlinks, nonprivate or multiply linked files, incorrect sizes and SHA-256
 mismatches. References carry creation and expiration timestamps; verified
 expired artifacts may be removed.
 
+`ArtifactErrorCode` names stable local refusal codes; `ArtifactError.code`
+remains a plain string. Opaque IDs are 32 lowercase hexadecimal characters;
+retention is configurable from 1 to 365 days.
+
 Callers control content authorization, redaction, reference persistence and
 retention scheduling. Artifact creation and external metadata persistence are
 not one transaction; interrupted writes may require operator cleanup. The
