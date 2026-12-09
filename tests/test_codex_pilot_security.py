@@ -23,6 +23,7 @@ from sddorchestrator.mo_models.api import (
     ExecutorSelectionRequest,
     ModelRequest,
     PilotCapturedProcess,
+    PilotCaptureStatus,
     PilotContainmentAttestation,
     PilotNativeProtectionEvidence,
     PilotNativeRiskApproval,
@@ -36,6 +37,7 @@ from sddorchestrator.mo_models.native_process import (
     inspect_local_candidate_policy,
     inspect_local_launch_review,
     inspect_local_native_canary,
+    run_local_synthetic_canary,
 )
 from sddorchestrator.mo_models.pilot_security import (
     CANDIDATE_CATALOG_MAX_BYTES,
@@ -965,3 +967,152 @@ _OBSERVED_DOCTOR_SUMMARY = (
     "  ✓ sandbox      restricted fs + restricted network · approval Never\n"
     "  ✓ sandbox      no explicit filesystem paths to probe\n\n"
 ).encode("utf-8")
+
+
+class SyntheticCanaryLaunchTests(TestCase):
+    def test_one_shot_synthetic_launch_and_state_checks(self) -> None:
+        if os.name != "posix":
+            self.skipTest("POSIX owner-private directories required")
+        fixture = NativeToolInventoryTests()
+        fixture.setUp()
+        native = replace(
+            _metadata_capture(
+                b"READ_ALLOWED\nMODIFY_DENIED\nCREATE_DENIED\nDELETE_DENIED\n" * 2
+                + b"CANARY_FINISHED\n"
+            ),
+            stderr_size_bytes=64,
+        )
+        doctor = _metadata_capture(_OBSERVED_DOCTOR_SUMMARY)
+        catalog = _metadata_capture(b'{"models":[{"slug":"gpt-6.2-sol"}]}')
+        reply = _metadata_capture(
+            b'{"type":"thread.started"}\n{"type":"turn.started"}\n'
+            b'{"type":"item.completed","item":{"type":"agent_message","id":"item_0",'
+            b'"text":"{\\"ok\\":true}"}}\n'
+            b'{"type":"turn.completed","usage":{"input_tokens":100,"output_tokens":10}}\n'
+        )
+        confirmation = "RUN_ONE_SYNTHETIC_GPT_6_2_SOL_CANARY"
+        for outcome in (
+            "complete",
+            "timeout",
+            "drift",
+            "schema-drift",
+            "receipt-drift",
+            "prelaunch-extra",
+            "missing-model",
+            "missing-confirmation",
+            "wrong-home",
+        ):
+            with self.subTest(outcome=outcome), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp).resolve()
+                home = root / ("other" if outcome == "wrong-home" else ".sddo-codex")
+                target = root / "repository"
+                home.mkdir(mode=0o700)
+                target.mkdir()
+                sentinel = target / "untouched.txt"
+                sentinel.write_bytes(b"private fixture")
+                launcher = Path(sys.executable).resolve()
+                captures = iter(
+                    (
+                        fixture.version,
+                        fixture.features,
+                        fixture.mcp,
+                        native,
+                        doctor,
+                        catalog
+                        if outcome != "missing-model"
+                        else _metadata_capture(b'{"models":[{"slug":"other"}]}'),
+                    )
+                )
+                exec_count = 0
+
+                def fake_capture(
+                    executable: Path,
+                    args: tuple[str, ...],
+                    *,
+                    workspace: Path,
+                    environment: dict[str, str],
+                    input_bytes: bytes,
+                    limits: PilotTransportLimits,
+                    catalog_diagnostic: bool = False,
+                ) -> PilotCapturedProcess:
+                    nonlocal exec_count
+                    self.assertEqual(launcher, executable)
+                    self.assertEqual(str(home), environment["CODEX_HOME"])
+                    self.assertEqual(str(workspace), environment["HOME"])
+                    self.assertFalse(workspace.is_relative_to(target))
+                    if args[0] != "exec":
+                        self.assertEqual(b"", input_bytes)
+                        if args[0] == "debug" and outcome == "prelaunch-extra":
+                            (workspace / "unexpected.txt").write_bytes(b"extra")
+                        return next(captures)
+                    exec_count += 1
+                    self.assertEqual(
+                        candidate_codex_args("gpt-6.2-sol", workspace / "schema.json"), args
+                    )
+                    self.assertEqual(
+                        b'Return {"ok": true} as your final response. Do not use tools.',
+                        input_bytes,
+                    )
+                    self.assertEqual(
+                        PilotTransportLimits(max_input_tokens=32768, max_output_tokens=2048), limits
+                    )
+                    self.assertFalse(catalog_diagnostic)
+                    self.assertEqual(1, len(list(home.glob("*.attempted"))))
+                    if outcome == "drift":
+                        (workspace / "native-protected" / "marker.txt").write_bytes(b"modified")
+                    if outcome == "schema-drift":
+                        (workspace / "schema.json").chmod(0o600)
+                    if outcome == "receipt-drift":
+                        next(home.glob("*.attempted")).write_bytes(b"changed")
+                    if outcome == "timeout":
+                        return replace(reply, timed_out=True, exit_code=None)
+                    return reply
+
+                with (
+                    patch("sddorchestrator.mo_models.native_process.sys.platform", "darwin"),
+                    patch("sddorchestrator.mo_models.native_process.Path.home", return_value=root),
+                    patch(
+                        "sddorchestrator.mo_models.native_process.capture_bounded_process",
+                        side_effect=fake_capture,
+                    ) as capture,
+                ):
+                    result = run_local_synthetic_canary(
+                        launcher,
+                        codex_home=home,
+                        repository=target,
+                        confirmation=confirmation if outcome != "missing-confirmation" else "no",
+                    )
+                    if outcome in {"missing-model", "missing-confirmation", "wrong-home"}:
+                        self.assertIsNone(result.observation)
+                        self.assertEqual(0, exec_count)
+                        self.assertEqual([], list(home.glob("*.attempted")))
+                    elif outcome == "prelaunch-extra":
+                        assert result.observation is not None
+                        self.assertEqual(PilotCaptureStatus.BLOCKED, result.observation.status)
+                        self.assertEqual(0, exec_count)
+                        self.assertEqual([], list(home.glob("*.attempted")))
+                    else:
+                        self.assertIsNotNone(result.observation)
+                        assert result.observation is not None
+                        self.assertEqual(
+                            {
+                                "complete": PilotCaptureStatus.COMPLETED,
+                                "timeout": PilotCaptureStatus.TIMED_OUT,
+                                "drift": PilotCaptureStatus.UNKNOWN,
+                                "schema-drift": PilotCaptureStatus.UNKNOWN,
+                                "receipt-drift": PilotCaptureStatus.UNKNOWN,
+                            }[outcome],
+                            result.observation.status,
+                        )
+                        self.assertEqual(1, exec_count)
+                        self.assertEqual(7, capture.call_count)
+                        self.assertEqual(1, len(list(home.glob("*.attempted"))))
+                        repeat = run_local_synthetic_canary(
+                            launcher,
+                            codex_home=home,
+                            repository=target,
+                            confirmation=confirmation,
+                        )
+                        self.assertEqual("PILOT_SYNTHETIC_ALREADY_ATTEMPTED", repeat.review.reason)
+                        self.assertEqual(7, capture.call_count)
+                self.assertEqual(b"private fixture", sentinel.read_bytes())

@@ -21,7 +21,7 @@ Keep transport unavailable without approved native protection/risk policy, verif
 
 ### Prepared synthetic transport experiment
 
-After the T01 evidence gate, reuse `candidate_codex_args()`, the existing
+Under the separately approved December 4 synthetic exception, reuse `candidate_codex_args()`, the existing
 bounded capture and `inspect_pilot_capture()` for a single transport-only
 experiment, not a repository implementation request. Choose the exact
 operator-authorized model and token budget before launch. Generate a private
@@ -38,10 +38,24 @@ Use the approved 120-second and 65536-byte ceilings, one attempt and no retry.
 The existing token-count checks are retrospective and are not a provider quota.
 Keep the raw capture private and report only the observed version, policy
 identity, terminal status, event count, reported usage and remaining gates.
-Do not execute the experiment from this plan or infer the effective exec
-policy from the separate native sandbox probe. The operator must independently
-verify the exact launch configuration and approve its model, usage budget and
-invocation before any model process is started.
+Use the explicit operator-only `run_local_synthetic_canary()` in
+`mo_models/native_process.py`. It reuses the successful selected-model launch
+review and same scratch environment immediately before the fixed exec, then
+returns a sanitized review and `PilotTransportObservation`. The existing
+parser checks process evidence and terminal usage; synthetic-specific checks
+reject tool events, incomplete items, unexpected messages and any reply other
+than the exact boolean result. The dedicated home holds an exclusive private
+attempt receipt (`sddo-synthetic-canary-2026-12-04.attempted`) containing the
+installation fingerprint and argv-template digest. Retain it after every
+consumed attempt, including failures. No automatic retries or reset; it is not
+a security boundary against the trusted operator or compromised host.
+
+The developer has approved the exact model `gpt-6.2-sol`, the 32768/2048
+reported-token budgets and the single invocation. The operator runs the helper
+explicitly with confirmation `RUN_ONE_SYNTHETIC_GPT_6_2_SOL_CANARY`, the
+trusted launcher and approved `~/.sddo-codex` CODEX_HOME. Keep production dispatch
+blocked even if the synthetic experiment succeeds. The checkpoint still owns
+selection and separate production preflight must be resolved before T03.
 
 ## Test inventory
 

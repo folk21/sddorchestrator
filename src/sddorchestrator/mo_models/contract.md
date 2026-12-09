@@ -173,9 +173,9 @@ only stdout and stderr byte counts survive capture. It kills and reaps the
 process group on termination, reports unconfirmed cleanup, and does not retry.
 Workspace size sampling is not a filesystem quota, and group cleanup does not
 prove that escaped descendants or other effects are absent. These mechanisms
-are exercised only by harmless process fixtures; no actual Codex invocation or
-credential handling is composed. The candidate CLI arguments require separate
-version-specific effective-policy verification before live use.
+are exercised by harmless process fixtures and the separate operator-only
+synthetic experiment below. Task execution requires separate version-specific
+effective-policy verification before live use.
 
 Native proposal inspection requires a successful bounded capture and exactly one
 completed agent-message candidate with a valid source-pinned reply schema.
@@ -186,3 +186,23 @@ reported tokens are post-capture checks, not guaranteed provider-side quotas.
 
 Trusted task authorization must match the canonical context repository, task,
 source commit and branch. This evidence does not enable live dispatch.
+
+
+## Scoped synthetic transport experiment
+
+`run_local_synthetic_canary()` is a manual operator entry point, not a
+registered executor. It requires explicit confirmation, a trusted macOS
+Codex 0.171.0 installation, the approved `~/.sddo-codex` home and a fresh matching
+selected-model launch review. It accepts no task or caller-supplied prompt,
+model or limits. It attempts only the separately approved `gpt-6.2-sol`
+synthetic invocation, with one process attempt, fixed schema, 120 seconds,
+65536 combined output bytes and retrospective 32768/2048 token budgets.
+An exclusive private receipt in the dedicated home prevents automatic replay;
+it remains after a consumed or uncertain attempt. This is not a global
+provider quota or a tamper-proof permission token. The fixture, schema,
+receipt and observed installation identity must remain unchanged; incomplete
+cleanup or drift is not success. The sanitized result contains the review
+and terminal observation, not provider text or credentials. Exact reply,
+reported usage and absence of reported tool events are required for success.
+Neither success nor the receipt proves effective exec policy, universal tool
+denial, host isolation, or authorization for any task, proposal or handoff.

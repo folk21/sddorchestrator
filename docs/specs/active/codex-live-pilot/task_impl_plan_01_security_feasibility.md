@@ -102,7 +102,9 @@ limits and fail closed on overflow or incomplete captures. Return a sanitized
 catalog failure reason rather than raw diagnostic data. Catalog entries and
 configured authentication are
 not entitlement proof. Review the exact chosen model and explicit retrospective
-token limits before seeking separate approval of the synthetic launch.
+token limits for the separate T02 synthetic launch. The December 4 operator
+review matched and the developer approved the exact synthetic exception in
+the normative sub-spec. No further general diagnostic-only approval is needed.
 
 Use `inspect_local_native_canary()` to repeat the metadata checks and the
 native write-denial experiment within the same bounded scratch environment and
@@ -116,14 +118,14 @@ and paths created by the host, never task text. A matching result is fresh
 fixture evidence for this diagnostic, not the effective authenticated `exec`
 configuration. No credential contents or raw stderr are exposed.
 
-The developer accepted the stated residual risks and approved preparation of
-one synthetic canary; see the normative "Approved synthetic canary preparation"
-section of the owning sub-spec.
+The developer accepted the stated residual risks and separately approved the
+single synthetic experiment on December 4; see the owning sub-spec. T01
+remains diagnostics-only. T02 owns the scoped manual invocation.
 Do not set `tool_policy_verified` from a metadata match, native fixture match,
 or a model assertion. Preserve the refusal-only production preflight and blocked
 checkpoint until required effective controls and installation-bound policy are
-established. A separately authorized synthetic live canary belongs to subsequent
-transport verification, not these diagnostics.
+established for task dispatch. The explicitly approved synthetic exception
+belongs to T02 transport verification, not these diagnostics.
 
 ### Boundary and regression inventory
 

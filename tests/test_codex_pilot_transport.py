@@ -33,6 +33,7 @@ from sddorchestrator.mo_models.pilot_transport import (
     RefusalOnlyCodexPilotTransport,
     inspect_native_proposal,
     inspect_pilot_capture,
+    inspect_synthetic_canary_capture,
 )
 from sddorchestrator.mo_sdd.api import SelectedTask, TaskAuthorization
 
@@ -385,3 +386,94 @@ class BoundedNativeProcessTests(TestCase):
         self.assertFalse(result.timed_out)
         self.assertIsNone(result.exit_code)
         self.assertTrue(result.cleanup_confirmed)
+
+
+class SyntheticCanaryCaptureTests(TestCase):
+    def test_synthetic_reply_and_tool_event_boundaries(self) -> None:
+        limits = PilotTransportLimits(max_input_tokens=32768, max_output_tokens=2048)
+        reply: dict[str, object] = {
+            "type": "item.completed",
+            "item": {"type": "agent_message", "id": "item_1", "text": '{"ok": true}'},
+        }
+        reason: dict[str, object] = {
+            "type": "item.completed",
+            "item": {"type": "reasoning", "id": "item_0"},
+        }
+        tool: dict[str, object] = {
+            "type": "item.started",
+            "item": {"type": "command_execution", "id": "item_0"},
+        }
+        terminal: dict[str, object] = {
+            "type": "turn.completed",
+            "usage": {"input_tokens": 100, "output_tokens": 10},
+        }
+
+        def observed(items: list[dict[str, object]]) -> PilotCapturedProcess:
+            return _capture(
+                b"".join(
+                    json.dumps(event).encode() + b"\n"
+                    for event in [
+                        {"type": "thread.started"},
+                        {"type": "turn.started"},
+                        *items,
+                        terminal,
+                    ]
+                )
+            )
+
+        good = observed([reason, reply])
+        result = inspect_synthetic_canary_capture(good, limits=limits)
+        self.assertEqual(PilotCaptureStatus.COMPLETED, result.status)
+        self.assertEqual(100, result.usage.input_tokens)
+        invalid_cases: tuple[list[dict[str, object]], ...] = (
+            [],
+            [tool, reply],
+            [reply, reply],
+            [reply, reason],
+            [{"type": "item.started", "item": {"type": "reasoning", "id": "pending"}}, reply],
+        )
+        for invalid in invalid_cases:
+            with self.subTest(items=invalid):
+                self.assertEqual(
+                    PilotCaptureStatus.FAILED,
+                    inspect_synthetic_canary_capture(observed(invalid), limits=limits).status,
+                )
+        for text in (
+            '{"ok": false}',
+            '{"ok": 1}',
+            '{"ok": true,"extra": 1}',
+            '{"ok": false,"ok": true}',
+            "not json",
+            "true",
+        ):
+            with self.subTest(text=text):
+                wrong: dict[str, object] = {
+                    "type": "item.completed",
+                    "item": {
+                        "type": "agent_message",
+                        "id": "item_1",
+                        "text": text,
+                    },
+                }
+                self.assertEqual(
+                    PilotCaptureStatus.FAILED,
+                    inspect_synthetic_canary_capture(observed([wrong]), limits=limits).status,
+                )
+        self.assertEqual(
+            PilotCaptureStatus.FAILED,
+            inspect_synthetic_canary_capture(
+                replace(good, stderr_size_bytes=1), limits=limits
+            ).status,
+        )
+        self.assertEqual(
+            PilotCaptureStatus.FAILED,
+            inspect_synthetic_canary_capture(
+                good, limits=replace(limits, max_input_tokens=99)
+            ).status,
+        )
+        self.assertEqual(
+            PilotCaptureStatus.UNKNOWN,
+            inspect_synthetic_canary_capture(
+                replace(good, cleanup_confirmed=False), limits=limits
+            ).status,
+        )
