@@ -50,6 +50,12 @@ identity check is `HandoffObservationError` and must stop further operations as
 `UNKNOWN`, even if a ZIP exists. This is not a substitute for the producer's
 independent source and ZIP checks.
 
+`HandoffErrorCode` names stable locally generated refusal codes. `HandoffError.code`
+remains a plain string, including propagated dependency codes. Commit messages
+require a nonblank subject and body separated by a blank line, at most 8192
+Unicode characters, and no ASCII control characters below 32 except newline
+and tab. The serialized metadata remains bounded to 65536 bytes.
+
 The producer independently verifies member names/types, CRC, bytes, metadata
 and committed source identity before exclusively publishing to a new destination.
 Failures leave no final ZIP from that invocation. `HandoffResult` establishes

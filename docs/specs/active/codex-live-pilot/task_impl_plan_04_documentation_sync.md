@@ -17,6 +17,8 @@ runType: DEVELOP
 
 Write the actual supported command syntax only after it has been verified on the installed CLI and authorized host boundary. Clearly separate library fixtures, non-executing capability discovery, explicitly authorized native proposal execution and final review-only ZIP handoff. Describe how the operator observes refusal, sanitizes private evidence and stops after unknown effects; avoid implying supported local `task run`, automatic retries, accepted SDD state or remote Git actions where none exist. Document native file protections, residual risks and required operator approval; add troubleshooting for missing protections and authentication without teaching a bypass.
 
+Reconcile the suspended MVP-01 sub-spec and adjacent plans against the current AGENTS guidance and canonical section-plus-plan structure. Remove obsolete test-deferral statements or label historical decisions accurately; do not activate MVP-01 or silently change its approved requirements. Inspect related links and feature mappings. Keep effective policy in the normative Live Pilot specification and historical observations in engineering history.
+
 ### Review inventory
 
 | Guide | Focus |

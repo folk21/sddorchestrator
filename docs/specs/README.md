@@ -7,7 +7,7 @@ description: Current workstream, suspended references and developer-controlled c
 
 ## Current work
 
-[Live Codex Pilot](active/codex-live-pilot/subspec.md) has approved requirements and T01–T05 authorization in dependency order. [STATE.json](STATE.json) selects T01 in `BLOCKED` pending production effective-policy evidence. One manual synthetic transport experiment is separately approved on 2026-12-04 under the exact native policy exception in the selected sub-spec. No SDD task is dispatchable.
+[Live Codex Pilot](active/codex-live-pilot/subspec.md) retains the approved pilot and adds the three manual offline alignment tasks T06–T08. The [checkpoint](STATE.json) selects T06 in `BLOCKED`: manual semantic alignment is authorized, automated dispatch is not. T01 production evidence remains unresolved; the first synthetic attempt failed and its one-shot approval is consumed. No new invocation or SDD task dispatch is authorized.
 
 [Executor Foundation](archive/workstreams/executor-foundation/subspec.md) and [Architecture and SDD Stabilization](archive/workstreams/architecture-stabilization/subspec.md) are archived after developer acceptance of their bounded offline scopes. No product-wide feature is accepted. See [engineering history](archive/engineering-history.md) for decisions and residual limits.
 

@@ -7,15 +7,15 @@ description: Approved bounded native Codex invocation with explicit trust, file 
 
 - **Stage:** `MVP-02` (selected Stage 2 workstream).
 - **Workstream:** `mvp-02-codex-live-pilot`.
-- **Status:** APPROVED on 2026-12-02 for bounded implementation; T01 has operator-reported native evidence and a developer-approved candidate policy and residual-risk decision for preparation of one synthetic canary; one exact synthetic launch exception is approved on 2026-12-04; production effective exec evidence remains pending.
-- **Requirements approval:** APPROVED on 2026-12-02 for LP-R01–LP-R08 and LP-A01–LP-A06.
-- **Implementation authorization:** GRANTED on 2026-12-02 for `MVP02-LP-T01`, `MVP02-LP-T02`, `MVP02-LP-T03`, `MVP02-LP-T04`, and `MVP02-LP-T05` in dependency order; live invocation, policy/risk approval and publication remain separate.
+- **Status:** APPROVED for bounded implementation on 2026-12-02; alignment amendment approved on 2026-12-09. Manual offline alignment precedes native transport consolidation; production execution remains blocked.
+- **Requirements approval:** APPROVED on 2026-12-02 for LP-R01–LP-R08 and LP-A01–LP-A06; alignment requirements LP-R09–LP-R12 and oracles LP-A07–LP-A10 approved on 2026-12-09.
+- **Implementation authorization:** GRANTED for `MVP02-LP-T01`, `MVP02-LP-T06`, `MVP02-LP-T07`, `MVP02-LP-T08`, `MVP02-LP-T02`, `MVP02-LP-T03`, `MVP02-LP-T04`, and `MVP02-LP-T05` under the amended sequence below. Offline alignment is manual; policy/risk approval, live invocation, acceptance and publication remain separate.
 - **Acceptance:** PENDING.
 - **Roadmap:** [Umbrella delivery stages](../../umbrella_spec_sddorchestrator.md#20-delivery-stages).
 - **Predecessor:** [Executor Foundation](../../archive/workstreams/executor-foundation/subspec.md), including its independent acceptance and authorization decisions.
-- **Feature candidates:** `EXECUTION.AGENT`, `EXECUTION.PLUGINS`, `EXECUTION.TASK_LOOP`, `CHANGES.VALIDATION`, `CHANGES.ZIP_HANDOFF`, `OBS.USAGE`.
+- **Feature candidates:** `EXECUTION.AGENT`, `EXECUTION.PLUGINS`, `EXECUTION.TASK_LOOP`, `CHANGES.VALIDATION`, `CHANGES.ZIP_HANDOFF`, `OBS.USAGE`, `CLI.HEALTH`, `SDD.TASK_DISCOVERY`, `CONTEXT.RULE_BASED`.
 
-The developer accepted the offline [Executor Foundation](../../archive/workstreams/executor-foundation/subspec.md) and approved this workstream. [STATE.json](../../STATE.json) selects T01 in `BLOCKED` pending complete effective-policy evidence. The developer approved preparation of one synthetic live canary under the candidate native policy and accepted the stated residual risks on 2026-12-02. This permits bounded feasibility work and canary design, not automated model dispatch. On 2026-12-04 the developer separately authorized the single synthetic experiment below. The production checkpoint remains blocked; neither the experiment nor its outcome grants task dispatch.
+The developer accepted the offline [Executor Foundation](../../archive/workstreams/executor-foundation/subspec.md) and approved this workstream. The December 9 alignment decision retains the existing modules and workstream, adds three bounded offline tasks, and prioritizes a real review-only vertical slice. [STATE.json](../../STATE.json) selects the next manual alignment task in `BLOCKED` to prevent automated dispatch. T01's production policy decision remains unresolved. The [engineering history](../../archive/engineering-history.md) preserves prior decisions and the consumed synthetic attempt. No new model invocation is authorized.
 
 ## Purpose and entry conditions
 
@@ -31,23 +31,6 @@ The former `MVP01-T01` checkpoint remains suspended and its approval boundaries 
 The existing `CodexCliExecutor` and `TrustedExecutorRegistry` deliberately
 block live execution. The pilot must never bypass or remove those blocks merely
 because CLI metadata discovery or a manual smoke test succeeded.
-
-## Scoped offline foundation release decision (2026-11-24)
-
-The developer chose to release the **offline-only foundation** separately from
-this proposed live pilot. This is a scoped publication decision, not approval
-of the requirements below, authorization of any `MVP02-LP` task, acceptance
-of the entire workstream, or acceptance of the associated feature IDs.
-
-The bounded offline deliverable consists of refusal-only containment preflight,
-inspection of previously captured bounded JSONL, and independent source/scope
-validation followed by review-only ChangeSet/ZIP handoff in synthetic fixtures.
-The built-in security gate still blocks every live invocation; test-injected
-positive decisions are not production containment evidence. Operator-reported
-post-commit checks for this offline subset are recorded in the
-[engineering history](../../archive/engineering-history.md#2026-11-24--offline-codex-foundation-scoped-release-decision).
-
-**Historical release boundary:** the November 24 release did not authorize the five pilot tasks or advance feature acceptance. The December 2 approval supersedes that task-authorization decision only. Native file-protection and process-policy evidence (`LP-A02`), authorized real CLI transport/canary evidence (`LP-A03`) and complete `LP-A06` acceptance remain open. The scoped release is not proof of any live capability.
 
 ## Candidate operating mode
 
@@ -69,61 +52,48 @@ be verified, when the operator requires stronger guarantees than the mode offers
 or when authorization is missing. Only the controller may validate proposals and
 invoke external `apatch` under separate authority.
 
-The initial live canary uses expendable synthetic data, not a real task or
+The initial synthetic experiment used expendable data, not a real task or
 private repository. Direct API fallback and unattended publication are excluded.
 
-### Approved synthetic canary preparation (2026-12-02)
+### Consumed synthetic transport experiment
 
-The developer approved the candidate `NATIVE_PROPOSAL_AGENT` policy for the
-observed Codex CLI 0.171.0 installation: a dedicated operator-owned CODEX_HOME,
-read-only native sandbox, approval policy `never`, disabled unapproved tools,
-one model call at most, 120 seconds, at most 65536 combined output bytes, no
-retry, and synthetic input only. No target Git or `apatch` operation is allowed.
-The developer accepted the stated residual readable-host-file, credential,
-process and network risks of this mode. This decision approves preparation,
-not a model launch or a waiver of any required control. Do not convert this
-record into a positive runtime attestation or reuse it for real project data.
-The exact model ID, usage budget, installation/policy digest, effective exec
-controls and separate invocation permission must still be established.
+The separately approved December 4 one-shot exception has been consumed. The
+operator reported a matching launch review and `FAILED / PILOT_USAGE_INVALID`;
+reported usage was unknown. The [historical authorization and observation](../../archive/engineering-history.md#2026-12-09--reconcile-the-first-synthetic-attempt-and-align-delivery)
+record the original limits and evidence. This is not successful transport
+acceptance, verified effective exec policy, or current model entitlement.
+Preserve the private attempt receipt; no reset, retry or second synthetic call
+is authorized. Existing fixed restrictions remain in force until the experiment
+is retired. Any later live experiment needs separate exact invocation approval.
 
-### Approved single synthetic transport experiment (2026-12-04)
+### Finite native eligibility decision
 
-The operator reported `PILOT_LAUNCH_REVIEW_MATCHED` and an exact catalog
-containing `gpt-6.2-sol`. The developer explicitly approved one synthetic
-transport invocation of that model using the previously accepted candidate
-native policy and residual risks. As a narrow exception to the pre-launch
-entitlement and effective exec attestation requirements, this experiment may
-proceed after fresh successful T01 metadata, catalog and native fixture
-observations in the same private scratch environment, with the selected model
-and installation/argv-template fingerprints recorded. This is not a T01
-acceptance, an effective exec attestation, or a waiver for any real task.
-The exception permits only the manual T02 experiment while the T01 automated
-dispatch checkpoint remains blocked. All other T02/T03 eligibility and
-predecessor requirements remain unchanged.
+The required trust model is a reviewed native proposal agent, not universal host
+isolation. A production positive decision must come from a trusted host-side
+verification boundary, independent of the model and target configuration. The
+following matrix defines the complete decision questions for the first supported
+installation and exact invocation; it is not a positive attestation.
 
-The operator-only entry point must use fixed synthetic stdin, the schema
-requiring only `ok: true` as the expected result, Codex CLI 0.171.0 on macOS,
-the approved `~/.sddo-codex` CODEX_HOME, read-only sandbox, explicit never-approve
-and integration restrictions. It permits one `exec` process attempt, one
-expected terminal turn, 120 seconds, 65536 combined output bytes, at most
-128 events of 8192 bytes each, and 1048576 sampled workspace bytes. Reported
-input/output usage must be at most 32768/2048 tokens respectively; these are
-retrospective checks, not server-side quotas. The controller never retries or
-falls back; provider-internal requests/retries are not independently bounded
-by the subprocess attempt count. Do not run if that residual limitation is
-unacceptable. No real source, task request, arbitrary prompt, ChangeSet, ZIP,
-Git/apatch operation, or automatic SDD transition is authorized.
+| Question | Required evidence before task execution |
+| --- | --- |
+| Installation and policy identity | Independently trusted installation; content identities of the actual executable, launcher and relevant execution components; non-secret policy inputs and managed configuration bound to the selected profile and exact effective invocation. Detect drift before launch and before handoff. Do not read or hash credentials. |
+| File protection | Independent native enforcement evidence for the actual execution policy, with positive reads and denied create/modify/delete on protected synthetic paths; verify applicability to the authorized target and protected paths and reconcile state before and after. |
+| Effective tool and approval policy | Version-matched evidence of the actual effective exec configuration or independent enforcement of every required restriction, including approval denial and unapproved integrations. Requested flags, separate metadata commands and model claims are insufficient alone. |
+| Authentication and model eligibility | Independently established authorized ChatGPT login and evidence supporting the exact selected model for the installation/account; catalog alone is insufficient. Revalidate identity, model and authorization at launch. |
+| Scope, bounds and cleanup | Verified private scratch, source-pinned read/write grants, exact schema and invocation, finite process/output/workspace/usage limits and cleanup/state reconciliation. Sampled workspace and retrospective token limits are not hard quotas. |
+| Authority and residual exposure | Separate task and invocation authorization plus explicit acceptance of the exact remaining read, credential, process and network exposure. Risk approval cannot substitute for technical enforcement. |
 
-Require explicit operator invocation, unchanged synthetic fixture and schema,
-unchanged observed executable/home identity, bounded valid JSONL, one exact
-final reply, no reported tool events and confirmed cleanup. Atomically consume
-one attempt in the approved dedicated home immediately before launch; retain
-the private attempt receipt even on failure or unknown effect. Never reset it
-or retry without a separate developer decision. The receipt is a local replay
-guard, not tamper-proof authorization or proof of exactly one provider call.
-A successful result establishes only observed synthetic transport behavior and
-reported usage. Effective exec controls, unobserved tool activity, and
-read/credential/process/network isolation must not be inferred from it.
+Use existing evidence first and perform one focused version-specific feasibility
+review of the remaining enforcement questions. Do not extend text diagnostics
+without an identified missing observation and a supported way to obtain it. If
+all required controls can be independently established, implement a bounded
+host-side evidence producer and verify the positive and negative paths. If any
+required control cannot be established, report the exact missing control and
+stop: choose an independently enforceable alternative or seek a separate
+explicit amendment to the native trust boundary. Do not silently treat an
+unknown as verified or remove a refusal to make progress. The same rule applies
+if model eligibility cannot be established without an invocation: an exact,
+separately approved experiment is required, not implicit retry authority.
 
 ## Normative requirements
 
@@ -150,8 +120,8 @@ read/credential/process/network isolation must not be inferred from it.
   remaining readable-file, credential, process and network risks and obtain
   explicit operator acceptance of the exact policy; an unacceptable or unknown
   required protection blocks execution. Do not infer model entitlement from login.
-  Only the explicitly scoped synthetic experiment above may proceed without
-  prior model entitlement and complete effective exec attestation.
+  The consumed synthetic exception is historical; no current exception permits
+  a new invocation without the required evidence.
 
 - **LP-R04 — Bounded machine-readable transport:** Determine the supported
   non-interactive command and its event/output contract on the developer's
@@ -174,17 +144,47 @@ read/credential/process/network isolation must not be inferred from it.
   unknown token or monetary cost remains unknown. Protect source, prompts,
   credentials and raw provider output in private storage.
 - **LP-R08 — Independent final gates:** Initial verification uses synthetic
-  fixtures and fake subprocesses, then one explicitly approved disposable live
-  canary under the explicitly approved synthetic experiment boundary above. Full acceptance includes
+  fixtures and fake subprocesses, then separately approved disposable live
+  verification. The first synthetic attempt failed; no replay is granted. Full acceptance includes
   canonical checks on a clean HEAD and a separate developer decision. No
   automatic GitHub publication or full-agent fallback is permitted.
+
+- **LP-R09 — Semantic clarity:** Audit all existing production modules for
+  non-obvious literals and duplicated semantic values. Give each protocol,
+  limit, state, error, schema and parser marker an authoritative named and
+  documented representation; prefer enums for closed sets and preserve existing
+  serialized values. Do not externalize mandatory invariants as user overrides
+  or create a global constants module. Preserve behavior and module boundaries.
+- **LP-R10 — Cohesive parsing:** Make parser grammar, field/column semantics,
+  interpretation and validation explicit and independently testable. Remove
+  repeated work and unrelated responsibilities without loosening rejection of
+  malformed, ambiguous, out-of-scope or over-budget input. No generic parser
+  framework or new top-level module.
+- **LP-R11 — Project-independent diagnostics:** Separate target structure,
+  Git identity/marker discovery, host tool availability, configuration and report
+  composition. Obtain project-specific paths and required files from validated
+  target configuration, and tool requirements from trusted host configuration.
+  Reuse the existing target layout and Git identity boundaries where appropriate.
+  Keep `doctor` non-executing by default; distinguish marker discovery from
+  verified Git identity. Configuration must not grant read/write/execution scope
+  or weaken mandatory safety limits. A non-Python target must not need this
+  repository's filenames or language manifest.
+- **LP-R12 — Consolidate before live integration:** Reuse the common bounded
+  subprocess machinery within `mo_models`, the existing version-specific
+  protocol adapter and the shared task lifecycle. Separate temporary experiment
+  policy from reusable runtime and retire the consumed wrapper after its evidence
+  and regression obligations are preserved; never reset the old receipt. Preserve
+  bounded sanitized attempt identity, duration, exit, observed bytes, workspace
+  and reported usage where available, independently of candidate acceptance.
+  Unknown evidence stays unknown. Reuse existing storage for task runs; no new
+  execution journal or independent production pipeline.
 
 ## Acceptance oracles
 
 - **LP-A01 — Preflight refusal:** Missing operator approval, unselected task,
   stale source, changed executable, unknown model entitlement or unverified
   native protection policy each block before any live coding-model task process.
-  The sole operator-approved synthetic exception above does not permit task dispatch.
+  The consumed synthetic exception does not permit task dispatch.
 - **LP-A02 — Native protection evidence:** Harmless local probes and synthetic
   fixtures verify the effective native sandbox, denied writes to protected
   fixture paths, bounded context delivery and unchanged protected state. Test
@@ -211,17 +211,45 @@ read/credential/process/network isolation must not be inferred from it.
   records the clean-HEAD canonical `apatch CHK` outcome before a separate
   developer acceptance decision.
 
+- **LP-A07 — Semantic preservation:** Inventory the twelve production modules;
+  document semantic constants and closed-set types at their owners, retain
+  external values and behavior, and verify existing positive/negative fixtures.
+- **LP-A08 — Parser clarity:** Named grammar and cohesive parsing stages retain
+  equivalent results and refusal codes for valid, malformed, ambiguous and
+  boundary inputs; no duplicate parser or new dependency cycle.
+- **LP-A09 — Independent inspection:** Python and independently configured
+  non-Python fixtures receive correct structural reports; malformed/unsafe
+  configuration refuses, missing tools do not masquerade as missing files, and
+  a Git marker never proves a checkout. Default doctor launches no commands.
+- **LP-A10 — Consolidated lifecycle and evidence:** Native process/diagnostic
+  adapters share bounded mechanics without changing their separate privileges;
+  consumed experiment code is retired or isolated from runtime, historical receipt
+  is preserved, and task evidence persists via the existing lifecycle and storage.
+  Missing evidence, unknown effects and replay attempts remain non-success.
+
 ## Authorized task sequence
 
-The developer approved these five tasks in dependency order. APPROVED denotes implementation authorization, not acceptance or permission to invoke a live model. T01 is selected for manual feasibility work; subsequent tasks remain dependent on verified predecessor results.
+APPROVED denotes implementation authorization, not acceptance or permission to
+invoke a live model. The December 9 alignment is eight delivery increments:
+manual governance and the finite T01 decision boundary; T06 semantic constants;
+T07 parsing; T08 configuration and inspection; completion of T01/T02 native
+infrastructure; T03 first real task; T04 documentation; T05 acceptance. The
+normative task IDs remain stable; the table is topologically ordered, not
+numerically ordered. T06–T08 are explicitly authorized manual offline work that
+can proceed while T01's live evidence remains unresolved. T02/T03 may not
+advance to live execution until their prerequisites are independently verified.
+No automated model dispatch is authorized by the alignment selection.
 
 | Task | Type | Area | Run type | Advisory plan | Dependencies | Status |
 | --- | --- | --- | --- | --- | --- | --- |
 | [MVP02-LP-T01](#mvp02-lp-t01) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_01_security_feasibility.md) | None | APPROVED |
-| [MVP02-LP-T02](#mvp02-lp-t02) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_02_bounded_transport.md) | MVP02-LP-T01 | APPROVED |
+| [MVP02-LP-T06](#mvp02-lp-t06) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_06_semantic_constants.md) | None | APPROVED |
+| [MVP02-LP-T07](#mvp02-lp-t07) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_07_parser_readability.md) | MVP02-LP-T06 | APPROVED |
+| [MVP02-LP-T08](#mvp02-lp-t08) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_08_project_inspection.md) | MVP02-LP-T07 | APPROVED |
+| [MVP02-LP-T02](#mvp02-lp-t02) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_02_bounded_transport.md) | MVP02-LP-T01, MVP02-LP-T08 | APPROVED |
 | [MVP02-LP-T03](#mvp02-lp-t03) | `GEN_CODE` | `CODE` | `DEVELOP` | [Plan](task_impl_plan_03_guarded_integration.md) | MVP02-LP-T01, MVP02-LP-T02 | APPROVED |
 | [MVP02-LP-T04](#mvp02-lp-t04) | `UPD_DOCS` | `DOCS` | `DEVELOP` | [Plan](task_impl_plan_04_documentation_sync.md) | MVP02-LP-T01, MVP02-LP-T02, MVP02-LP-T03 | APPROVED |
-| [MVP02-LP-T05](#mvp02-lp-t05) | `GEN_TESTS` | `E2E_TESTS` | `ACCEPT` | [Plan](task_impl_plan_05_acceptance_tests.md) | MVP02-LP-T01, MVP02-LP-T02, MVP02-LP-T03, MVP02-LP-T04 | APPROVED |
+| [MVP02-LP-T05](#mvp02-lp-t05) | `GEN_TESTS` | `E2E_TESTS` | `ACCEPT` | [Plan](task_impl_plan_05_acceptance_tests.md) | MVP02-LP-T01, MVP02-LP-T06, MVP02-LP-T07, MVP02-LP-T08, MVP02-LP-T02, MVP02-LP-T03, MVP02-LP-T04 | APPROVED |
 
 ### MVP02-LP-T01
 
@@ -239,25 +267,80 @@ The developer approved these five tasks in dependency order. APPROVED denotes im
 
 Establish the exact CLI evidence, native protection requirements, explicit
 trust/risk policy and preflight refusal conditions. Demonstrate required file
-protections on harmless fixtures; no live model process is authorized by this task.
+protections on harmless fixtures and resolve the finite eligibility matrix above;
+no live model process is authorized by this task. A failed feasibility decision
+remains blocked and requires an explicit alternative design decision.
+
+### MVP02-LP-T06
+
+**Task:** Semantic Constants and Type Safety · **type:** `GEN_CODE` · **area:** `CODE` · **rtype:** `DEVELOP` · **Status:** APPROVED.
+
+**Dependencies:** None. · **Requirements:** `LP-R09`. · **Advisory plan:** [task_impl_plan_06_semantic_constants.md](task_impl_plan_06_semantic_constants.md).
+
+**Feature IDs:** `CHANGES.ZIP_HANDOFF`, `EXECUTION.PLUGINS`, `CLI.HEALTH`.
+
+**Acceptance oracles:** `LP-A07`.
+
+#### Required outcome
+
+Audit all production modules and replace unexplained semantic literals with
+owner-local documented constants or closed-set types. Preserve serialized
+values, rejection behavior and public contracts; do not rewrite parsers or
+configuration semantics during this task.
+
+### MVP02-LP-T07
+
+**Task:** Parser Readability and Responsibility · **type:** `GEN_CODE` · **area:** `CODE` · **rtype:** `DEVELOP` · **Status:** APPROVED.
+
+**Dependencies:** `MVP02-LP-T06`. · **Requirements:** `LP-R09`, `LP-R10`. · **Advisory plan:** [task_impl_plan_07_parser_readability.md](task_impl_plan_07_parser_readability.md).
+
+**Feature IDs:** `SDD.TASK_DISCOVERY`, `CONTEXT.RULE_BASED`, `CHANGES.ZIP_HANDOFF`, `EXECUTION.PLUGINS`.
+
+**Acceptance oracles:** `LP-A07`, `LP-A08`.
+
+#### Required outcome
+
+Separate grammar extraction, parsing, interpretation and validation at existing
+owners; preserve supported formats, error codes and bounds. Use focused
+equivalence and adversarial tests, not a new parser framework.
+
+### MVP02-LP-T08
+
+**Task:** Project Configuration and Inspection · **type:** `GEN_CODE` · **area:** `CODE` · **rtype:** `DEVELOP` · **Status:** APPROVED.
+
+**Dependencies:** `MVP02-LP-T07`. · **Requirements:** `LP-R11`. · **Advisory plan:** [task_impl_plan_08_project_inspection.md](task_impl_plan_08_project_inspection.md).
+
+**Feature IDs:** `CLI.HEALTH`, `CONTEXT.RULE_BASED`.
+
+**Acceptance oracles:** `LP-A09`.
+
+#### Required outcome
+
+Deliver project-independent configured inspection with separate structural,
+Git-marker and host-tool observations. Preserve the read-only non-executing
+default; any public diagnostic schema/label correction must be explicit and
+covered by regression tests. Do not enable execution or generalize the apatch
+application lifecycle in this task.
 
 ### MVP02-LP-T02
 
 **Task:** Bounded native Codex subprocess transport · **type:** `GEN_CODE` · **area:** `CODE` · **rtype:** `DEVELOP` · **Status:** APPROVED.
 
-**Dependencies:** `MVP02-LP-T01`. · **Requirements:** `LP-R02`, `LP-R03`, `LP-R04`, `LP-R07`. · **Advisory plan:** [task_impl_plan_02_bounded_transport.md](task_impl_plan_02_bounded_transport.md).
+**Dependencies:** `MVP02-LP-T01`, `MVP02-LP-T08`. · **Requirements:** `LP-R02`, `LP-R03`, `LP-R04`, `LP-R07`, `LP-R12`. · **Advisory plan:** [task_impl_plan_02_bounded_transport.md](task_impl_plan_02_bounded_transport.md).
 
 **Feature IDs:** `EXECUTION.PLUGINS`, `OBS.USAGE`.
 
-**Acceptance oracles:** `LP-A01`, `LP-A03`, `LP-A05`.
+**Acceptance oracles:** `LP-A01`, `LP-A03`, `LP-A05`, `LP-A10`.
 
 #### Required outcome
 
 Expose an injectable bounded transport and disposable-workspace lifecycle that
 refuse to spawn a model for task execution without verified native policy, approved authentication
-and separate live authorization. The separately approved single synthetic transport
-experiment may run under the narrow exception above; it cannot advance task dispatch.
-Represent malformed, partial and indeterminate CLI outcomes without fallback.
+and separate live authorization. Consolidate bounded process mechanics and
+protocol parsing; preserve the failed synthetic outcome and retire the consumed
+experiment wrapper only after its remaining regression/evidence obligations
+are met. Represent malformed, partial and indeterminate CLI outcomes without
+fallback. No replay is authorized.
 
 ### MVP02-LP-T03
 
@@ -272,7 +355,9 @@ Represent malformed, partial and indeterminate CLI outcomes without fallback.
 #### Required outcome
 
 Connect only an independently authorized and source-pinned candidate to the
-existing validation and review-only handoff. Agent workspace changes and CLI
+existing TaskLoop, shared dispatch, validation, review-only handoff and
+durable evidence. Demonstrate one separately authorized real Codex task on a
+disposable target; no additional executor lifecycle. Agent workspace changes and CLI
 messages cannot write the target checkout, invoke `apatch` or accept a task.
 
 ### MVP02-LP-T04
@@ -289,17 +374,20 @@ messages cannot write the target checkout, invoke `apatch` or accept a task.
 
 Document only observed and reviewed pilot capabilities, their refusal codes,
 native protection, authentication and residual-risk prerequisites, review-only output and verification
-steps. Do not describe an unapproved live runner as available.
+steps. Reconcile suspended MVP-01 governance and outdated task-file references
+without reactivating it or changing unapproved semantics; any changes of
+normative scope require an explicit decision. Keep history out of active plans.
+Do not describe an unapproved live runner as available.
 
 ### MVP02-LP-T05
 
 **Task:** Native protection and integration acceptance · **type:** `GEN_TESTS` · **area:** `E2E_TESTS` · **rtype:** `ACCEPT` · **Status:** APPROVED.
 
-**Dependencies:** `MVP02-LP-T01`, `MVP02-LP-T02`, `MVP02-LP-T03`, `MVP02-LP-T04`. · **Requirements:** `LP-R01`, `LP-R02`, `LP-R03`, `LP-R04`, `LP-R05`, `LP-R06`, `LP-R07`, `LP-R08`. · **Advisory plan:** [task_impl_plan_05_acceptance_tests.md](task_impl_plan_05_acceptance_tests.md).
+**Dependencies:** `MVP02-LP-T01`, `MVP02-LP-T06`, `MVP02-LP-T07`, `MVP02-LP-T08`, `MVP02-LP-T02`, `MVP02-LP-T03`, `MVP02-LP-T04`. · **Requirements:** `LP-R01`, `LP-R02`, `LP-R03`, `LP-R04`, `LP-R05`, `LP-R06`, `LP-R07`, `LP-R08`, `LP-R09`, `LP-R10`, `LP-R11`, `LP-R12`. · **Advisory plan:** [task_impl_plan_05_acceptance_tests.md](task_impl_plan_05_acceptance_tests.md).
 
 **Feature IDs:** `EXECUTION.PLUGINS`, `EXECUTION.TASK_LOOP`, `CHANGES.VALIDATION`, `CHANGES.ZIP_HANDOFF`, `OBS.USAGE`.
 
-**Acceptance oracles:** `LP-A01`, `LP-A02`, `LP-A03`, `LP-A04`, `LP-A05`, `LP-A06`.
+**Acceptance oracles:** `LP-A01`, `LP-A02`, `LP-A03`, `LP-A04`, `LP-A05`, `LP-A06`, `LP-A07`, `LP-A08`, `LP-A09`, `LP-A10`.
 
 #### Required outcome
 
@@ -308,7 +396,10 @@ separately approved disposable canary; perform the full checks and final
 clean-HEAD `apatch CHK` before a distinct developer acceptance decision.
 Missing required protection or authorization is a blocking result, not a waiver.
 
-The existing Codex refusal gates remain operative. The selected T01 checkpoint is blocked for automated dispatch while local feasibility evidence is outstanding. The December 4 decision authorizes only the fixed synthetic experiment above; neither approved task metadata nor a positive fixture is sufficient for task dispatch.
+The existing Codex refusal gates remain operative. The manual alignment checkpoint
+blocks automated dispatch; T01 is not accepted. The consumed December 4 decision
+does not authorize any new invocation; neither approved task metadata nor a
+positive fixture is sufficient for task dispatch.
 
 ## Explicit non-goals
 
@@ -318,6 +409,9 @@ The existing Codex refusal gates remain operative. The selected T01 checkpoint i
   pushes, pull requests, merges or SDD acceptance.
 - No scheduler, multi-task agent, dynamic plugin loading, direct API transport,
   remote worker provisioning or general agent workspace product.
+- No universal apatch application, new top-level modules, storage redesign,
+  generalized target graph providers, new model providers or speculative
+  optimization; those follow the first verified review-only vertical slice.
 
 ## Remaining production live activation decisions
 
@@ -327,6 +421,7 @@ The existing Codex refusal gates remain operative. The selected T01 checkpoint i
    containerization is not a prerequisite.
 2. Separately approve the bounded live invocation, synthetic fixture, exact model,
    usage budget and authorized mode after the required protections are established.
+   The December 4 invocation was consumed; a new approval is required.
 3. Verify source identity and task eligibility at the point of execution; no
    automated progression, product feature acceptance or remote publication is
    granted by this workstream's approval.

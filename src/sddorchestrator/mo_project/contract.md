@@ -32,5 +32,7 @@ exact task authorization. Layout alone is not permission to disclose source.
 
 `PinnedSource` enumerates tracked paths at one Git revision and checks exact
 blob identities before returning source text or confirming candidate bytes.
-Untracked, nonregular, symlinked or mismatched source is refused. These checks
+Untracked, nonregular, symlinked or mismatched source is refused. The public
+`GIT_REGULAR_MODES` set identifies the admitted regular Git modes (`100644`,
+`100755`); `GIT_EXECUTABLE_MODE` identifies the executable variant. These checks
 are read-only, not a filesystem lock, confidentiality classifier or sandbox.

@@ -25,6 +25,34 @@ description: Repository ownership, module contracts, SDD boundaries, verificatio
 - Tests must enforce durable invariants and negative cases, not freeze a temporary development checkpoint. Review dependency changes, duplicated logic, retained compatibility and net scope before accepting each task.
 - CODE tasks own module `contract.md` and focused unit tests alongside their implementation. DOCS owns general user/developer guides, not source contracts. E2E_TESTS owns integration/acceptance test execution.
 
+## Semantic constants and type safety
+
+- Name non-obvious semantic literals, including protocol markers, field names, limits, delimiters, schema versions, regular expressions and parser column positions. Document every semantic constant in English with its meaning, purpose and units where applicable.
+- Prefer enums for closed sets of error codes, states, operation types and protocol events; preserve serialized values and externally visible behavior. Use typed values directly where compatible, rather than repeatedly converting them to strings.
+- Keep constants with their authoritative owner; expose shared public values through the owner's API. Do not create a global constants module or replace obvious arithmetic, language syntax or localized human-facing text with meaningless aliases.
+
+## Configuration and project independence
+
+- Do not hardcode target repository names, project-specific filenames, language manifests, layouts or tool requirements in reusable logic. Use validated target configuration for structure and trusted operator configuration for execution policy, tool paths and budgets.
+- Reuse existing configuration contracts before adding a file or schema. Keep configurable defaults separate from mandatory security and protocol invariants; target-controlled settings must not grant privileges or weaken limits.
+- Keep configuration loading and validation separate from the operations that consume it. Explain each configuration field in English and document precedence, defaults and failure behavior.
+
+## Single responsibility and semantic readability
+
+- Separate project structure inspection, Git inspection, environment discovery, configuration loading and diagnostic composition. Reuse the existing Git identity boundary instead of treating a marker as proof of a checkout.
+- Distinguish parsing, semantic interpretation, validation and side effects. Express format grammar through named values and focused, independently testable functions.
+- Prefer cohesive functions with clear inputs, outputs and failure semantics. Preserve observable behavior during structural refactoring unless an explicit approved task requires a change.
+- Review new unexplained literals, duplicated invariants, oversized multipurpose functions and target-specific assumptions. Static analysis is a review aid, not a substitute for understanding semantics.
+
+## Experimental code and delivery discipline
+
+- Keep experiment-specific prompts, model identifiers, dated approvals, fixtures and replay guards outside reusable production contracts and task orchestration. Retain the fixed restrictions until an approved experiment is retired.
+- Reuse process execution, protocol parsing, authorization, candidate validation and evidence mechanisms; do not introduce parallel pipelines for feasibility probes or canaries.
+- Define the evidence required to resolve feasibility before expanding diagnostics. If a required guarantee cannot be established, report the limitation and request an explicit design decision.
+- Distinguish observed behavior, inferred capability, accepted residual risk and independently verified enforcement.
+- Define retirement conditions for temporary experiment code; remove obsolete diagnostic and compatibility branches when their purpose has been fulfilled.
+- Prioritize the smallest authorized end-to-end capability over speculative infrastructure. Expand only in response to demonstrated needs and measured limitations.
+
 ## Execution, verification and feature branch
 
 - Treat the selected, approved SDD task section and its plan as the one worker job. A batch session may process multiple tasks only if the separate workstream and each selected task are authorized, in dependency order; each model call still receives exactly one task and plan. Operational task progress never confers approval or changes `STATE.json`. Separate allowed reads, edits and execution privileges; validate untrusted model output and external ZIPs against verified source identity.

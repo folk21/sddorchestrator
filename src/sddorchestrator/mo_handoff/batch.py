@@ -6,10 +6,12 @@ from sddorchestrator.mo_changes.api import CandidateNormalizerProtocol
 from sddorchestrator.mo_handoff.api import (
     BatchHandoffRequest,
     HandoffError,
+    HandoffErrorCode,
     HandoffProducerProtocol,
     HandoffResult,
     review_candidate,
 )
+from sddorchestrator.mo_handoff.wire import FEATURE_BRANCH_PREFIX
 
 
 class BatchCandidateHandoff:
@@ -32,11 +34,11 @@ class BatchCandidateHandoff:
             or task.task_type != context.task_type
             or task.run_type != context.run_type
         ):
-            raise HandoffError("BATCH_TASK_CONTEXT_MISMATCH")
+            raise HandoffError(HandoffErrorCode.BATCH_TASK_CONTEXT_MISMATCH.value)
         if task.subspec_path.is_symlink() or task.plan_path.is_symlink():
-            raise HandoffError("BATCH_TASK_SOURCE_UNSAFE")
-        if not task.feature_branch.startswith("feature/"):
-            raise HandoffError("BATCH_BRANCH_INVALID")
+            raise HandoffError(HandoffErrorCode.BATCH_TASK_SOURCE_UNSAFE.value)
+        if not task.feature_branch.startswith(FEATURE_BRANCH_PREFIX):
+            raise HandoffError(HandoffErrorCode.BATCH_BRANCH_INVALID.value)
         return review_candidate(
             self._producer,
             context,

@@ -1,10 +1,26 @@
 schema_version: 2
 features:
+  - feature_id: CLI.HEALTH
+    implementation_status: partial
+    stages:
+      - MVP-02
+    spec_paths:
+      - docs/specs/active/codex-live-pilot/subspec.md
+    owners:
+      - src/sddorchestrator/mo_project/api.py
+      - src/sddorchestrator/mo_project/inspector.py
+      - src/sddorchestrator/mo_cli/runner.py
+      - src/sddorchestrator/bootstrap.py
+    test_files:
+      - tests/test_project_inspection.py
+      - tests/test_cli.py
   - feature_id: SDD.TASK_DISCOVERY
     implementation_status: partial
     stages:
       - MVP-01
+      - MVP-02
     spec_paths:
+      - docs/specs/active/codex-live-pilot/subspec.md
       - docs/specs/archive/workstreams/architecture-stabilization/subspec.md
       - docs/specs/active/task-execution-loop/subspec.md
     owners:
@@ -16,7 +32,9 @@ features:
     implementation_status: partial
     stages:
       - MVP-01
+      - MVP-02
     spec_paths:
+      - docs/specs/active/codex-live-pilot/subspec.md
       - docs/specs/archive/workstreams/architecture-stabilization/subspec.md
       - docs/specs/active/task-execution-loop/subspec.md
     owners:

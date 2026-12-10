@@ -10,6 +10,7 @@ from pathlib import Path
 
 from sddorchestrator.mo_changes.api import ChangeValidationError
 from sddorchestrator.mo_project.api import (
+    GIT_REGULAR_MODES,
     PinnedSource,
     ProjectPathError,
     TargetLayout,
@@ -18,7 +19,8 @@ from sddorchestrator.mo_project.api import (
 )
 
 _SHA = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})\Z")
-TRACKED_MODES = frozenset({"100644", "100755"})
+# Reuse the project-owned set of admitted regular Git modes.
+TRACKED_MODES = GIT_REGULAR_MODES
 
 
 def validate_path(value: object, area: str, layout: TargetLayout = TargetLayout()) -> str:
